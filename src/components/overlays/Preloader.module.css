@@ -1,0 +1,57 @@
+.pre {
+  display: none;
+}
+
+:global(.js) .pre {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 24px;
+  padding: var(--pad);
+  background: var(--midnight);
+  animation: prefail 0s 8s forwards;
+}
+
+@keyframes prefail {
+  to {
+    visibility: hidden;
+  }
+}
+
+.pre img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(60vw, 320px);
+}
+
+.pre b {
+  font: 700 clamp(5rem, 16vw, 15rem) / 0.8 var(--head);
+  font-variant-numeric: tabular-nums;
+  color: var(--lavender);
+}
+
+.pre i {
+  display: block;
+  height: 2px;
+  background: var(--line);
+}
+
+.pre i span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--electric), var(--orchid));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(.js) .pre {
+    display: none;
+  }
+}
+
