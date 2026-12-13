@@ -1,0 +1,575 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import * as THREE from "three";
+import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
+import { REDUCED_MOTION_QUERY, WIDE_JOURNEY_QUERY } from "@/hooks/useMediaQuery";
+import type { PortraitAssets } from "@/types/site";
+import styles from "./PortraitActor.module.css";
+
+interface PortraitActorProps {
+  assets: PortraitAssets;
+}
+
+interface AnchorMetrics {
+  heroWidth: number;
+  heroHeight: number;
+  heroCenterX: number;
+  heroDocTop: number;
+  aboutWidth: number;
+  aboutCenterX: number;
+  roadWidth: number;
+  roadCenterX: number;
+  soloWidth: number;
+  soloHeight: number;
+  soloDocTop: number;
+  aboutTop: number;
+  roadTop: number;
+  roadHeight: number;
+  vh: number;
+}
+
+const clamp = (value: number, min = 0, max = 1): number =>
+  Math.max(min, Math.min(max, value));
+
+const easeSmoothstep = (t: number): number => t * t * (3 - 2 * t);
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+export function PortraitActor({ assets }: PortraitActorProps) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const { isReady, welcomeAudio } = useSiteExperience();
+  const { sampleMouth, isAudioPlaying } = welcomeAudio;
+  const isReadyRef = useRef(isReady);
+  const sampleMouthRef = useRef(sampleMouth);
+  const isAudioPlayingRef = useRef(isAudioPlaying);
+  const startRevealRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    sampleMouthRef.current = sampleMouth;
+    isAudioPlayingRef.current = isAudioPlaying;
+  }, [sampleMouth, isAudioPlaying]);
+
+  useEffect(() => {
+    isReadyRef.current = isReady;
+    if (isReady && startRevealRef.current) {
+      startRevealRef.current();
+      startRevealRef.current = null;
+    }
+  }, [isReady]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const reducedQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+    if (reducedQuery.matches) return;
+
+    const actor = document.createElement("div");
+    actor.id = "actor";
+    actor.className = styles.actor ?? "";
+    actor.setAttribute("aria-hidden", "true");
+
+    const canvas = document.createElement("canvas");
+    actor.appendChild(canvas);
+    host.appendChild(actor);
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: "high-performance",
+      });
+    } catch {
+      actor.remove();
+      return;
+    }
+
+    const root = document.documentElement;
+    const wideQuery = window.matchMedia(WIDE_JOURNEY_QUERY);
+    const scene = new THREE.Scene();
+    const D = 2600;
+    const cam = new THREE.PerspectiveCamera(30, 1, 10, 12000);
+    cam.position.z = D;
+
+    const uniforms = {
+      map: { value: null as THREE.Texture | null },
+      dep: { value: null as THREE.Texture | null },
+      lids: { value: null as THREE.Texture | null },
+      lashes: { value: null as THREE.Texture | null },
+      blink: { value: 1 },
+      mo: { value: 0 },
+      mw: { value: 0 },
+      gaze: { value: new THREE.Vector2() },
+      reveal: { value: 0 },
+      time: { value: 0 },
+      light: { value: 0 },
+      lightY: { value: 0 },
+      amp: { value: 100 },
+    };
+
+    const material = new THREE.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      vertexShader: assets.vertexShader,
+      fragmentShader: assets.fragmentShader,
+    });
+
+    const heroAnchor = document.querySelector<HTMLElement>('[data-anchor="hero"]');
+    const aboutAnchor = document.querySelector<HTMLElement>('[data-anchor="about"]');
+    const roadAnchor = document.querySelector<HTMLElement>('[data-anchor="road"]');
+    const soloAnchor = document.querySelector<HTMLElement>('[data-anchor="solo"]');
+    const aboutSection = document.getElementById("about");
+    const roadSection = document.getElementById("roadmap");
+
+    if (
+      !heroAnchor ||
+      !aboutAnchor ||
+      !roadAnchor ||
+      !soloAnchor ||
+      !aboutSection ||
+      !roadSection
+    ) {
+      renderer.dispose();
+      actor.remove();
+      return;
+    }
+
+    let mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
+    let aw = 0;
+    let ah = 0;
+    let currentParked: HTMLElement | null = null;
+    let seen = true;
+    let disposed = false;
+    let blinkTimer: number | null = null;
+    let tickerActive = false;
+
+    let metrics: AnchorMetrics | null = null;
+    let actorBoxLeft = 0;
+    let actorBoxTop = 0;
+    let actorBoxWidth = 0;
+    let actorBoxHeight = 0;
+    let lastTransform = "";
+    let lastOpacity = "";
+    let lastVisibility = "";
+
+    const measureMetrics = () => {
+      const sy = window.scrollY;
+      const sx = window.scrollX;
+      const H = heroAnchor.getBoundingClientRect();
+      const A = aboutAnchor.getBoundingClientRect();
+      const M = roadAnchor.getBoundingClientRect();
+      const S = soloAnchor.getBoundingClientRect();
+
+      metrics = {
+        heroWidth: heroAnchor.offsetWidth,
+        heroHeight: heroAnchor.offsetHeight,
+        heroCenterX: H.left + sx + H.width / 2,
+        heroDocTop: H.top + sy,
+        aboutWidth: A.width,
+        aboutCenterX: A.left + sx + A.width / 2,
+        roadWidth: M.width,
+        roadCenterX: M.left + sx + M.width / 2,
+        soloWidth: soloAnchor.offsetWidth,
+        soloHeight: soloAnchor.offsetHeight,
+        soloDocTop: S.top + sy,
+        aboutTop: aboutSection.offsetTop,
+        roadTop: roadSection.offsetTop,
+        roadHeight: roadSection.offsetHeight,
+        vh: window.innerHeight,
+      };
+      aw = 0;
+    };
+
+    const fit = (w: number, h: number) => {
+      if (!w || (w === aw && h === ah)) return;
+      aw = w;
+      ah = h;
+      const cw = w * 1.16;
+      const ch = h * 1.1;
+      const dpr = Math.min(
+        window.devicePixelRatio || 1,
+        2,
+        Math.sqrt(4.5e6 / Math.max(1, cw * ch))
+      );
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(cw, ch, false);
+      cam.aspect = cw / ch;
+      cam.fov = (2 * Math.atan(ch / 2 / D) * 180) / Math.PI;
+      cam.updateProjectionMatrix();
+      uniforms.amp.value = w * 0.24;
+      if (mesh) {
+        mesh.scale.set(w * 1.025, h * 1.025, 1);
+        mesh.userData.y = -ch / 2 + h * 0.49;
+      }
+      if (!currentParked) {
+        actor.style.width = `${w}px`;
+        actor.style.height = `${h}px`;
+      }
+    };
+
+    const park = (el: HTMLElement) => {
+      if (currentParked === el) return;
+      if (currentParked) currentParked.classList.remove("live");
+      currentParked = el;
+      el.classList.add("live");
+      el.appendChild(actor);
+      actor.style.cssText =
+        "position:absolute;width:100%;height:100%;transform:none;left:0;top:0";
+      lastTransform = "";
+      lastOpacity = "";
+      lastVisibility = "";
+      aw = 0;
+    };
+
+    const place = () => {
+      if (!metrics) {
+        measureMetrics();
+      }
+      const m = metrics;
+      if (!m) return;
+
+      const sy = window.scrollY;
+      const vh = m.vh;
+
+      if (!wideQuery.matches) {
+        const visibleHeight = (docTop: number, height: number) =>
+          Math.max(0, Math.min(docTop - sy + height, vh) - Math.max(docTop - sy, 0));
+        const soloScore = visibleHeight(m.soloDocTop, m.soloHeight);
+        const heroScore = visibleHeight(m.heroDocTop, m.heroHeight);
+        const useSolo = soloScore > heroScore;
+        const target = useSolo ? soloAnchor : heroAnchor;
+        const targetW = useSolo ? m.soloWidth : m.heroWidth;
+        const targetH = useSolo ? m.soloHeight : m.heroHeight;
+        const targetTop = useSolo ? m.soloDocTop : m.heroDocTop;
+
+        park(target);
+        seen = (useSolo ? soloScore : heroScore) > 0;
+        actorBoxLeft = (window.innerWidth - targetW) / 2;
+        actorBoxTop = targetTop - sy;
+        actorBoxWidth = targetW;
+        actorBoxHeight = targetH;
+        fit(targetW, targetH);
+        return;
+      }
+
+      if (currentParked) {
+        currentParked.classList.remove("live");
+        currentParked = null;
+        host.appendChild(actor);
+        actor.style.cssText = "";
+        lastTransform = "";
+        lastOpacity = "";
+        lastVisibility = "";
+        aw = 0;
+      }
+
+      const w0 = m.heroWidth;
+      const h0 = m.heroHeight;
+      const t1 = easeSmoothstep(clamp(sy / Math.max(1, m.aboutTop * 0.92)));
+      const t2 = easeSmoothstep(
+        clamp((sy - (m.roadTop - vh)) / Math.max(1, vh * 0.92))
+      );
+      const w = mix(mix(w0, m.aboutWidth, t1), m.roadWidth, t2);
+      const h = (w * h0) / Math.max(1, w0);
+      const cx = mix(
+        mix(m.heroCenterX, m.aboutCenterX, t1),
+        m.roadCenterX,
+        t2
+      );
+
+      const cross = Math.sin(Math.PI * t2);
+      const nextOpacity = (1 - 0.93 * Math.pow(cross, 0.6)).toFixed(4);
+      const end = m.roadTop + m.roadHeight - sy;
+      const y = Math.min(vh, end) - h + h * 0.3 * cross;
+      const x = cx - w / 2;
+
+      fit(w0, h0);
+      seen = y < vh && y + h > 0;
+      actorBoxLeft = x;
+      actorBoxTop = y;
+      actorBoxWidth = w;
+      actorBoxHeight = h;
+
+      if (nextOpacity !== lastOpacity) {
+        lastOpacity = nextOpacity;
+        actor.style.opacity = nextOpacity;
+      }
+
+      const nextVisibility = seen ? "visible" : "hidden";
+      if (nextVisibility !== lastVisibility) {
+        lastVisibility = nextVisibility;
+        actor.style.visibility = nextVisibility;
+      }
+
+      if (seen) {
+        const nextTransform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(
+          w / Math.max(1, w0)
+        ).toFixed(5)})`;
+        if (nextTransform !== lastTransform) {
+          lastTransform = nextTransform;
+          actor.style.transform = nextTransform;
+        }
+      }
+    };
+
+    const aim = { x: 0, y: 0 };
+    const cur = { x: 0, y: 0 };
+    let moved = 0;
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!seen) return;
+      aim.x = clamp(
+        (event.clientX - actorBoxLeft - actorBoxWidth / 2) /
+          (window.innerWidth * 0.45),
+        -1,
+        1
+      );
+      aim.y = clamp(
+        (event.clientY - actorBoxTop - actorBoxHeight * 0.35) /
+          (window.innerHeight * 0.5),
+        -1,
+        1
+      );
+      moved = performance.now();
+    };
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+
+    const blink = () =>
+      gsap
+        .timeline()
+        .to(uniforms.blink, {
+          value: 1,
+          duration: 0.085,
+          ease: "power2.in",
+          overwrite: true,
+        })
+        .to(
+          uniforms.blink,
+          { value: 0, duration: 0.2, ease: "power2.out" },
+          "+=.045"
+        );
+
+    const scheduleBlink = () => {
+      blinkTimer = window.setTimeout(() => {
+        if (!document.hidden && seen && !disposed) {
+          const t = blink();
+          if (Math.random() < 0.18) {
+            t.call(() => gsap.delayedCall(0.09, blink));
+          }
+        }
+        if (!disposed) {
+          scheduleBlink();
+        }
+      }, 2200 + Math.random() * 2800);
+    };
+
+    let sx = 0;
+    let sy2 = 0;
+    let nextSaccade = 0;
+
+    const frame = () => {
+      if (document.hidden || !mesh || disposed) return;
+      place();
+      if (!seen) return;
+
+      const now = performance.now();
+      const t = now / 1000;
+      const talking = isAudioPlayingRef.current();
+      const idle = talking || now - moved > 3500;
+      const tx = idle ? Math.sin(t * 0.5) * (talking ? 0.18 : 0.4) : aim.x;
+      const ty = idle ? Math.sin(t * 0.37) * 0.16 : aim.y;
+
+      cur.x += (tx - cur.x) * 0.05;
+      cur.y += (ty - cur.y) * 0.05;
+
+      const [mo, mw] = sampleMouthRef.current();
+      uniforms.mo.value += (mo - uniforms.mo.value) * 0.55;
+      uniforms.mw.value += (mw - uniforms.mw.value) * 0.4;
+
+      mesh.rotation.y = cur.x * 0.17;
+      mesh.rotation.x =
+        cur.y * 0.06 +
+        (talking ? Math.sin(t * 2.7) * 0.012 + uniforms.mo.value * 0.008 : 0);
+      mesh.rotation.z = talking ? Math.sin(t * 1.1) * 0.006 : 0;
+      mesh.position.set(
+        cur.x * aw * 0.008,
+        (mesh.userData.y as number) + Math.sin(t * 1.3) * ah * 0.003,
+        0
+      );
+
+      if (now > nextSaccade) {
+        sx = (Math.random() - 0.5) * 2.2;
+        sy2 = (Math.random() - 0.5) * 0.9;
+        nextSaccade = now + 900 + Math.random() * 1800;
+      }
+
+      uniforms.gaze.value.x +=
+        ((talking ? 0 : tx * 5) + sx - uniforms.gaze.value.x) * 0.28;
+      uniforms.gaze.value.y +=
+        ((talking ? 0 : ty * 2.5) + sy2 - uniforms.gaze.value.y) * 0.28;
+      uniforms.light.value = cur.x;
+      uniforms.lightY.value = cur.y;
+      uniforms.time.value = t;
+      renderer.render(scene, cam);
+    };
+
+    const loader = new THREE.TextureLoader();
+    const loadTex = (src: string) =>
+      new Promise<THREE.Texture>((resolve, reject) =>
+        loader.load(src, resolve, undefined, reject)
+      );
+
+    Promise.all([
+      loadTex(assets.bustSrc),
+      loadTex(assets.depthSrc),
+      loadTex(assets.lidsSrc),
+      loadTex(assets.lashSrc),
+    ])
+      .then(([bustTex, depthTex, lidsTex, lashTex]) => {
+        if (disposed) {
+          bustTex.dispose();
+          depthTex.dispose();
+          lidsTex.dispose();
+          lashTex.dispose();
+          return;
+        }
+
+        [bustTex, lidsTex, lashTex].forEach((tex) => {
+          tex.generateMipmaps = false;
+          tex.minFilter = THREE.LinearFilter;
+        });
+
+        uniforms.map.value = bustTex;
+        uniforms.dep.value = depthTex;
+        uniforms.lids.value = lidsTex;
+        uniforms.lashes.value = lashTex;
+
+        const geometry = new THREE.PlaneGeometry(1, 1, 180, 156);
+        mesh = new THREE.Mesh(geometry, material);
+        mesh.userData.y = 0;
+        scene.add(mesh);
+
+        root.classList.add("gl");
+        measureMetrics();
+        place();
+        measureMetrics();
+        place();
+
+        // Verify that the face actually drew before hiding the static image
+        uniforms.reveal.value = 1;
+        uniforms.blink.value = 0;
+        renderer.render(scene, cam);
+        const gl = renderer.getContext();
+        const px = new Uint8Array(4);
+        gl.readPixels(
+          gl.drawingBufferWidth >> 1,
+          Math.round(gl.drawingBufferHeight * 0.62),
+          1,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          px
+        );
+        if (
+          (px[3] ?? 0) < 200 ||
+          (px[0] ?? 0) + (px[1] ?? 0) + (px[2] ?? 0) < 60
+        ) {
+          root.classList.remove("gl");
+          return;
+        }
+
+        uniforms.reveal.value = 0;
+        uniforms.blink.value = 1;
+
+        const runReveal = () => {
+          if (disposed) return;
+          gsap
+            .timeline()
+            .to(uniforms.reveal, {
+              value: 1,
+              duration: 2,
+              ease: "power2.inOut",
+            })
+            .to(uniforms.blink, { value: 0, duration: 0.6 }, "-=.2")
+            .call(() => {
+              blink().delay(0.7);
+              scheduleBlink();
+            });
+        };
+
+        if (isReadyRef.current) {
+          runReveal();
+        } else {
+          startRevealRef.current = runReveal;
+        }
+
+        tickerActive = true;
+        gsap.ticker.add(frame);
+      })
+      .catch(() => {
+        root.classList.remove("gl");
+      });
+
+    const onWideChange = () => {
+      measureMetrics();
+      ScrollTrigger.refresh();
+    };
+    const onResize = () => {
+      measureMetrics();
+    };
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      if (blinkTimer !== null) window.clearTimeout(blinkTimer);
+      if (tickerActive) {
+        gsap.ticker.remove(frame);
+        tickerActive = false;
+      }
+      root.classList.remove("gl");
+    };
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(measureMetrics);
+      resizeObserver.observe(heroAnchor);
+      resizeObserver.observe(aboutAnchor);
+      resizeObserver.observe(roadAnchor);
+      resizeObserver.observe(soloAnchor);
+      resizeObserver.observe(aboutSection);
+      resizeObserver.observe(roadSection);
+    }
+
+    document.fonts?.ready.then(measureMetrics);
+    wideQuery.addEventListener("change", onWideChange);
+    window.addEventListener("resize", onResize, { passive: true });
+    canvas.addEventListener("webglcontextlost", onContextLost);
+
+    return () => {
+      disposed = true;
+      startRevealRef.current = null;
+      if (blinkTimer !== null) window.clearTimeout(blinkTimer);
+      if (tickerActive) gsap.ticker.remove(frame);
+      resizeObserver?.disconnect();
+      window.removeEventListener("pointermove", onPointerMove);
+      wideQuery.removeEventListener("change", onWideChange);
+      window.removeEventListener("resize", onResize);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      if (currentParked) {
+        currentParked.classList.remove("live");
+      }
+      root.classList.remove("gl");
+      mesh?.geometry.dispose();
+      material.dispose();
+      uniforms.map.value?.dispose();
+      uniforms.dep.value?.dispose();
+      uniforms.lids.value?.dispose();
+      uniforms.lashes.value?.dispose();
+      renderer.dispose();
+      actor.remove();
+    };
+  }, [assets]);
+
+  return <div ref={hostRef} />;
+}
