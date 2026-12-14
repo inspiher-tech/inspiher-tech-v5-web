@@ -1,0 +1,132 @@
+.partner {
+  position: relative;
+  overflow: hidden;
+  display: block;
+  padding: clamp(28px, 4.2vw, 84px);
+}
+
+.partner > * {
+  position: relative;
+  z-index: 1;
+}
+
+.partner h3 {
+  margin: 18px 0 0;
+  font-size: clamp(2.2rem, 1rem + 3.6vw, 5.8rem);
+  max-width: 23ch;
+  text-wrap: balance;
+}
+
+.partner p {
+  overflow-wrap: break-word;
+}
+
+.pbrace {
+  position: absolute !important;
+  z-index: 0 !important;
+  right: clamp(-10px, 2vw, 40px);
+  top: 50%;
+  translate: 0 -54%;
+  font: 400 clamp(11rem, 26vw, 30rem) / 1 var(--display);
+  font-style: normal;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(216, 180, 254, 0.2);
+  background: linear-gradient(180deg, rgba(240, 66, 255, 0.16), transparent 70%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  pointer-events: none;
+  user-select: none;
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.prow {
+  display: grid;
+  gap: 26px;
+  margin-top: clamp(26px, 3.4vw, 56px);
+  padding-top: clamp(22px, 2.6vw, 38px);
+  border-top: 1px solid rgba(216, 180, 254, 0.18);
+}
+
+.prow p {
+  max-width: 46ch;
+  color: var(--lilac);
+  opacity: 0.88;
+}
+
+.pact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+}
+
+.pmail {
+  display: grid;
+  gap: 2px;
+  font: 500 var(--t-small) / 1.3 var(--body);
+  color: var(--soft);
+  overflow-wrap: anywhere;
+  min-height: 44px;
+  align-content: center;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  transition: background-size 0.4s;
+}
+
+.pmail small {
+  font: var(--t-label) var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--mute);
+  text-transform: uppercase;
+}
+
+.pmail:hover,
+.pmail:focus-visible {
+  background-size: 100% 1px;
+}
+
+@media (min-width: 900px) {
+  .prow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(30px, 5vw, 90px);
+  }
+
+  .pact {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-aspect-ratio: 6/5) {
+  .partner {
+    padding: 26px 22px 22px;
+  }
+
+  .pact {
+    display: grid;
+    gap: 6px;
+  }
+
+  .partner :global(.btn) {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .pmail {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .pbrace {
+    font-size: clamp(9rem, 52vw, 15rem);
+    right: -4vw;
+    top: 8%;
+    translate: 0 0;
+  }
+
+  .partner h3 {
+    font-size: clamp(2.2rem, 10.4vw, 4rem);
+    max-width: 12ch;
+  }
+}
+
