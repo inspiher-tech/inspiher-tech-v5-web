@@ -1,0 +1,42 @@
+.marquee {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--royal), var(--electric), var(--dorchid));
+  padding: clamp(12px, 1.4vw, 24px) 0;
+  rotate: -1.6deg;
+  margin: -1vw -2vw;
+  width: calc(100% + 4vw);
+}
+
+.marquee div {
+  display: flex;
+  width: max-content;
+  font: 700 clamp(2rem, 1rem + 3vw, 5rem) / 1 var(--head);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.marquee span {
+  padding-right: 0.5em;
+  padding-top: 0.06em;
+}
+
+.marquee span:after {
+  content: "✦";
+  font-size: 0.5em;
+  vertical-align: 0.4em;
+  margin-left: 1em;
+  color: var(--lilac);
+}
+
+@media (max-aspect-ratio: 6/5) {
+  .marquee {
+    rotate: -3deg;
+  }
+
+  .marquee div {
+    font-size: clamp(2.2rem, 10vw, 4rem);
+  }
+}
+
