@@ -1,0 +1,17 @@
+.headrow {
+  display: grid;
+  gap: 20px;
+  align-items: end;
+  margin-bottom: clamp(34px, 4vw, 66px);
+}
+
+@media (min-width: 900px) {
+  .headrow {
+    grid-template-columns: 7fr 5fr;
+  }
+
+  .headrow :global(.lead) {
+    justify-self: end;
+  }
+}
+

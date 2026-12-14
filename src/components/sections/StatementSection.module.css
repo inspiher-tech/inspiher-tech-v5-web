@@ -1,0 +1,47 @@
+.statement {
+  padding-block: clamp(88px, 11vw, 220px);
+}
+
+.statement + :global(.sec) {
+  padding-top: calc(var(--sec) * 0.3);
+}
+
+.statement p {
+  position: relative;
+  z-index: 2;
+  font: 700 clamp(2.5rem, 1rem + 5vw, 7.6rem) / 1.02 var(--head);
+  text-transform: uppercase;
+  text-align: center;
+  max-width: 19ch;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
+.s {
+  transition: none;
+}
+
+.hl {
+  color: var(--orchid);
+}
+
+@media (max-aspect-ratio: 6/5) {
+  .statement {
+    padding-block: var(--sec);
+  }
+
+  .statement p {
+    font-size: clamp(2.7rem, 12.6vw, 6rem);
+    line-height: 1;
+    text-align: left;
+    margin: 0;
+  }
+}
+
+@media (max-aspect-ratio: 6/5) and (min-width: 700px) {
+  .statement p {
+    text-align: center;
+    margin-inline: auto;
+  }
+}
+
