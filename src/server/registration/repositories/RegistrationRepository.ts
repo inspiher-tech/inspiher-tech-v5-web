@@ -1,0 +1,550 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { MEMBER_ROLE_LABELS } from "@/data/registration";
+import type { NormalizedRegistrationData } from "@/lib/registrationValidation";
+import { ServerEnvConfig } from "@/server/config/env";
+import type {
+  CheckedInAttendeeDetails,
+  CheckinLookupMember,
+  CheckinLookupTeam,
+  CheckinSource,
+  CheckinStats,
+  RecentScanItem,
+} from "@/types/checkin";
+import type {
+  RegistrationFieldErrors,
+  RegistrationMemberRole,
+} from "@/types/registration";
+import { ConfigurationError, ConflictError } from "../errors";
+
+export interface PersistedMemberTicket {
+  readonly role: RegistrationMemberRole;
+  readonly memberOrder: 1 | 2 | 3;
+  readonly memberCode: string;
+  readonly qrPayload: string;
+}
+
+export interface PersistedTeamRecord {
+  readonly id: string;
+  readonly teamCode: string;
+  readonly createdAtIso: string;
+  readonly qrPayload: string;
+  readonly members: readonly PersistedMemberTicket[];
+}
+
+interface ConflictMemberRow {
+  readonly personal_email: string;
+  readonly campus_id_normalized: string;
+}
+
+export type PerformCheckinDbResult =
+  | {
+      readonly status: "CHECKED_IN_NOW" | "ALREADY_CHECKED_IN";
+      readonly attendee: CheckedInAttendeeDetails;
+    }
+  | {
+      readonly status: "NOT_FOUND";
+      readonly memberCode: string;
+    };
+
+interface PerformCheckinRpcRow {
+  readonly status: "CHECKED_IN_NOW" | "ALREADY_CHECKED_IN" | "NOT_FOUND";
+  readonly member_code: string;
+  readonly member_order?: 1 | 2 | 3;
+  readonly role?: RegistrationMemberRole;
+  readonly preferred_name?: string;
+  readonly campus_id?: string;
+  readonly team_code?: string;
+  readonly team_name?: string;
+  readonly university_name?: string;
+  readonly team_size?: number;
+  readonly checked_in_at?: string;
+  readonly checked_in_by_username?: string | null;
+  readonly checked_in_by_name?: string | null;
+}
+
+interface AuditLogRow {
+  readonly id: string;
+  readonly member_code: string;
+  readonly team_code: string;
+  readonly operator_username: string;
+  readonly operator_display_name: string;
+  readonly status: "CHECKED_IN_NOW" | "ALREADY_CHECKED_IN" | "INVALID_PASS";
+  readonly source: CheckinSource;
+  readonly scanned_at: string;
+}
+
+interface LookupTeamRow {
+  readonly id: string;
+  readonly team_code: string;
+  readonly team_name: string;
+  readonly university_name: string;
+  readonly team_size: number;
+}
+
+interface LookupMemberRow {
+  readonly team_id: string;
+  readonly member_code: string;
+  readonly member_order: 1 | 2 | 3;
+  readonly role: RegistrationMemberRole;
+  readonly preferred_name: string;
+  readonly campus_id: string;
+  readonly checked_in: boolean;
+  readonly checked_in_at: string | null;
+}
+
+interface AtomicTxResponse {
+  readonly team_id: string;
+  readonly team_code: string;
+  readonly created_at: string;
+  readonly qr_payload: string;
+  readonly members: ReadonlyArray<{
+    readonly role: RegistrationMemberRole;
+    readonly member_order: 1 | 2 | 3;
+    readonly member_code: string;
+    readonly qr_payload: string;
+  }>;
+}
+
+export class RegistrationRepository {
+  private client: SupabaseClient | null = null;
+
+  private getClient(): SupabaseClient {
+    if (this.client) {
+      return this.client;
+    }
+
+    const config = ServerEnvConfig.getSupabaseConfig();
+    if (!config) {
+      throw new ConfigurationError(
+        "Database storage is not configured. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on the server."
+      );
+    }
+
+    this.client = createClient(config.url, config.serviceRoleKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+    return this.client;
+  }
+
+  public isConfigured(): boolean {
+    return ServerEnvConfig.getSupabaseConfig() !== null;
+  }
+
+  public async isEmailRegistered(normalizedEmail: string): Promise<boolean> {
+    const supabase = this.getClient();
+    const { data, error } = await supabase
+      .from("team_members")
+      .select("id")
+      .eq("personal_email", normalizedEmail)
+      .limit(1);
+
+    if (error) {
+      throw new Error(
+        `Supabase email availability query failed: ${error.code ?? "unknown"}`
+      );
+    }
+
+    return Array.isArray(data) && data.length > 0;
+  }
+
+  public async allocateNextTeamCode(): Promise<string> {
+    const supabase = this.getClient();
+    const { data, error } = await supabase.rpc("next_inspiher_team_code");
+    if (error || typeof data !== "string" || !data) {
+      throw new Error(
+        `Supabase team code sequence RPC failed: ${error?.code ?? "unknown"}`
+      );
+    }
+    return data;
+  }
+
+  public async assertNoConflicts(
+    input: NormalizedRegistrationData
+  ): Promise<void> {
+    const supabase = this.getClient();
+    const fieldErrors: RegistrationFieldErrors = {};
+
+    const { data: existingTeams, error: teamLookupError } = await supabase
+      .from("teams")
+      .select("id")
+      .eq("team_name_normalized", input.teamNameNormalized)
+      .limit(1);
+
+    if (teamLookupError) {
+      throw new Error(
+        `Supabase team_name conflict check failed: ${teamLookupError.code ?? "unknown"}`
+      );
+    }
+
+    if (Array.isArray(existingTeams) && existingTeams.length > 0) {
+      fieldErrors.teamName =
+        "This team name is already registered. Choose a distinct team name.";
+    }
+
+    const emails = input.members.map((member) => member.personalEmail);
+    const { data: existingEmails, error: emailLookupError } = await supabase
+      .from("team_members")
+      .select("personal_email, campus_id_normalized")
+      .in("personal_email", emails);
+
+    if (emailLookupError) {
+      throw new Error(
+        `Supabase email conflict check failed: ${emailLookupError.code ?? "unknown"}`
+      );
+    }
+
+    if (Array.isArray(existingEmails)) {
+      const takenEmails = new Set(
+        (existingEmails as ConflictMemberRow[]).map((row) =>
+          row.personal_email.toLowerCase()
+        )
+      );
+      for (const member of input.members) {
+        if (takenEmails.has(member.personalEmail)) {
+          fieldErrors[`members.${member.role}.personalEmail`] =
+            `${MEMBER_ROLE_LABELS[member.role]} email is already registered as a leader or member in another team.`;
+        }
+      }
+    }
+
+    const campusIds = input.members.map((member) => member.campusIdNormalized);
+    const { data: existingCampusIds, error: campusLookupError } = await supabase
+      .from("team_members")
+      .select("personal_email, campus_id_normalized")
+      .eq("university_name_normalized", input.universityNameNormalized)
+      .in("campus_id_normalized", campusIds);
+
+    if (campusLookupError) {
+      throw new Error(
+        `Supabase campus ID conflict check failed: ${campusLookupError.code ?? "unknown"}`
+      );
+    }
+
+    if (Array.isArray(existingCampusIds)) {
+      const takenIds = new Set(
+        (existingCampusIds as ConflictMemberRow[]).map((row) =>
+          row.campus_id_normalized.toUpperCase()
+        )
+      );
+      for (const member of input.members) {
+        if (takenIds.has(member.campusIdNormalized)) {
+          fieldErrors[`members.${member.role}.campusId`] =
+            `Campus ID is already registered under ${input.universityName}.`;
+        }
+      }
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+      throw new ConflictError(
+        "Some registration details are already registered.",
+        fieldErrors
+      );
+    }
+  }
+
+  public async createRegistrationAtomic(options: {
+    readonly preferredTeamCode: string;
+    readonly input: NormalizedRegistrationData;
+  }): Promise<PersistedTeamRecord> {
+    const supabase = this.getClient();
+    const { preferredTeamCode, input } = options;
+    const leader = input.members[0];
+    if (!leader) {
+      throw new Error("Team leader record is missing.");
+    }
+
+    const membersPayload = input.members.map((member) => ({
+      role: member.role,
+      member_order: member.memberOrder,
+      preferred_name: member.preferredName,
+      personal_email: member.personalEmail,
+      whatsapp_number: member.whatsappNumber,
+      campus_id: member.campusId,
+    }));
+
+    const { data, error } = await supabase.rpc("create_team_registration_tx", {
+      p_team_name: input.teamName,
+      p_team_name_normalized: input.teamNameNormalized,
+      p_team_size: input.teamSize,
+      p_university_selection: input.universitySelection,
+      p_university_name: input.universityName,
+      p_university_name_normalized: input.universityNameNormalized,
+      p_leader_email: leader.personalEmail,
+      p_members: membersPayload,
+      p_preferred_team_code: preferredTeamCode,
+    });
+
+    if (error || !data) {
+      if (error?.code === "23505") {
+        const errText = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+        if (errText.includes("team_name_normalized")) {
+          throw new ConflictError(
+            "This team name is already registered. Choose a distinct team name.",
+            {
+              teamName:
+                "This team name is already registered. Choose a distinct team name.",
+            }
+          );
+        }
+        if (errText.includes("personal_email")) {
+          throw new ConflictError(
+            "One of the team member emails was just registered in another team."
+          );
+        }
+        if (
+          errText.includes("uq_university_campus_id") ||
+          errText.includes("campus_id_normalized")
+        ) {
+          throw new ConflictError(
+            "One of the Campus IDs is already registered under this university."
+          );
+        }
+        if (errText.includes("team_code") || errText.includes("member_code")) {
+          throw new ConflictError(
+            "Concurrent registration collision detected. Please submit again."
+          );
+        }
+        throw new ConflictError(
+          "Team name, member email, or Campus ID is already registered."
+        );
+      }
+      throw new Error(
+        `Supabase atomic registration RPC failed: ${error?.code ?? "unknown"}`
+      );
+    }
+
+    const row = data as AtomicTxResponse;
+    return {
+      id: row.team_id,
+      teamCode: row.team_code,
+      createdAtIso: row.created_at,
+      qrPayload: row.qr_payload,
+      members: row.members.map((member) => ({
+        role: member.role,
+        memberOrder: member.member_order,
+        memberCode: member.member_code,
+        qrPayload: member.qr_payload,
+      })),
+    };
+  }
+
+  public async updateEmailStatus(
+    teamId: string,
+    emailStatus: "sent" | "partial" | "failed"
+  ): Promise<void> {
+    try {
+      const supabase = this.getClient();
+      const { error } = await supabase
+        .from("teams")
+        .update({
+          email_status: emailStatus,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", teamId);
+      if (error) {
+        console.warn("[registration] Failed updating email_status", {
+          teamId,
+          code: error.code,
+        });
+      }
+    } catch (error) {
+      console.warn("[registration] Unexpected email_status update error", {
+        teamId,
+        message: error instanceof Error ? error.message : "unknown",
+      });
+    }
+  }
+
+  public async performMemberCheckin(options: {
+    readonly memberCode: string;
+    readonly operatorUsername: string;
+    readonly operatorDisplayName: string;
+    readonly source: CheckinSource;
+  }): Promise<PerformCheckinDbResult> {
+    const supabase = this.getClient();
+    const { data, error } = await supabase.rpc("perform_member_checkin", {
+      p_member_code: options.memberCode,
+      p_operator_username: options.operatorUsername,
+      p_operator_display_name: options.operatorDisplayName,
+      p_source: options.source,
+    });
+
+    if (error || !data) {
+      throw new Error(
+        `Supabase check-in RPC failed: ${error?.code ?? "unknown"}`
+      );
+    }
+
+    const row = data as PerformCheckinRpcRow;
+    if (row.status === "NOT_FOUND") {
+      return {
+        status: "NOT_FOUND",
+        memberCode: row.member_code,
+      };
+    }
+
+    const role = row.role ?? "leader";
+    return {
+      status: row.status,
+      attendee: {
+        memberCode: row.member_code,
+        memberOrder: row.member_order ?? 1,
+        role,
+        roleLabel: MEMBER_ROLE_LABELS[role],
+        preferredName: row.preferred_name ?? "",
+        campusId: row.campus_id ?? "",
+        teamCode: row.team_code ?? "",
+        teamName: row.team_name ?? "",
+        universityName: row.university_name ?? "",
+        teamSize: row.team_size ?? 2,
+        checkedInAtIso: row.checked_in_at ?? new Date().toISOString(),
+        checkedInByUsername:
+          row.status === "CHECKED_IN_NOW"
+            ? (row.checked_in_by_username ?? options.operatorUsername)
+            : (row.checked_in_by_username ?? null),
+        checkedInByName:
+          row.status === "CHECKED_IN_NOW"
+            ? (row.checked_in_by_name ?? options.operatorDisplayName)
+            : (row.checked_in_by_name ?? "Previous Desk Operator"),
+      },
+    };
+  }
+
+  public async logInvalidCheckinAttempt(options: {
+    readonly memberCode: string;
+    readonly operatorUsername: string;
+    readonly operatorDisplayName: string;
+    readonly source: CheckinSource;
+  }): Promise<void> {
+    try {
+      const supabase = this.getClient();
+      await supabase.from("checkin_audit_logs").insert({
+        member_code: options.memberCode.slice(0, 64),
+        team_code: "INVALID",
+        operator_username: options.operatorUsername,
+        operator_display_name: options.operatorDisplayName,
+        status: "INVALID_PASS",
+        source: options.source,
+      });
+    } catch (error) {
+      console.warn("[checkin] Failed to record invalid scan audit log", {
+        message: error instanceof Error ? error.message : "unknown",
+      });
+    }
+  }
+
+  public async getCheckinOverview(): Promise<{
+    readonly stats: CheckinStats;
+    readonly recentScans: readonly RecentScanItem[];
+  }> {
+    const supabase = this.getClient();
+
+    const [totalRes, checkedRes, logsRes] = await Promise.all([
+      supabase
+        .from("team_members")
+        .select("id", { count: "exact", head: true }),
+      supabase
+        .from("team_members")
+        .select("id", { count: "exact", head: true })
+        .eq("checked_in", true),
+      supabase
+        .from("checkin_audit_logs")
+        .select(
+          "id, member_code, team_code, operator_username, operator_display_name, status, source, scanned_at"
+        )
+        .order("scanned_at", { ascending: false })
+        .limit(5),
+    ]);
+
+    if (totalRes.error || checkedRes.error || logsRes.error) {
+      throw new Error("Supabase check-in overview query failed.");
+    }
+
+    const recentScans: RecentScanItem[] = (
+      (logsRes.data ?? []) as AuditLogRow[]
+    ).map((row) => ({
+      id: row.id,
+      memberCode: row.member_code,
+      teamCode: row.team_code,
+      operatorUsername: row.operator_username,
+      operatorDisplayName: row.operator_display_name,
+      status: row.status,
+      source: row.source,
+      scannedAtIso: row.scanned_at,
+    }));
+
+    return {
+      stats: {
+        totalRegisteredMembers: totalRes.count ?? 0,
+        totalCheckedIn: checkedRes.count ?? 0,
+      },
+      recentScans,
+    };
+  }
+
+  public async lookupTeamByQuery(
+    rawQuery: string
+  ): Promise<CheckinLookupTeam | null> {
+    const clean = rawQuery.trim().toUpperCase();
+    if (!clean) return null;
+
+    const supabase = this.getClient();
+    const teamCode = clean.includes("#") ? clean.split("#")[0] ?? clean : clean;
+
+    const { data: teamData, error: teamError } = await supabase
+      .from("teams")
+      .select("id, team_code, team_name, university_name, team_size")
+      .eq("team_code", teamCode)
+      .limit(1);
+
+    if (teamError) {
+      throw new Error(
+        `Supabase team lookup failed: ${teamError.code ?? "unknown"}`
+      );
+    }
+
+    const teamRow = ((teamData ?? []) as LookupTeamRow[])[0];
+    if (!teamRow) {
+      return null;
+    }
+
+    const { data: memberData, error: memberError } = await supabase
+      .from("team_members")
+      .select(
+        "team_id, member_code, member_order, role, preferred_name, campus_id, checked_in, checked_in_at"
+      )
+      .eq("team_id", teamRow.id)
+      .order("member_order", { ascending: true });
+
+    if (memberError) {
+      throw new Error(
+        `Supabase member lookup failed: ${memberError.code ?? "unknown"}`
+      );
+    }
+
+    const members: CheckinLookupMember[] = (
+      (memberData ?? []) as LookupMemberRow[]
+    ).map((m) => ({
+      memberCode: m.member_code,
+      memberOrder: m.member_order,
+      role: m.role,
+      roleLabel: MEMBER_ROLE_LABELS[m.role],
+      preferredName: m.preferred_name,
+      campusId: m.campus_id,
+      checkedIn: m.checked_in,
+      checkedInAtIso: m.checked_in_at,
+    }));
+
+    return {
+      teamCode: teamRow.team_code,
+      teamName: teamRow.team_name,
+      universityName: teamRow.university_name,
+      teamSize: teamRow.team_size,
+      members,
+    };
+  }
+}
+
