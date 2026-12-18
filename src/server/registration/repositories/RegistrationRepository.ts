@@ -488,63 +488,155 @@ export class RegistrationRepository {
   public async lookupTeamByQuery(
     rawQuery: string
   ): Promise<CheckinLookupTeam | null> {
-    const clean = rawQuery.trim().toUpperCase();
-    if (!clean) return null;
+    const matches = await this.lookupTeamsByQuery(rawQuery);
+    return matches[0] ?? null;
+  }
+
+  public async lookupTeamsByQuery(
+    rawQuery: string
+  ): Promise<CheckinLookupTeam[]> {
+    const clean = rawQuery.replace(/[\u0000-\u001F\u007F]/g, "").trim();
+    if (clean.length < 2) return [];
 
     const supabase = this.getClient();
-    const teamCode = clean.includes("#") ? clean.split("#")[0] ?? clean : clean;
+    const upper = clean.toUpperCase();
+    const teamIds: string[] = [];
 
-    const { data: teamData, error: teamError } = await supabase
-      .from("teams")
-      .select("id, team_code, team_name, university_name, team_size")
-      .eq("team_code", teamCode)
-      .limit(1);
+    if (/^INSPT-\d{4,}(?:#[1-3])?$/.test(upper)) {
+      const teamCode = upper.includes("#")
+        ? (upper.split("#")[0] ?? upper)
+        : upper;
+      const { data: teamData, error: teamError } = await supabase
+        .from("teams")
+        .select("id")
+        .eq("team_code", teamCode)
+        .limit(1);
 
-    if (teamError) {
+      if (teamError) {
+        throw new Error(
+          `Supabase team lookup failed: ${teamError.code ?? "unknown"}`
+        );
+      }
+      const id = ((teamData ?? []) as Array<{ readonly id: string }>)[0]?.id;
+      if (id) teamIds.push(id);
+    } else if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
+      const normalizedEmail = clean.toLowerCase();
+      const { data: memberMatch, error: emailError } = await supabase
+        .from("team_members")
+        .select("team_id")
+        .eq("personal_email", normalizedEmail)
+        .limit(1);
+
+      if (emailError) {
+        throw new Error(
+          `Supabase email lookup failed: ${emailError.code ?? "unknown"}`
+        );
+      }
+      const id = (
+        (memberMatch ?? []) as Array<{ readonly team_id: string }>
+      )[0]?.team_id;
+      if (id) teamIds.push(id);
+    } else {
+      const safeNeedle = clean.replace(/[%_*(),.\\]/g, " ").replace(/\s+/g, " ").trim();
+      if (safeNeedle.length < 2) return [];
+      const pattern = `%${safeNeedle}%`;
+
+      const [memberRes, teamRes] = await Promise.all([
+        supabase
+          .from("team_members")
+          .select("team_id")
+          .ilike("preferred_name", pattern)
+          .limit(10),
+        supabase
+          .from("teams")
+          .select("id")
+          .ilike("team_name", pattern)
+          .limit(5),
+      ]);
+
+      if (memberRes.error || teamRes.error) {
+        throw new Error("Supabase name lookup failed.");
+      }
+
+      const seen = new Set<string>();
+      for (const row of (memberRes.data ?? []) as Array<{ readonly team_id: string }>) {
+        if (!seen.has(row.team_id) && teamIds.length < 5) {
+          seen.add(row.team_id);
+          teamIds.push(row.team_id);
+        }
+      }
+      for (const row of (teamRes.data ?? []) as Array<{ readonly id: string }>) {
+        if (!seen.has(row.id) && teamIds.length < 5) {
+          seen.add(row.id);
+          teamIds.push(row.id);
+        }
+      }
+    }
+
+    if (teamIds.length === 0) {
+      return [];
+    }
+
+    const [teamsRes, membersRes] = await Promise.all([
+      supabase
+        .from("teams")
+        .select("id, team_code, team_name, university_name, team_size")
+        .in("id", teamIds),
+      supabase
+        .from("team_members")
+        .select(
+          "team_id, member_code, member_order, role, preferred_name, campus_id, checked_in, checked_in_at"
+        )
+        .in("team_id", teamIds)
+        .order("member_order", { ascending: true }),
+    ]);
+
+    if (teamsRes.error) {
       throw new Error(
-        `Supabase team lookup failed: ${teamError.code ?? "unknown"}`
+        `Supabase team lookup failed: ${teamsRes.error.code ?? "unknown"}`
+      );
+    }
+    if (membersRes.error) {
+      throw new Error(
+        `Supabase member lookup failed: ${membersRes.error.code ?? "unknown"}`
       );
     }
 
-    const teamRow = ((teamData ?? []) as LookupTeamRow[])[0];
-    if (!teamRow) {
-      return null;
+    const membersByTeam = new Map<string, CheckinLookupMember[]>();
+    for (const m of (membersRes.data ?? []) as LookupMemberRow[]) {
+      const list = membersByTeam.get(m.team_id) ?? [];
+      list.push({
+        memberCode: m.member_code,
+        memberOrder: m.member_order,
+        role: m.role,
+        roleLabel: MEMBER_ROLE_LABELS[m.role],
+        preferredName: m.preferred_name,
+        campusId: m.campus_id,
+        checkedIn: m.checked_in,
+        checkedInAtIso: m.checked_in_at,
+      });
+      membersByTeam.set(m.team_id, list);
     }
 
-    const { data: memberData, error: memberError } = await supabase
-      .from("team_members")
-      .select(
-        "team_id, member_code, member_order, role, preferred_name, campus_id, checked_in, checked_in_at"
-      )
-      .eq("team_id", teamRow.id)
-      .order("member_order", { ascending: true });
-
-    if (memberError) {
-      throw new Error(
-        `Supabase member lookup failed: ${memberError.code ?? "unknown"}`
-      );
+    const teamMap = new Map<string, LookupTeamRow>();
+    for (const row of (teamsRes.data ?? []) as LookupTeamRow[]) {
+      teamMap.set(row.id, row);
     }
 
-    const members: CheckinLookupMember[] = (
-      (memberData ?? []) as LookupMemberRow[]
-    ).map((m) => ({
-      memberCode: m.member_code,
-      memberOrder: m.member_order,
-      role: m.role,
-      roleLabel: MEMBER_ROLE_LABELS[m.role],
-      preferredName: m.preferred_name,
-      campusId: m.campus_id,
-      checkedIn: m.checked_in,
-      checkedInAtIso: m.checked_in_at,
-    }));
+    const orderedTeams: CheckinLookupTeam[] = [];
+    for (const id of teamIds) {
+      const row = teamMap.get(id);
+      if (!row) continue;
+      orderedTeams.push({
+        teamCode: row.team_code,
+        teamName: row.team_name,
+        universityName: row.university_name,
+        teamSize: row.team_size,
+        members: membersByTeam.get(row.id) ?? [],
+      });
+    }
 
-    return {
-      teamCode: teamRow.team_code,
-      teamName: teamRow.team_name,
-      universityName: teamRow.university_name,
-      teamSize: teamRow.team_size,
-      members,
-    };
+    return orderedTeams;
   }
 }
 

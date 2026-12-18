@@ -29,6 +29,9 @@ export interface RegistrationSubmissionPayload {
 
 export type RegistrationFieldErrors = Partial<Record<string, string>>;
 
+export type MemberEmailDeliveryStatus = "sent" | "failed" | "pending";
+export type TeamEmailDeliveryStatus = "sent" | "partial" | "failed" | "pending";
+
 export interface ConfirmedMemberSummary {
   readonly role: RegistrationMemberRole;
   readonly roleLabel: string;
@@ -41,6 +44,7 @@ export interface ConfirmedMemberSummary {
   readonly qrCodeDataUrl: string;
   readonly qrPayload: string;
   readonly emailDelivered: boolean;
+  readonly emailStatus: MemberEmailDeliveryStatus;
 }
 
 export interface RegistrationConfirmationData {
@@ -53,6 +57,7 @@ export interface RegistrationConfirmationData {
   readonly qrPayload: string;
   readonly members: readonly ConfirmedMemberSummary[];
   readonly emailSent: boolean;
+  readonly emailStatus: TeamEmailDeliveryStatus;
   readonly emailDeliveredCount: number;
   readonly emailStatusMessage: string;
   readonly registeredAtIso: string;

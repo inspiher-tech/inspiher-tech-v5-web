@@ -25,6 +25,12 @@ import { RegistrationValidator } from "../validators/RegistrationValidator";
 const MAX_REGISTER_BODY_BYTES = 24 * 1024;
 const MAX_CHECK_EMAIL_BODY_BYTES = 2 * 1024;
 
+const NO_STORE_HEADERS: Record<string, string> = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, private",
+  Pragma: "no-cache",
+  "X-Content-Type-Options": "nosniff",
+};
+
 interface RawEmailCheckBody {
   readonly email?: unknown;
 }
@@ -81,7 +87,7 @@ export class RegistrationGateway {
       const result = await this.emailAvailabilityService.checkAvailability(
         (body as RawEmailCheckBody).email
       );
-      return Response.json(result, { status: 200 });
+      return Response.json(result, { status: 200, headers: NO_STORE_HEADERS });
     } catch (error) {
       return this.toErrorResponse(error);
     }
@@ -104,10 +110,10 @@ export class RegistrationGateway {
       const normalized = this.validator.validateAndNormalize(payload);
 
       const leaderEmail = normalized.members[0]?.personalEmail ?? "";
-      if (leaderEmail) {
+      for (const member of normalized.members) {
         this.enforceLimiter(
           this.registerEmailLimiter,
-          `reg-email:${leaderEmail}`
+          `reg-email:${member.personalEmail}`
         );
       }
 
@@ -200,19 +206,26 @@ export class RegistrationGateway {
       });
 
       const membersSummary: ConfirmedMemberSummary[] = memberTickets.map(
-        (entry) => ({
-          role: entry.member.role,
-          roleLabel: entry.member.roleLabel,
-          memberOrder: entry.member.memberOrder,
-          memberCode: entry.memberCode,
-          preferredName: entry.member.preferredName,
-          personalEmail: entry.member.personalEmail,
-          whatsappNumber: entry.member.whatsappNumber,
-          campusId: entry.member.campusId,
-          qrCodeDataUrl: entry.qrCodeDataUrl,
-          qrPayload: entry.qrPayload,
-          emailDelivered: emailDispatch.deliveredRoles.has(entry.member.role),
-        })
+        (entry) => {
+          const delivered = emailDispatch.deliveredRoles.has(entry.member.role);
+          const memberEmailStatus =
+            emailDispatch.memberStatuses[entry.member.role] ??
+            (delivered ? "sent" : "pending");
+          return {
+            role: entry.member.role,
+            roleLabel: entry.member.roleLabel,
+            memberOrder: entry.member.memberOrder,
+            memberCode: entry.memberCode,
+            preferredName: entry.member.preferredName,
+            personalEmail: entry.member.personalEmail,
+            whatsappNumber: entry.member.whatsappNumber,
+            campusId: entry.member.campusId,
+            qrCodeDataUrl: entry.qrCodeDataUrl,
+            qrPayload: entry.qrPayload,
+            emailDelivered: delivered,
+            emailStatus: memberEmailStatus,
+          };
+        }
       );
 
       const responseBody: RegistrationApiSuccessResponse = {
@@ -227,13 +240,17 @@ export class RegistrationGateway {
           qrPayload: persisted.qrPayload,
           members: membersSummary,
           emailSent: emailDispatch.allSent,
+          emailStatus: emailDispatch.status,
           emailDeliveredCount: emailDispatch.deliveredCount,
           emailStatusMessage: emailDispatch.message,
           registeredAtIso: persisted.createdAtIso,
         },
       };
 
-      return Response.json(responseBody, { status: 201 });
+      return Response.json(responseBody, {
+        status: 201,
+        headers: NO_STORE_HEADERS,
+      });
     } catch (error) {
       return this.toErrorResponse(error);
     }
@@ -275,13 +292,21 @@ export class RegistrationGateway {
   }
 
   private extractClientIp(request: NextRequest): string {
+    const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+    if (vercelIp) return vercelIp;
+
+    const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+    if (cfIp) return cfIp;
+
+    const realIp = request.headers.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+
     const forwardedFor = request.headers.get("x-forwarded-for");
     if (forwardedFor) {
       const firstHop = forwardedFor.split(",")[0]?.trim();
       if (firstHop) return firstHop;
     }
-    const realIp = request.headers.get("x-real-ip")?.trim();
-    return realIp || "unknown";
+    return "unknown";
   }
 
   private toErrorResponse(error: unknown): Response {
@@ -292,10 +317,12 @@ export class RegistrationGateway {
         message: error.message,
         ...(error.fieldErrors ? { fieldErrors: error.fieldErrors } : {}),
       };
-      const headers: HeadersInit =
-        error.retryAfterSeconds !== undefined
+      const headers: HeadersInit = {
+        ...NO_STORE_HEADERS,
+        ...(error.retryAfterSeconds !== undefined
           ? { "Retry-After": String(error.retryAfterSeconds) }
-          : {};
+          : {}),
+      };
       return Response.json(body, { status: error.statusCode, headers });
     }
 
@@ -309,7 +336,7 @@ export class RegistrationGateway {
       message:
         "An unexpected server error occurred while processing your request. Please try again.",
     };
-    return Response.json(fallback, { status: 500 });
+    return Response.json(fallback, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
