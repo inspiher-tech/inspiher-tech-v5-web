@@ -56,7 +56,7 @@ export function MobileTabBar({ tabs }: MobileTabBarProps) {
   return (
     <>
       <nav
-        className={`${styles.tabbar} ${showTabBar ? styles.show : ""}`}
+        className={`${styles.tabbar} ${showTabBar && !isOverlayBlockingNav ? styles.show : ""}`}
         aria-label="Quick"
         data-tabbar
         inert={isOverlayBlockingNav}

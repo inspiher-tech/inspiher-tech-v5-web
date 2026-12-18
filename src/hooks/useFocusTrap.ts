@@ -18,7 +18,9 @@ export function useFocusTrap(
       }
 
       const focusable = Array.from(
-        container.querySelectorAll<HTMLElement>("a, button")
+        container.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
       ).filter((el) => el.offsetParent !== null && el.tabIndex >= 0);
 
       if (focusable.length === 0) {

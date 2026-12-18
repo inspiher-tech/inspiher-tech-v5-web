@@ -765,13 +765,25 @@ export function RegistrationModal() {
               updateMemberField(role, "preferredName", e.target.value)
             }
             aria-invalid={Boolean(nameErr)}
-            aria-describedby={`reg-${role}-cert-help`}
+            aria-describedby={
+              nameErr
+                ? `reg-${role}-cert-help reg-${role}-preferredName-err`
+                : `reg-${role}-cert-help`
+            }
             required
           />
           <span id={`reg-${role}-cert-help`} className={styles.helper}>
             {CERTIFICATE_NAME_HELPER}
           </span>
-          {nameErr && <span className={styles.errorText}>{nameErr}</span>}
+          {nameErr && (
+            <span
+              id={`reg-${role}-preferredName-err`}
+              className={styles.errorText}
+              role="alert"
+            >
+              {nameErr}
+            </span>
+          )}
         </div>
 
         <div className={styles.fieldGrid2}>
@@ -802,7 +814,11 @@ export function RegistrationModal() {
               required
             />
             {emailErr ? (
-              <span id={`reg-${role}-email-status`} className={styles.errorText}>
+              <span
+                id={`reg-${role}-email-status`}
+                className={styles.errorText}
+                role="alert"
+              >
                 {emailErr}
               </span>
             ) : (
@@ -812,6 +828,7 @@ export function RegistrationModal() {
                   className={styles.emailStatus}
                   data-state={emailCheck.status}
                   data-email-check-status={emailCheck.status}
+                  aria-live="polite"
                 >
                   {emailCheck.message}
                 </span>
@@ -838,9 +855,18 @@ export function RegistrationModal() {
                 updateMemberField(role, "whatsappNumber", e.target.value)
               }
               aria-invalid={Boolean(waErr)}
+              aria-describedby={waErr ? `reg-${role}-whatsapp-err` : undefined}
               required
             />
-            {waErr && <span className={styles.errorText}>{waErr}</span>}
+            {waErr && (
+              <span
+                id={`reg-${role}-whatsapp-err`}
+                className={styles.errorText}
+                role="alert"
+              >
+                {waErr}
+              </span>
+            )}
           </div>
         </div>
 
@@ -862,9 +888,18 @@ export function RegistrationModal() {
               updateMemberField(role, "campusId", e.target.value)
             }
             aria-invalid={Boolean(idErr)}
+            aria-describedby={idErr ? `reg-${role}-campusId-err` : undefined}
             required
           />
-          {idErr && <span className={styles.errorText}>{idErr}</span>}
+          {idErr && (
+            <span
+              id={`reg-${role}-campusId-err`}
+              className={styles.errorText}
+              role="alert"
+            >
+              {idErr}
+            </span>
+          )}
         </div>
       </div>
     );
@@ -982,7 +1017,7 @@ export function RegistrationModal() {
             </span>
           </label>
           {reviewCheckError && (
-            <span className={styles.errorText}>
+            <span className={styles.errorText} role="alert">
               Please tick both boxes to submit your registration.
             </span>
           )}
@@ -1024,6 +1059,7 @@ export function RegistrationModal() {
       hidden={isHidden}
       tabIndex={-1}
       data-registration-modal
+      data-lenis-prevent
       onClick={(event) => {
         if (event.target === event.currentTarget && !isSubmitting) {
           closeRegistration();
@@ -1092,358 +1128,428 @@ export function RegistrationModal() {
           )}
         </div>
 
-        <div ref={cardBodyRef} className={styles.cardBody} data-registration-body>
-          {formError && (
-            <div className={styles.bannerError} role="alert">
-              {formError}
-            </div>
-          )}
-
           {currentStep === "confirmed" && confirmation ? (
-            <div className={styles.passWrap} data-registration-confirmed>
-              <div className={styles.passCard}>
-                <div>
-                  <div className={styles.codeEyebrow}>Official team code</div>
-                  <div className={styles.teamCodeRow}>
-                    <span className={styles.teamCode} data-team-code>
-                      {confirmation.teamCode}
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.copyBtn}
-                      onClick={() =>
-                        handleCopyText("team", confirmation.teamCode)
-                      }
-                    >
-                      {copiedTarget === "team" ? "Copied" : "Copy code"}
-                    </button>
-                  </div>
-                  <div className={styles.passMeta}>
-                    <span>
-                      <strong>Team:</strong> {confirmation.teamName} (
-                      {confirmation.teamSize} Members)
-                    </span>
-                    <span>
-                      <strong>University:</strong> {confirmation.universityName}
-                    </span>
-                  </div>
-                </div>
-                <div className={styles.qrBox}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={confirmation.qrCodeDataUrl}
-                    alt={`Team QR Pass for ${confirmation.teamCode}`}
-                    className={styles.qrImg}
-                    width={148}
-                    height={148}
-                  />
-                </div>
-              </div>
-
+            <div className={styles.passShell}>
               <div
-                className={styles.statusPill}
-                data-sent={confirmation.emailSent}
+                ref={cardBodyRef}
+                className={styles.cardBody}
+                data-registration-body
+                data-lenis-prevent
               >
-                {confirmation.emailStatusMessage}
-              </div>
-
-              <div className={styles.memberPasses}>
-                {confirmation.members.map((member) => {
-                  const isCopied = copiedTarget === member.memberCode;
-                  return (
-                    <div
-                      key={member.memberCode}
-                      className={styles.memberPassCard}
-                      data-member-pass={member.memberCode}
-                    >
-                      <div className={styles.memberPassHead}>
-                        <span className={styles.summaryRole}>
-                          {member.roleLabel}
+                {formError && (
+                  <div className={styles.bannerError} role="alert">
+                    {formError}
+                  </div>
+                )}
+                <div className={styles.passWrap} data-registration-confirmed>
+                  <div className={styles.passCard}>
+                    <div>
+                      <div className={styles.codeEyebrow}>Official team code</div>
+                      <div className={styles.teamCodeRow}>
+                        <span className={styles.teamCode} data-team-code>
+                          {confirmation.teamCode}
                         </span>
-                        <span className={styles.memberPassCode}>
-                          {member.memberCode}
-                        </span>
+                        <button
+                          type="button"
+                          className={styles.copyBtn}
+                          onClick={() =>
+                            handleCopyText("team", confirmation.teamCode)
+                          }
+                        >
+                          {copiedTarget === "team" ? "Copied" : "Copy code"}
+                        </button>
                       </div>
-                      <div className={styles.memberQrFrame}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={member.qrCodeDataUrl}
-                          alt={`QR Pass for ${member.memberCode}`}
-                          className={styles.memberQrImg}
-                          width={124}
-                          height={124}
-                        />
-                      </div>
-                      <div className={styles.memberPassMeta}>
-                        <span className={styles.summaryName}>
-                          {member.preferredName}
+                      <div className={styles.passMeta}>
+                        <span>
+                          <strong>Team:</strong> {confirmation.teamName} (
+                          {confirmation.teamSize} Members)
                         </span>
-                        <span className={styles.memberPassCertNote}>
-                          {member.campusId} · {member.personalEmail}
+                        <span>
+                          <strong>University:</strong>{" "}
+                          {confirmation.universityName}
                         </span>
-                        <div className={styles.memberPassFoot}>
-                          <span
-                            className={styles.memberDeliveryTag}
-                            data-delivered={member.emailDelivered}
-                          >
-                            {member.emailDelivered
-                              ? "QR pass emailed"
-                              : "Save pass code"}
-                          </span>
-                          <button
-                            type="button"
-                            className={`${styles.copyBtn} ${styles.copyBtnMini}`}
-                            onClick={() =>
-                              handleCopyText(
-                                member.memberCode,
-                                member.memberCode
-                              )
-                            }
-                          >
-                            {isCopied ? "Copied" : "Copy"}
-                          </button>
-                        </div>
                       </div>
                     </div>
-                  );
-                })}
+                    <div className={styles.qrBox}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={confirmation.qrCodeDataUrl}
+                        alt={`Team QR Pass for ${confirmation.teamCode}`}
+                        className={styles.qrImg}
+                        width={148}
+                        height={148}
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    className={styles.statusPill}
+                    data-sent={confirmation.emailSent}
+                    data-email-status={confirmation.emailStatus}
+                    aria-live="polite"
+                  >
+                    {confirmation.emailStatusMessage}
+                  </div>
+                  <p className={styles.saveTip}>
+                    Save a screenshot or copy each pass code now—email delivery
+                    can be delayed on mobile data, and you can check in at the
+                    desk using your pass code.
+                  </p>
+
+                  <div className={styles.memberPasses}>
+                    {confirmation.members.map((member) => {
+                      const isCopied = copiedTarget === member.memberCode;
+                      return (
+                        <div
+                          key={member.memberCode}
+                          className={styles.memberPassCard}
+                          data-member-pass={member.memberCode}
+                        >
+                          <div className={styles.memberPassHead}>
+                            <span className={styles.summaryRole}>
+                              {member.roleLabel}
+                            </span>
+                            <span className={styles.memberPassCode}>
+                              {member.memberCode}
+                            </span>
+                          </div>
+                          <div className={styles.memberQrFrame}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={member.qrCodeDataUrl}
+                              alt={`QR Pass for ${member.memberCode}`}
+                              className={styles.memberQrImg}
+                              width={124}
+                              height={124}
+                            />
+                          </div>
+                          <div className={styles.memberPassMeta}>
+                            <span className={styles.summaryName}>
+                              {member.preferredName}
+                            </span>
+                            <span className={styles.memberPassCertNote}>
+                              {member.campusId} · {member.personalEmail}
+                            </span>
+                            <div className={styles.memberPassFoot}>
+                              <span
+                                className={styles.memberDeliveryTag}
+                                data-delivered={member.emailDelivered}
+                                data-email-status={member.emailStatus}
+                              >
+                                {member.emailStatus === "sent"
+                                  ? "QR pass emailed"
+                                  : member.emailStatus === "failed"
+                                    ? "Email failed — save pass"
+                                    : "Email pending — save pass"}
+                              </span>
+                              <div className={styles.memberPassActions}>
+                                <a
+                                  href={member.qrCodeDataUrl}
+                                  download={`${member.memberCode.replace("#", "-")}.png`}
+                                  className={`${styles.copyBtn} ${styles.copyBtnMini}`}
+                                >
+                                  Save QR
+                                </a>
+                                <button
+                                  type="button"
+                                  className={`${styles.copyBtn} ${styles.copyBtnMini}`}
+                                  onClick={() =>
+                                    handleCopyText(
+                                      member.memberCode,
+                                      member.memberCode
+                                    )
+                                  }
+                                >
+                                  {isCopied ? "Copied" : "Copy code"}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
-              <div className={styles.actions}>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={handleReset}
-                >
-                  Register another team
-                </button>
-                <div className={styles.actionsEnd}>
+              <div className={styles.cardFoot}>
+                <div className={styles.actions}>
                   <button
                     type="button"
-                    className="btn"
-                    onClick={closeRegistration}
+                    className="btn ghost"
+                    onClick={handleReset}
                   >
-                    Done
+                    Register another team
                   </button>
+                  <div className={styles.actionsEnd}>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={closeRegistration}
+                    >
+                      Done
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} noValidate>
-              {currentStep === "team" && (
-                <div className={styles.fields} key="team">
-                  <p className={styles.sectionLead}>
-                    {REGISTRATION_MODAL_COPY.sameUniversityRule}
-                  </p>
-
-                  <div className={styles.field}>
-                    <label
-                      className={styles.fieldLabel}
-                      htmlFor="reg-teamName"
-                    >
-                      Team Name <span className={styles.reqMark}>*</span>
-                    </label>
-                    <input
-                      id="reg-teamName"
-                      name="teamName"
-                      type="text"
-                      className={`${styles.input} ${
-                        fieldErrors.teamName ? styles.inputError : ""
-                      }`}
-                      placeholder="e.g. Neural Valkyries"
-                      value={draft.teamName}
-                      onChange={(e) =>
-                        updateTeamField("teamName", e.target.value)
-                      }
-                      aria-invalid={Boolean(fieldErrors.teamName)}
-                      required
-                    />
-                    {fieldErrors.teamName && (
-                      <span className={styles.errorText}>
-                        {fieldErrors.teamName}
-                      </span>
-                    )}
+            <form className={styles.form} onSubmit={handleSubmit} noValidate>
+              <div
+                ref={cardBodyRef}
+                className={styles.cardBody}
+                data-registration-body
+                data-lenis-prevent
+              >
+                {formError && (
+                  <div className={styles.bannerError} role="alert">
+                    {formError}
                   </div>
+                )}
 
-                  <div className={styles.field}>
-                    <span className={styles.fieldLabel}>
-                      Team Size (2 or 3 Members){" "}
-                      <span className={styles.reqMark}>*</span>
-                    </span>
-                    <div className={styles.sizeGroup}>
-                      <button
-                        type="button"
-                        className={styles.sizeOption}
-                        aria-pressed={draft.teamSize === 2}
-                        data-team-size="2"
-                        onClick={() => updateTeamField("teamSize", 2)}
-                      >
-                        <strong>2 Members</strong>
-                        <span>Team Leader + Member 01</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.sizeOption}
-                        aria-pressed={draft.teamSize === 3}
-                        data-team-size="3"
-                        onClick={() => updateTeamField("teamSize", 3)}
-                      >
-                        <strong>3 Members</strong>
-                        <span>Leader + Member 01 + Member 02</span>
-                      </button>
-                    </div>
-                    {fieldErrors.teamSize && (
-                      <span className={styles.errorText}>
-                        {fieldErrors.teamSize}
-                      </span>
-                    )}
-                  </div>
+                {currentStep === "team" && (
+                  <div className={styles.fields} key="team">
+                    <p className={styles.sectionLead}>
+                      {REGISTRATION_MODAL_COPY.sameUniversityRule}
+                    </p>
 
-                  <div className={styles.field}>
-                    <label
-                      className={styles.fieldLabel}
-                      htmlFor="reg-university"
-                    >
-                      University / Institute{" "}
-                      <span className={styles.reqMark}>*</span>
-                    </label>
-                    <select
-                      id="reg-university"
-                      name="university"
-                      className={`${styles.select} ${
-                        fieldErrors.university ? styles.inputError : ""
-                      }`}
-                      value={draft.university}
-                      onChange={(e) =>
-                        updateTeamField("university", e.target.value)
-                      }
-                      aria-invalid={Boolean(fieldErrors.university)}
-                      required
-                    >
-                      <option value="">Select your university</option>
-                      {UNIVERSITY_OPTIONS.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                    {fieldErrors.university && (
-                      <span className={styles.errorText}>
-                        {fieldErrors.university}
-                      </span>
-                    )}
-                  </div>
-
-                  {draft.university === "Other" && (
                     <div className={styles.field}>
                       <label
                         className={styles.fieldLabel}
-                        htmlFor="reg-customUniversityName"
+                        htmlFor="reg-teamName"
                       >
-                        Specify University Name{" "}
-                        <span className={styles.reqMark}>*</span>
+                        Team Name <span className={styles.reqMark}>*</span>
                       </label>
                       <input
-                        id="reg-customUniversityName"
-                        name="customUniversityName"
+                        id="reg-teamName"
+                        name="teamName"
                         type="text"
                         className={`${styles.input} ${
-                          fieldErrors.customUniversityName
-                            ? styles.inputError
-                            : ""
+                          fieldErrors.teamName ? styles.inputError : ""
                         }`}
-                        placeholder="Enter official university or institute name"
-                        value={draft.customUniversityName}
+                        placeholder="e.g. Neural Valkyries"
+                        value={draft.teamName}
                         onChange={(e) =>
-                          updateTeamField(
-                            "customUniversityName",
-                            e.target.value
-                          )
+                          updateTeamField("teamName", e.target.value)
                         }
-                        aria-invalid={Boolean(fieldErrors.customUniversityName)}
+                        aria-invalid={Boolean(fieldErrors.teamName)}
+                        aria-describedby={
+                          fieldErrors.teamName ? "reg-teamName-err" : undefined
+                        }
                         required
                       />
-                      {fieldErrors.customUniversityName && (
-                        <span className={styles.errorText}>
-                          {fieldErrors.customUniversityName}
+                      {fieldErrors.teamName && (
+                        <span
+                          id="reg-teamName-err"
+                          className={styles.errorText}
+                          role="alert"
+                        >
+                          {fieldErrors.teamName}
                         </span>
                       )}
                     </div>
-                  )}
 
-                  <div className={styles.field}>
-                    <label className={styles.ruleBox}>
-                      <input
-                        type="checkbox"
-                        checked={draft.sameUniversityConfirmed}
+                    <div className={styles.field}>
+                      <span className={styles.fieldLabel}>
+                        Team Size (2 or 3 Members){" "}
+                        <span className={styles.reqMark}>*</span>
+                      </span>
+                      <div className={styles.sizeGroup}>
+                        <button
+                          type="button"
+                          className={styles.sizeOption}
+                          aria-pressed={draft.teamSize === 2}
+                          data-team-size="2"
+                          onClick={() => updateTeamField("teamSize", 2)}
+                        >
+                          <strong>2 Members</strong>
+                          <span>Team Leader + Member 01</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.sizeOption}
+                          aria-pressed={draft.teamSize === 3}
+                          data-team-size="3"
+                          onClick={() => updateTeamField("teamSize", 3)}
+                        >
+                          <strong>3 Members</strong>
+                          <span>Leader + Member 01 + Member 02</span>
+                        </button>
+                      </div>
+                      {fieldErrors.teamSize && (
+                        <span className={styles.errorText} role="alert">
+                          {fieldErrors.teamSize}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className={styles.field}>
+                      <label
+                        className={styles.fieldLabel}
+                        htmlFor="reg-university"
+                      >
+                        University / Institute{" "}
+                        <span className={styles.reqMark}>*</span>
+                      </label>
+                      <select
+                        id="reg-university"
+                        name="university"
+                        className={`${styles.select} ${
+                          fieldErrors.university ? styles.inputError : ""
+                        }`}
+                        value={draft.university}
                         onChange={(e) =>
-                          updateTeamField(
-                            "sameUniversityConfirmed",
-                            e.target.checked
-                          )
+                          updateTeamField("university", e.target.value)
                         }
-                      />
-                      <span>
-                        I confirm that all {draft.teamSize} members of our team
-                        are currently enrolled at the same university selected
-                        above.
-                      </span>
-                    </label>
-                    {fieldErrors.sameUniversityConfirmed && (
-                      <span className={styles.errorText}>
-                        {fieldErrors.sameUniversityConfirmed}
-                      </span>
+                        aria-invalid={Boolean(fieldErrors.university)}
+                        aria-describedby={
+                          fieldErrors.university
+                            ? "reg-university-err"
+                            : undefined
+                        }
+                        required
+                      >
+                        <option value="">Select your university</option>
+                        {UNIVERSITY_OPTIONS.map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                      {fieldErrors.university && (
+                        <span
+                          id="reg-university-err"
+                          className={styles.errorText}
+                          role="alert"
+                        >
+                          {fieldErrors.university}
+                        </span>
+                      )}
+                    </div>
+
+                    {draft.university === "Other" && (
+                      <div className={styles.field}>
+                        <label
+                          className={styles.fieldLabel}
+                          htmlFor="reg-customUniversityName"
+                        >
+                          Specify University Name{" "}
+                          <span className={styles.reqMark}>*</span>
+                        </label>
+                        <input
+                          id="reg-customUniversityName"
+                          name="customUniversityName"
+                          type="text"
+                          className={`${styles.input} ${
+                            fieldErrors.customUniversityName
+                              ? styles.inputError
+                              : ""
+                          }`}
+                          placeholder="Enter official university or institute name"
+                          value={draft.customUniversityName}
+                          onChange={(e) =>
+                            updateTeamField(
+                              "customUniversityName",
+                              e.target.value
+                            )
+                          }
+                          aria-invalid={Boolean(
+                            fieldErrors.customUniversityName
+                          )}
+                          aria-describedby={
+                            fieldErrors.customUniversityName
+                              ? "reg-customUniversityName-err"
+                              : undefined
+                          }
+                          required
+                        />
+                        {fieldErrors.customUniversityName && (
+                          <span
+                            id="reg-customUniversityName-err"
+                            className={styles.errorText}
+                            role="alert"
+                          >
+                            {fieldErrors.customUniversityName}
+                          </span>
+                        )}
+                      </div>
                     )}
+
+                    <div className={styles.field}>
+                      <label className={styles.ruleBox}>
+                        <input
+                          type="checkbox"
+                          checked={draft.sameUniversityConfirmed}
+                          onChange={(e) =>
+                            updateTeamField(
+                              "sameUniversityConfirmed",
+                              e.target.checked
+                            )
+                          }
+                        />
+                        <span>
+                          I confirm that all {draft.teamSize} members of our
+                          team are currently enrolled at the same university
+                          selected above.
+                        </span>
+                      </label>
+                      {fieldErrors.sameUniversityConfirmed && (
+                        <span className={styles.errorText} role="alert">
+                          {fieldErrors.sameUniversityConfirmed}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
-
-              {currentStep === "leader" && renderMemberStep("leader")}
-              {currentStep === "member_01" && renderMemberStep("member_01")}
-              {currentStep === "member_02" && renderMemberStep("member_02")}
-              {currentStep === "review" && renderReviewStep()}
-
-              <div className={styles.actions}>
-                {currentIndex > 0 ? (
-                  <button
-                    type="button"
-                    className="btn ghost"
-                    onClick={handleBack}
-                    disabled={isSubmitting}
-                  >
-                    Back
-                  </button>
-                ) : (
-                  <span className={styles.helper}>
-                    Step 1 of {formStepOrder.length}
-                  </span>
                 )}
 
-                <div className={styles.actionsEnd}>
-                  {currentStep === "review" ? (
+                {currentStep === "leader" && renderMemberStep("leader")}
+                {currentStep === "member_01" && renderMemberStep("member_01")}
+                {currentStep === "member_02" && renderMemberStep("member_02")}
+                {currentStep === "review" && renderReviewStep()}
+              </div>
+
+              <div className={styles.cardFoot}>
+                <div className={styles.actions}>
+                  {currentIndex > 0 ? (
                     <button
-                      type="submit"
-                      className="btn"
+                      type="button"
+                      className="btn ghost"
+                      onClick={handleBack}
                       disabled={isSubmitting}
-                      data-reg-submit
                     >
-                      {nextButtonLabel} <ArrowUpRightIcon />
+                      Back
                     </button>
                   ) : (
-                    <button
-                      type="submit"
-                      className="btn"
-                      disabled={activeEmailBlocked || isSubmitting}
-                      data-reg-next
-                    >
-                      {nextButtonLabel} <ArrowUpRightIcon />
-                    </button>
+                    <span className={styles.helper}>
+                      Step 1 of {formStepOrder.length}
+                    </span>
                   )}
+
+                  <div className={styles.actionsEnd}>
+                    {currentStep === "review" ? (
+                      <button
+                        type="submit"
+                        className="btn"
+                        disabled={isSubmitting}
+                        data-reg-submit
+                      >
+                        {nextButtonLabel} <ArrowUpRightIcon />
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        className="btn"
+                        disabled={activeEmailBlocked || isSubmitting}
+                        data-reg-next
+                      >
+                        {nextButtonLabel} <ArrowUpRightIcon />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </form>
           )}
-        </div>
       </div>
     </div>
   );

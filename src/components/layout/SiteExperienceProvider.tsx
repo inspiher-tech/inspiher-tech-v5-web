@@ -11,6 +11,7 @@ import {
 } from "react";
 import { HERO_DATA } from "@/data/hero";
 import {
+  COMPACT_NAV_QUERY,
   PORTRAIT_PHONE_QUERY,
   REDUCED_MOTION_QUERY,
   WIDE_JOURNEY_QUERY,
@@ -69,6 +70,7 @@ export function useSiteExperience(): SiteExperienceContextValue {
 export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   const isWideJourney = useMediaQuery(WIDE_JOURNEY_QUERY);
   const isPortraitPhone = useMediaQuery(PORTRAIT_PHONE_QUERY);
+  const isCompactNav = useMediaQuery(COMPACT_NAV_QUERY);
   const isReducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
 
   const [isReady, setIsReady] = useState(false);
@@ -83,7 +85,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
 
   const getAudioElement = useCallback(() => audioRef.current, []);
 
-  const isMenuOpen = menuOpenState && isPortraitPhone;
+  const isMenuOpen = menuOpenState && (isPortraitPhone || isCompactNav);
 
   useEffect(() => {
     activeLegalTabRef.current = activeLegalTab;
@@ -112,7 +114,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Lock page scroll & Lenis when mobile drawer, legal overlay, or registration modal is open
-  const isMobileMenuBlocking = isMenuOpen;
+  const isMobileMenuBlocking = isMenuOpen && isPortraitPhone;
   const isLegalOpen = activeLegalTab !== null;
   const shouldLockDocumentScroll =
     isMobileMenuBlocking || isLegalOpen || isRegistrationOpen;
