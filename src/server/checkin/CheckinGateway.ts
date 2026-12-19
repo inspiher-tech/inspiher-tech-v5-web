@@ -27,6 +27,7 @@ const MAX_CHECKIN_BODY_BYTES = 8 * 1024;
 const NO_STORE_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store, no-cache, must-revalidate, private",
   Pragma: "no-cache",
+  "X-Content-Type-Options": "nosniff",
 };
 
 const CheckinPostSchema = z.object({
@@ -39,8 +40,8 @@ const CheckinPostSchema = z.object({
 const LookupQuerySchema = z
   .string()
   .trim()
-  .toUpperCase()
-  .regex(/^INSPT-\d{4,}(?:#[1-3])?$/);
+  .min(2, "Enter at least 2 characters (pass code, team code, name, or email).")
+  .max(120, "Search query is too long.");
 
 export class CheckinGateway {
   private readonly authService: OperatorAuthService;
@@ -176,6 +177,7 @@ export class CheckinGateway {
 
       const rawQuery = request.nextUrl.searchParams.get("q");
       let lookupTeam = null;
+      let lookupMatches: Awaited<ReturnType<RegistrationRepository["lookupTeamsByQuery"]>> = [];
       if (rawQuery !== null && rawQuery.trim() !== "") {
         const validatedQuery = LookupQuerySchema.safeParse(rawQuery);
         if (!validatedQuery.success) {
@@ -184,12 +186,15 @@ export class CheckinGateway {
               ok: false,
               code: "VALIDATION_ERROR",
               message:
-                "Enter a valid Team Code (e.g. INSPT-0001) or Member Code (e.g. INSPT-0001#1).",
+                "Enter a pass code (INSPT-0001#1), team code (INSPT-0001), name, or email.",
             },
             400
           );
         }
-        lookupTeam = await this.repository.lookupTeamByQuery(validatedQuery.data);
+        lookupMatches = await this.repository.lookupTeamsByQuery(
+          validatedQuery.data
+        );
+        lookupTeam = lookupMatches[0] ?? null;
       }
 
       const overview = await this.repository.getCheckinOverview();
@@ -197,7 +202,7 @@ export class CheckinGateway {
         ok: true,
         stats: overview.stats,
         recentScans: overview.recentScans,
-        ...(rawQuery !== null ? { lookupTeam } : {}),
+        ...(rawQuery !== null ? { lookupTeam, lookupMatches } : {}),
       };
       return this.jsonWithNoStore(body, 200);
     } catch (error) {
@@ -361,13 +366,21 @@ export class CheckinGateway {
   }
 
   private extractClientIp(request: NextRequest): string {
+    const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+    if (vercelIp) return vercelIp;
+
+    const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+    if (cfIp) return cfIp;
+
+    const realIp = request.headers.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+
     const forwardedFor = request.headers.get("x-forwarded-for");
     if (forwardedFor) {
       const firstHop = forwardedFor.split(",")[0]?.trim();
       if (firstHop) return firstHop;
     }
-    const realIp = request.headers.get("x-real-ip")?.trim();
-    return realIp || "unknown";
+    return "unknown";
   }
 
   private isHttpsRequest(request: NextRequest): boolean {

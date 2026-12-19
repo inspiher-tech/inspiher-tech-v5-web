@@ -1,5 +1,6 @@
 .page {
   position: relative;
+  color-scheme: dark;
   min-height: 100vh;
   min-height: 100svh;
   padding: clamp(16px, 3vw, 32px) clamp(14px, 4vw, 32px) calc(40px + env(safe-area-inset-bottom));
@@ -166,7 +167,18 @@
   border: 1px solid rgba(216, 180, 254, 0.24);
   background: rgba(15, 5, 28, 0.88);
   color: var(--soft);
-  font: 400 0.96rem / 1.4 var(--body);
+  font: 400 1rem / 1.4 var(--body);
+}
+
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus,
+.input:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--soft);
+  caret-color: var(--soft);
+  -webkit-box-shadow: 0 0 0 1000px #150826 inset;
+  box-shadow: 0 0 0 1000px #150826 inset;
+  transition: background-color 9999s ease-in-out 0s;
 }
 
 .passwordInput {

@@ -59,7 +59,9 @@ export function CheckinConsoleClient({
   const [isProcessing, setIsProcessing] = useState(false);
 
   const [manualInput, setManualInput] = useState("");
-  const [lookupTeam, setLookupTeam] = useState<CheckinLookupTeam | null>(null);
+  const [lookupMatches, setLookupMatches] = useState<
+    readonly CheckinLookupTeam[]
+  >([]);
   const [lookupError, setLookupError] = useState("");
 
   const [cameraActive, setCameraActive] = useState(false);
@@ -116,21 +118,23 @@ export function CheckinConsoleClient({
             attendee: body.attendee,
           });
           // Keep team lookup panel synced if open for the same team
-          setLookupTeam((prev) =>
-            prev && body.attendee && prev.teamCode === body.attendee.teamCode
-              ? {
-                  ...prev,
-                  members: prev.members.map((m) =>
-                    m.memberCode === body.attendee?.memberCode
-                      ? {
-                          ...m,
-                          checkedIn: true,
-                          checkedInAtIso: body.attendee.checkedInAtIso,
-                        }
-                      : m
-                  ),
-                }
-              : prev
+          setLookupMatches((prev) =>
+            prev.map((team) =>
+              body.attendee && team.teamCode === body.attendee.teamCode
+                ? {
+                    ...team,
+                    members: team.members.map((m) =>
+                      m.memberCode === body.attendee?.memberCode
+                        ? {
+                            ...m,
+                            checkedIn: true,
+                            checkedInAtIso: body.attendee.checkedInAtIso,
+                          }
+                        : m
+                    ),
+                  }
+                : team
+            )
           );
         } else if (body.status === "ALREADY_CHECKED_IN") {
           setBanner({
@@ -287,22 +291,23 @@ export function CheckinConsoleClient({
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
-    const clean = manualInput.trim().toUpperCase();
-    if (!clean || isProcessing) return;
+    const rawClean = manualInput.trim();
+    if (!rawClean || isProcessing) return;
 
+    const upper = rawClean.toUpperCase();
     setLookupError("");
 
     // Full member code -> immediate direct check-in + lookup roster context
-    if (/^INSPT-\d{4,}#[1-3]$/.test(clean)) {
-      await submitCheckin(clean, "manual_code");
+    if (/^INSPT-\d{4,}#[1-3]$/.test(upper)) {
+      await submitCheckin(upper, "manual_code");
       return;
     }
 
-    // Team code -> load team members for 1-tap check-in buttons
+    // Team code, name, or email -> load matching team(s) for 1-tap check-in buttons
     try {
       setIsProcessing(true);
       const response = await fetch(
-        `/api/v1/checkin?q=${encodeURIComponent(clean)}`
+        `/api/v1/checkin?q=${encodeURIComponent(rawClean)}`
       );
       if (response.status === 401) {
         router.replace("/checkin/login?next=%2Fcheckin");
@@ -313,20 +318,26 @@ export function CheckinConsoleClient({
         | CheckinOverviewResponse
         | { ok: false; message: string };
       if (!response.ok || !body.ok) {
-        setLookupTeam(null);
+        setLookupMatches([]);
         setLookupError(
-          body.ok ? "Lookup failed." : body.message || "Invalid code format."
+          body.ok ? "Lookup failed." : body.message || "Invalid lookup query."
         );
         return;
       }
 
       setStats(body.stats);
       setRecentScans(body.recentScans);
-      if (!body.lookupTeam) {
-        setLookupTeam(null);
-        setLookupError(`No team found matching ${clean}.`);
+      const matches =
+        body.lookupMatches && body.lookupMatches.length > 0
+          ? body.lookupMatches
+          : body.lookupTeam
+            ? [body.lookupTeam]
+            : [];
+      if (matches.length === 0) {
+        setLookupMatches([]);
+        setLookupError(`No registered team or member found matching "${rawClean}".`);
       } else {
-        setLookupTeam(body.lookupTeam);
+        setLookupMatches(matches);
       }
     } catch {
       setLookupError("Network error during manual lookup.");
@@ -469,21 +480,20 @@ export function CheckinConsoleClient({
         </section>
 
         <section className={styles.panelCard}>
-          <span className={styles.eyebrow}>MANUAL TICKET &amp; TEAM LOOKUP</span>
+          <span className={styles.eyebrow}>MANUAL TICKET &amp; ATTENDEE LOOKUP</span>
           <p className={styles.subtitle}>
-            Enter Member Code (e.g. <strong>INSPT-0001#1</strong>) for instant
-            check-in, or Team Code (e.g. <strong>INSPT-0001</strong>) to check in
-            any member.
+            Enter Pass Code (<strong>INSPT-0001#1</strong>) for instant check-in,
+            or search by Team Code, Member Name, or Email if mobile data is slow.
           </p>
 
           <form onSubmit={handleManualLookupOrCheckin} className={styles.lookupRow}>
             <input
               type="text"
               className={styles.input}
-              placeholder="INSPT-0001 or INSPT-0001#1"
+              placeholder="INSPT-0001#1, team code, name, or email"
               value={manualInput}
               onChange={(e) => setManualInput(e.target.value)}
-              aria-label="Ticket or Team Code"
+              aria-label="Pass Code, Team Code, Name, or Email"
               data-manual-input
             />
             <button
@@ -498,17 +508,21 @@ export function CheckinConsoleClient({
 
           {lookupError && <div className={styles.alertError}>{lookupError}</div>}
 
-          {lookupTeam && (
-            <div className={styles.teamLookupBox} data-team-lookup>
+          {lookupMatches.map((team) => (
+            <div
+              key={team.teamCode}
+              className={styles.teamLookupBox}
+              data-team-lookup={team.teamCode}
+            >
               <div>
-                <div className={styles.memberRowCode}>{lookupTeam.teamCode}</div>
-                <div className={styles.memberRowName}>{lookupTeam.teamName}</div>
+                <div className={styles.memberRowCode}>{team.teamCode}</div>
+                <div className={styles.memberRowName}>{team.teamName}</div>
                 <div className={styles.memberRowSub}>
-                  {lookupTeam.universityName} · {lookupTeam.teamSize} Members
+                  {team.universityName} · {team.teamSize} Members
                 </div>
               </div>
 
-              {lookupTeam.members.map((member) => (
+              {team.members.map((member) => (
                 <div
                   key={member.memberCode}
                   className={styles.memberRow}
@@ -548,7 +562,7 @@ export function CheckinConsoleClient({
                 </div>
               ))}
             </div>
-          )}
+          ))}
         </section>
 
         <section className={styles.panelCard}>

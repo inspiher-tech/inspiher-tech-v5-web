@@ -53,8 +53,11 @@ export class OperatorAuthService {
   }): Promise<AuthenticatedOperator | null> {
     const config = ServerEnvConfig.getCheckinAuthConfig();
     if (!config) {
+      console.error("[checkin-auth] Operator authentication misconfigured", {
+        issues: ServerEnvConfig.getCheckinAuthDiagnosticIssues(),
+      });
       throw new ConfigurationError(
-        "Check-in authentication is not configured. Check CHECKIN_OPERATORS_JSON, CHECKIN_SESSION_SECRET, and CHECKIN_SESSION_COOKIE_NAME."
+        "Check-in authentication is currently unavailable. Please contact an organizer."
       );
     }
 

@@ -24,8 +24,11 @@ export class SessionTokenService {
   } {
     const config = ServerEnvConfig.getCheckinAuthConfig();
     if (!config) {
+      console.error("[checkin-auth] Session signing misconfigured", {
+        issues: ServerEnvConfig.getCheckinAuthDiagnosticIssues(),
+      });
       throw new ConfigurationError(
-        "Check-in session configuration is missing on the server."
+        "Check-in authentication is currently unavailable. Please contact an organizer."
       );
     }
 
@@ -111,6 +114,13 @@ export class SessionTokenService {
 
     const nowSec = Math.floor(Date.now() / 1000);
     if (parsed.data.exp <= nowSec) {
+      return null;
+    }
+
+    const isConfiguredOperator = config.operators.some(
+      (op) => op.username === parsed.data.sub.toLowerCase()
+    );
+    if (!isConfiguredOperator) {
       return null;
     }
 

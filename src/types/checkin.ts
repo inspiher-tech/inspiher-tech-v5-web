@@ -86,5 +86,6 @@ export interface CheckinOverviewResponse {
   readonly stats: CheckinStats;
   readonly recentScans: readonly RecentScanItem[];
   readonly lookupTeam?: CheckinLookupTeam | null;
+  readonly lookupMatches?: readonly CheckinLookupTeam[];
 }
 
