@@ -24,9 +24,34 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
     const portraitQuery = window.matchMedia(PORTRAIT_PHONE_QUERY);
     let lastY = window.scrollY;
 
+    const resolveActiveSection = (): string => {
+      const sections = Array.from(
+        document.querySelectorAll<HTMLElement>("main section[id]")
+      );
+      if (sections.length === 0) {
+        return "home";
+      }
+
+      const handoffY = window.innerHeight * 0.46;
+      const ctaStage = document.querySelector<HTMLElement>("[data-cta-stage]");
+      let activeId = sections[0]?.id || "home";
+
+      for (const section of sections) {
+        const measureEl =
+          section.id === "registration" && ctaStage ? ctaStage : section;
+        const rect = measureEl.getBoundingClientRect();
+        if (rect.top <= handoffY) {
+          activeId = section.id;
+        }
+      }
+
+      return activeId;
+    };
+
     const updateScroll = () => {
       const y = window.scrollY;
       const scrolledPast20 = y > 20;
+      const activeSectionId = resolveActiveSection();
 
       if (!portraitQuery.matches) {
         lastY = y;
@@ -36,6 +61,7 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
           isNavAway: false,
           showTabBar: false,
           progressRatio: 0,
+          activeSectionId,
         }));
         return;
       }
@@ -56,46 +82,22 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
           isNavAway: nextAway,
           showTabBar,
           progressRatio,
+          activeSectionId,
         };
       });
     };
 
     updateScroll();
     window.addEventListener("scroll", updateScroll, { passive: true });
+    window.addEventListener("resize", updateScroll, { passive: true });
     portraitQuery.addEventListener("change", updateScroll);
 
     return () => {
       window.removeEventListener("scroll", updateScroll);
+      window.removeEventListener("resize", updateScroll);
       portraitQuery.removeEventListener("change", updateScroll);
     };
   }, [isMenuOpen]);
-
-  useEffect(() => {
-    const sections = Array.from(
-      document.querySelectorAll<HTMLElement>("main > section[id]")
-    );
-    if (sections.length === 0) {
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.target.id) {
-            setState((prev) =>
-              prev.activeSectionId === entry.target.id
-                ? prev
-                : { ...prev, activeSectionId: entry.target.id }
-            );
-          }
-        }
-      },
-      { rootMargin: "-45% 0px -50% 0px" }
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, []);
 
   return {
     isNavSolid: isMenuOpen || state.scrolledPast20,

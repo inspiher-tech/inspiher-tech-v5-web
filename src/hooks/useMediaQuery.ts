@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 
 export const WIDE_JOURNEY_QUERY =
-  "(min-width:1000px) and (min-aspect-ratio:6/5) and (min-height:600px)";
+  "(min-width:1000px) and (min-aspect-ratio:6/5) and (min-height:520px)";
+export const COMPACT_NAV_QUERY = "(max-width: 1239px)";
 export const PORTRAIT_PHONE_QUERY = "(max-aspect-ratio:6/5)";
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 export const FINE_POINTER_QUERY = "(pointer: fine)";

@@ -205,10 +205,30 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           },
         });
 
-      const ctaSection = document.querySelector<HTMLElement>("#registration");
+      const ctaStage = document.querySelector<HTMLElement>("[data-cta-stage]");
+      const ctaSection = ctaStage ?? document.querySelector<HTMLElement>("#registration");
       const ctaRun = document.querySelector<HTMLElement>("[data-cta-run]");
+      const ctaSurface = document.querySelector<HTMLElement>("[data-cta-surface]");
+      const ctaFocal = document.querySelector<HTMLElement>("[data-cta-focal]");
+      const faqSheet = document.querySelector<HTMLElement>("[data-faq-sheet]");
+
       if (ctaSection && ctaRun) {
-        drift(ctaRun, { xPercent: 4 }, { xPercent: -34 }, ctaSection);
+        gsap.fromTo(
+          ctaRun,
+          { xPercent: 2, force3D: true },
+          {
+            xPercent: -18,
+            force3D: true,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ctaSection,
+              start: "top bottom",
+              end: "bottom top",
+              scrub: 0.8,
+              invalidateOnRefresh: true,
+            },
+          }
+        );
       }
 
       const footerEl = document.querySelector<HTMLElement>("footer");
@@ -352,12 +372,94 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       // Responsive matchMedia choreography
       const mm = gsap.matchMedia();
 
+      mm.add("(min-height: 540px)", () => {
+        if (ctaStage && ctaFocal) {
+          gsap.fromTo(
+            ctaFocal,
+            { y: 28, scale: 0.97, opacity: 0.78, force3D: true },
+            {
+              y: 0,
+              scale: 1,
+              opacity: 1,
+              force3D: true,
+              ease: "none",
+              scrollTrigger: {
+                trigger: ctaStage,
+                start: "top 88%",
+                end: "top 6%",
+                scrub: 0.4,
+                invalidateOnRefresh: true,
+              },
+            }
+          );
+        }
+
+        if (faqSheet) {
+          gsap.fromTo(
+            faqSheet,
+            { y: 44, opacity: 0.86, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              force3D: true,
+              ease: "none",
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: faqSheet,
+                start: "top bottom",
+                end: "top 32%",
+                scrub: true,
+                invalidateOnRefresh: true,
+              },
+            }
+          );
+        }
+
+        if (ctaSurface && faqSheet) {
+          gsap.fromTo(
+            ctaSurface,
+            { scale: 1, opacity: 1, yPercent: 0, force3D: true },
+            {
+              scale: 0.965,
+              opacity: 0.72,
+              yPercent: -2,
+              force3D: true,
+              ease: "none",
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: faqSheet,
+                start: "top bottom",
+                end: "top top",
+                scrub: true,
+                invalidateOnRefresh: true,
+                onUpdate: (self) => {
+                  ctaSurface.style.pointerEvents =
+                    self.progress >= 0.99 ? "none" : "";
+                },
+                onLeaveBack: () => {
+                  ctaSurface.style.pointerEvents = "";
+                },
+                onRefresh: (self) => {
+                  ctaSurface.style.pointerEvents =
+                    self.progress >= 0.99 ? "none" : "";
+                },
+              },
+            }
+          );
+
+          return () => {
+            ctaSurface.style.pointerEvents = "";
+          };
+        }
+      });
+
       mm.add(WIDE_JOURNEY_QUERY, () => {
         const heroTrigger = {
           trigger: "#home",
           start: "top top",
           end: "bottom top",
           scrub: 0.5,
+          invalidateOnRefresh: true,
         };
         gsap.fromTo(
           "[data-hero-lock]",
@@ -395,6 +497,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               start: "top -2%",
               end: "+=30%",
               scrub: true,
+              invalidateOnRefresh: true,
             },
           }
         );
@@ -573,10 +676,37 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     }
 
     const onRefresh = () => ScrollTrigger.refresh();
+    let resizeTimer: number | null = null;
+    const scheduleResizeRefresh = () => {
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+      }
+      resizeTimer = window.setTimeout(() => {
+        resizeTimer = null;
+        lenis.resize();
+        ScrollTrigger.refresh();
+      }, 120);
+    };
+    window.addEventListener("resize", scheduleResizeRefresh, { passive: true });
+    window.addEventListener("orientationchange", scheduleResizeRefresh, {
+      passive: true,
+    });
+    window.visualViewport?.addEventListener("resize", scheduleResizeRefresh, {
+      passive: true,
+    });
     document.fonts?.ready.then(onRefresh);
     window.addEventListener("load", onRefresh);
 
     return () => {
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+      }
+      window.removeEventListener("resize", scheduleResizeRefresh);
+      window.removeEventListener("orientationchange", scheduleResizeRefresh);
+      window.visualViewport?.removeEventListener(
+        "resize",
+        scheduleResizeRefresh
+      );
       window.removeEventListener("load", onRefresh);
       pointerCleanups.forEach((fn) => fn());
       ctx.revert();
@@ -603,8 +733,13 @@ export function useScrollChoreography(): ScrollChoreographyControls {
 
   const scrollToHash = useCallback((hash: string) => {
     if (!hash.startsWith("#")) return;
-    const target = document.getElementById(hash.slice(1));
-    if (!target) return;
+    const rawTarget = document.getElementById(hash.slice(1));
+    if (!rawTarget) return;
+
+    const target =
+      hash === "#registration"
+        ? (document.querySelector<HTMLElement>("[data-cta-stage]") ?? rawTarget)
+        : rawTarget;
 
     const lenis = lenisRef.current;
     if (lenis) {
@@ -613,7 +748,10 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       lenis.scrollTo(target, {
         duration: 1.4,
         force: true,
-        offset: target.id === "roadmap" && wide ? 0 : -10,
+        offset:
+          hash === "#registration" || (target.id === "roadmap" && wide)
+            ? 0
+            : -10,
       });
     } else {
       target.scrollIntoView({ behavior: "auto" });

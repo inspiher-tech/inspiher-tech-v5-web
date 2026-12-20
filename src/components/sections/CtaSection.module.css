@@ -1,8 +1,41 @@
 .cta {
-  overflow: hidden;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  scroll-margin-top: var(--nav);
+  min-height: 100svh;
+  height: auto;
+  padding-block: 0;
+  margin-bottom: clamp(56px, 14svh, 180px);
   text-align: center;
-  background: radial-gradient(60% 90% at 50% 110%, var(--electric), transparent 70%),
-    radial-gradient(90% 90% at 50% 100%, var(--deep), var(--midnight) 70%);
+  background: var(--ink0);
+}
+
+.surface {
+  position: relative;
+  width: 100%;
+  min-height: 100svh;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding-block: calc(var(--nav) + clamp(24px, 4svh, 52px)) clamp(40px, 6svh, 72px);
+  background: radial-gradient(62% 72% at 50% 104%, rgba(114, 38, 255, 0.34), rgba(74, 26, 122, 0.16) 46%, transparent 74%),
+    radial-gradient(88% 82% at 50% 95%, rgba(74, 26, 122, 0.42), var(--midnight) 58%, var(--ink0) 92%);
+  transform-origin: 50% 46%;
+  will-change: transform, opacity;
+}
+
+.focal {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
 }
 
 .backdrop {
@@ -17,31 +50,54 @@
   content: "";
   position: absolute;
   inset: 0;
-  --cta-grid: clamp(64px, 8.333vw, 132px);
-  background: linear-gradient(var(--line) 1px, transparent 1px) 50% 0 / var(--cta-grid) var(--cta-grid),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px) 50% 0 / var(--cta-grid) var(--cta-grid);
-  -webkit-mask: radial-gradient(52% 48% at 50% 55%, #000 12%, rgba(0, 0, 0, 0.35) 52%, transparent 88%);
-  mask: radial-gradient(52% 48% at 50% 55%, #000 12%, rgba(0, 0, 0, 0.35) 52%, transparent 88%);
-  opacity: 0.6;
+  pointer-events: none;
+  --cta-grid: clamp(56px, 7.2vw, 112px);
+  --cta-grid-line: rgba(216, 180, 254, 0.16);
+  background: linear-gradient(var(--cta-grid-line) 1px, transparent 1px) 50% 50% / var(--cta-grid) var(--cta-grid),
+    linear-gradient(90deg, var(--cta-grid-line) 1px, transparent 1px) 50% 50% / var(--cta-grid) var(--cta-grid);
+  -webkit-mask-image: radial-gradient(72% 68% at 50% 52%, rgba(0, 0, 0, 0.48) 0%, rgba(0, 0, 0, 0.92) 42%, rgba(0, 0, 0, 0.55) 72%, transparent 96%),
+    linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(72% 68% at 50% 52%, rgba(0, 0, 0, 0.48) 0%, rgba(0, 0, 0, 0.92) 42%, rgba(0, 0, 0, 0.55) 72%, transparent 96%),
+    linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-composite: intersect;
+  opacity: 0.58;
 }
 
 .backdrop::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(46% 40% at 50% 56%, rgba(114, 38, 255, 0.22), rgba(74, 26, 122, 0.12) 48%, transparent 78%),
-    radial-gradient(68% 52% at 50% 52%, rgba(147, 51, 234, 0.08), transparent 75%);
+  pointer-events: none;
+  background: radial-gradient(54% 46% at 50% 54%, rgba(114, 38, 255, 0.14), rgba(74, 26, 122, 0.08) 50%, transparent 78%),
+    linear-gradient(180deg, rgba(15, 5, 28, 0.52) 0%, transparent 22%, transparent 74%, rgba(15, 5, 28, 0.72) 100%);
+}
+
+.runTrack {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  margin-bottom: clamp(14px, 2.8svh, 36px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
 }
 
 .run {
-  position: relative;
-  z-index: 1;
-  font: 400 clamp(4rem, 13vw, 15rem) / 1 var(--display);
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(216, 180, 254, 0.32);
-  white-space: nowrap;
-  margin-bottom: clamp(30px, 4vw, 70px);
+  display: inline-block;
   width: max-content;
+  min-width: 0;
+  font: 400 clamp(3.4rem, 11.2vw, 13.5rem) / 0.92 var(--display);
+  letter-spacing: 0.03em;
+  word-spacing: 0.12em;
+  color: transparent;
+  -webkit-text-stroke: 1.25px rgba(216, 180, 254, 0.28);
+  white-space: nowrap;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
 }
 
 .cta :global(.lead) {
@@ -50,19 +106,84 @@
 }
 
 .cta :global(.btn) {
-  margin-top: 32px;
+  margin-top: clamp(22px, 3.4svh, 34px);
   white-space: normal;
 }
 
-@media (max-aspect-ratio: 6/5) {
+@media (max-width: 1199px) {
+  .surface {
+    padding-bottom: calc(var(--tab, 62px) + clamp(40px, 6svh, 64px) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 767px) {
+  .cta {
+    min-height: 100svh;
+    margin-bottom: clamp(32px, 8svh, 72px);
+  }
+
+  .surface {
+    min-height: 100svh;
+    padding-block: calc(var(--nav) + clamp(16px, 3svh, 28px)) calc(var(--tab, 62px) + 44px + env(safe-area-inset-bottom));
+  }
+
+  .runTrack {
+    margin-bottom: clamp(12px, 2.2svh, 20px);
+  }
+
+  .run {
+    font-size: clamp(3rem, 15.5vw, 5.4rem);
+    -webkit-text-stroke-width: 1px;
+  }
+
   .cta :global(.btn) {
     width: 100%;
     max-width: 340px;
     min-height: 48px;
   }
+}
+
+@media (max-height: 539px) {
+  .cta {
+    position: relative;
+    top: auto;
+    min-height: 0;
+    height: auto;
+    margin-bottom: 0;
+  }
+
+  .surface {
+    min-height: 0;
+    padding-block: clamp(56px, 8svh, 88px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta {
+    position: relative;
+    top: auto;
+    height: auto;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .surface {
+    min-height: 0;
+    height: auto;
+    padding-block: var(--sec);
+    will-change: auto;
+  }
+
+  .focal {
+    will-change: auto;
+  }
 
   .run {
-    font-size: clamp(4rem, 22vw, 10rem);
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+    transform: none;
+    will-change: auto;
   }
 }
 
