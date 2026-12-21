@@ -38,7 +38,13 @@ export function Footer({
       <div className="wrap">
         <div className={styles.fgrid} data-footer-grid>
           <div>
-            <img className={styles.logo} src={logoSrc} alt={logoAlt} />
+            <img
+              className={styles.logo}
+              src={logoSrc}
+              alt={logoAlt}
+              loading="lazy"
+              decoding="async"
+            />
             <p>{description}</p>
             <p className="fine">{disclaimer}</p>
           </div>

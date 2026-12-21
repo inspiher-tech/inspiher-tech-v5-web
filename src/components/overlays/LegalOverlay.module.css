@@ -1,7 +1,7 @@
 .legalpage {
   position: fixed;
   inset: 0;
-  z-index: 135;
+  z-index: 210;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: radial-gradient(70% 60% at 85% 0, rgba(114, 38, 255, 0.28), transparent 70%),

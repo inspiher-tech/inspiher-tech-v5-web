@@ -20,7 +20,7 @@
 
 @media (min-width: 900px) {
   .guide {
-    grid-template-columns: 5fr 7fr;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
 
   .beast {
@@ -54,7 +54,7 @@
   counter-increment: r;
   position: relative;
   display: grid;
-  grid-template-columns: clamp(46px, 5vw, 90px) 1fr;
+  grid-template-columns: clamp(46px, 5vw, 90px) minmax(0, 1fr);
   align-items: center;
   padding: clamp(18px, 2vw, 32px) 0;
   border-top: 1px solid var(--line);
@@ -136,18 +136,12 @@
     pointer-events: none;
   }
 
-  .guide :global(.card) {
-    background: rgba(43, 17, 78, 0.66);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-  }
-
   .rules {
     margin: 30px 0;
   }
 
   .rules li {
-    grid-template-columns: 46px 1fr;
+    grid-template-columns: 46px minmax(0, 1fr);
     padding: 20px 0;
   }
 }

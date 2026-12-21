@@ -22,6 +22,8 @@ export function GuidelinesSection({ data }: GuidelinesSectionProps) {
             alt={data.imageAlt}
             width={data.imageWidth}
             height={data.imageHeight}
+            loading="lazy"
+            decoding="async"
             data-guide-dragon
           />
         </div>
@@ -34,10 +36,6 @@ export function GuidelinesSection({ data }: GuidelinesSectionProps) {
               </li>
             ))}
           </ul>
-          <div className="card" data-rise>
-            <span className="label">{data.importantLabel}</span>
-            <p>{data.importantNote}</p>
-          </div>
           <p style={{ marginTop: 24 }}>
             <span className="btn ghost" aria-disabled="true">
               {data.disabledCtaLabel}
