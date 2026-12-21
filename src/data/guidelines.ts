@@ -10,7 +10,7 @@ export const STATEMENT_DATA: StatementData = {
 export const GUIDELINES_DATA: GuidelinesData = {
   id: "guideline",
   badge: "Guidelines",
-  eyebrowMeta: "HUMAN × MACHINE",
+  eyebrowMeta: "DELEGATE HANDBOOK",
   imageSrc: "/images/violet-dragon.jpg",
   imageAlt: "Violet mechanical dragon",
   imageWidth: 696,
@@ -18,15 +18,11 @@ export const GUIDELINES_DATA: GuidelinesData = {
   titleLead: "Make it think.",
   titleEm: "Make it matter.",
   rules: [
-    "Open to all female undergraduates in STEM and IT fields.",
-    "Team collaboration is encouraged and rewarded.",
-    "Solutions must be original and properly structured.",
-    "Strict timeline adherence for submissions.",
-    "Active participation in discussions and Q&A sessions.",
+    "Workshops (InspiHER{AgentXplore}) are open to male & female STEM/IT undergraduates; all competition phases are open to female STEM/IT undergraduates.",
+    "Each competition team must have three female undergraduates from the same university with one team leader (one team only; no member changes after confirmation).",
+    "Submit only work produced by your own team and use permitted AI tools, frameworks, and APIs strictly as announced per phase.",
+    "Practice responsible AI: protect sensitive data, prioritise safety and sustainability, and maintain human oversight over critical actions.",
+    "Be punctual, follow SLTC campus and committee rules, and bring laptops, chargers, and required gear for Phase 3 at FF8 Hall.",
   ],
-  importantLabel: "Important",
-  importantNote:
-    "All participants must adhere to the IEEE code of conduct and maintain a respectful, inclusive environment.",
   disabledCtaLabel: "Delegate book coming soon",
 };
-

@@ -6,8 +6,8 @@ export const MARQUEE_DATA: MarqueeData = {
     "Empower",
     "Reinforce",
     "Agentic AI",
-    "Jan 15, 2027",
-    "SLTC Padukka",
+    "13 Feb 2027",
+    "SLTC, Padukka",
   ],
   repeatCount: 4,
 };

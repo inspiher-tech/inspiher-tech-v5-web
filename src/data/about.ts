@@ -1,47 +1,54 @@
 import type { AboutData } from "@/types/site";
+import { EVENT_MILESTONES, EVENT_PRIZES } from "./eventConfig";
+
+const MILESTONE_COUNT = EVENT_MILESTONES.length;
+const PRIZE_SUMMARY = EVENT_PRIZES.map((p) => `${p.amount} (${p.place})`).join(", ");
 
 export const ABOUT_DATA: AboutData = {
   id: "about",
   badge: "About",
-  eyebrowMeta: "PROJECT OVERVIEW",
+  eyebrowMeta: "AGENTIC AI FOR SUSTAINABILITY",
   titleLead: "Empowering women",
   titleEm: "through tech.",
-  lead: "InspiHER{Tech} V5.0, organized by the IEEE WIE Student Branch Affinity Group of SLTC, continues its mission to empower and inspire female undergraduates in STEM and IT fields. The program focuses on enhancing participants’ technical knowledge, problem-solving abilities, and creativity through interactive learning experiences.",
+  lead: "InspiHER{Tech} V5.0 is the flagship initiative of the IEEE Women in Engineering (WIE) Student Branch Affinity Group of SLTC. Centred on the theme “Agentic AI for Sustainability”, it brings together learning, innovation, and practical problem-solving to explore how intelligent AI agents contribute to a more sustainable future.",
   roadmapLink: {
     label: "See the roadmap",
     href: "#roadmap",
   },
   stats: [
-    { count: 7, formatted: "07", label: "Milestones" },
-    { count: 3, formatted: "03", label: "Phases" },
+    {
+      count: MILESTONE_COUNT,
+      formatted: String(MILESTONE_COUNT).padStart(2, "0"),
+      label: "Milestones",
+    },
+    { count: 3, formatted: "03", label: "Competition phases" },
     { count: 1, formatted: "01", label: "Final hackathon" },
   ],
   focusCards: [
     {
       index: 0,
       icon: "learning",
-      label: "Learning focus",
+      label: "Theme & focus areas",
       description:
-        "It also encourages collaboration, confidence building, and awareness of Machine Learning concepts, preparing young women to take on future challenges in the tech industry.",
+        "Participants build, test, and refine AI agents for real-world sustainability challenges across waste management, energy conservation, sustainable agriculture, climate action, and resource management.",
     },
     {
       index: 1,
       icon: "code",
-      label: "Hackathon challenge",
-      description:
-        "This project focuses on developing a clean and efficient solution to a HackerRank-style problem as part of our hackathon participation. We aim to analyze the question carefully, design an optimized algorithm, and implement it using clear and structured code.",
+      label: "Prizes & recognition",
+      description: `Top teams win ${PRIZE_SUMMARY} for technical ability, creativity, problem-solving, and impactful Agentic AI solutions.`,
     },
   ],
-  objectivesLabel: "Event objectives",
-  objectivesHeading: "What we aim to achieve",
+  objectivesLabel: "What you will gain",
+  objectivesHeading: "Skills, impact & responsible AI",
   objectives: [
-    "To analyze the Hackerrank problem accurately and understand all constraints and requirements.",
-    "To design and implement an efficient algorithm that solves the problem optimally.",
-    "To demonstrate teamwork and problem-solving skills by delivering a clean, correct, and timely solution.",
+    "Practical skills in developing, testing, and refining Agentic AI systems through hands-on workshops and phases.",
+    "Experience solving sustainability challenges across climate, energy, waste, agriculture, and resource management.",
+    "Understanding responsible AI practices covering sustainability, safety, privacy, and human oversight with mentorship and collaboration.",
   ],
-  audienceLabel: "Target audience",
-  audienceHeading: "Female undergraduates in STEM and IT fields.",
-  audienceChips: ["STEM", "IT", "Engineering", "Computer Science"],
+  audienceLabel: "Eligibility & teams",
+  audienceHeading:
+    "Workshops are open to male and female STEM/IT undergraduates; all three competition phases require teams of three female undergraduates from the same university.",
+  audienceChips: ["STEM", "IT", "Sustainability", "Responsible AI"],
   dockBgWord: "V5.0",
 };
-
