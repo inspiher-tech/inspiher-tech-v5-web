@@ -5,8 +5,8 @@ import {
   MailIcon,
 } from "@/components/layout/Icons";
 import type { ContactCard, TeamAndContactData } from "@/types/site";
-import { SectionHeadRow } from "./SectionHeadRow";
 import { TeamRail } from "./TeamRail";
+import { TitleWords } from "./TitleWords";
 import styles from "./ContactSection.module.css";
 
 interface ContactSectionProps {
@@ -33,11 +33,12 @@ export function ContactSection({ data }: ContactSectionProps) {
         <span>{data.eyebrowMeta}</span>
       </div>
       <div className="wrap content">
-        <SectionHeadRow
-          titleLead={data.titleLead}
-          titleEm={data.titleEm}
-          lead={data.lead}
-        />
+        <div className={styles.contactHead}>
+          <TitleWords lead={data.titleLead} em={data.titleEm} />
+          <p className="lead" data-rise>
+            {data.lead}
+          </p>
+        </div>
 
         <h3 style={{ marginBottom: 22 }}>{data.orgHeading}</h3>
 
@@ -49,9 +50,11 @@ export function ContactSection({ data }: ContactSectionProps) {
               style={{ "--i": card.index } as CSSProperties}
               data-rise
             >
-              <ContactIcon icon={card.icon} />
-              <span className="label">{card.label}</span>
-              <p>
+              <div className={styles.infoHead}>
+                <ContactIcon icon={card.icon} />
+                <span className="label">{card.label}</span>
+              </div>
+              <p className={styles.infoValue}>
                 {card.lines?.map((line, index) => (
                   <Fragment key={line}>
                     {line}
