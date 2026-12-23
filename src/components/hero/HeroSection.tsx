@@ -72,6 +72,8 @@ export function HeroSection({ data }: HeroSectionProps) {
               src={data.portrait.bustSrc}
               id="face"
               alt={data.portrait.bustAlt}
+              decoding="async"
+              fetchPriority="high"
             />
           </div>
         </div>
@@ -111,11 +113,13 @@ export function HeroSection({ data }: HeroSectionProps) {
 
       <div className={styles.band}>
         <div className={`${styles.side} ${styles.hcopy}`} data-hero-hcopy>
-          <span className={styles.pill}>
-            <b>{data.pillVersion}</b>
-            {data.pillLabel}
-          </span>
-          <p>{data.introCopy}</p>
+          <div className={styles.hcopyHead}>
+            <span className={styles.pill}>
+              <b>{data.pillVersion}</b>
+              {data.pillLabel}
+            </span>
+            <p>{data.introCopy}</p>
+          </div>
           <div className={styles.acts}>
             <button
               className="btn"
@@ -136,11 +140,14 @@ export function HeroSection({ data }: HeroSectionProps) {
             </a>
           </div>
           <div className={styles.org} data-hero-org>
-            {data.organizedByLabel}
-            <img
-              src={data.organizerLogoSrc}
-              alt={data.organizerLogoAlt}
-            />
+            <span>{data.organizedByLabel}</span>
+            <div className={styles.orgLogos}>
+              <img
+                src={data.organizerLogoSrc}
+                alt={data.organizerLogoAlt}
+                decoding="async"
+              />
+            </div>
           </div>
         </div>
 

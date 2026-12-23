@@ -61,8 +61,8 @@ export function CountdownCard({
       <header>
         {isConsole ? (
           <>
-            {title}
-            <span>{dateLabel}</span>
+            <span className={styles.consoleTitle}>{title}</span>
+            <span className={styles.consoleDate}>{dateLabel}</span>
           </>
         ) : (
           <h2>{title}</h2>
