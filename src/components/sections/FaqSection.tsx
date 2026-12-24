@@ -1,4 +1,5 @@
 import type { FaqData } from "@/types/site";
+import { FaqAccordion } from "./FaqAccordion";
 import { TitleWords } from "./TitleWords";
 import styles from "./FaqSection.module.css";
 
@@ -8,7 +9,7 @@ interface FaqSectionProps {
 
 export function FaqSection({ data }: FaqSectionProps) {
   return (
-    <section className="sec" id={data.id}>
+    <section className={`sec ${styles.faqSheet}`} id={data.id} data-faq-sheet>
       <div className="eyebrow wrap">
         <b>{data.badge}</b>
         <i />
@@ -18,14 +19,7 @@ export function FaqSection({ data }: FaqSectionProps) {
         <div>
           <TitleWords lead={data.titleLead} em={data.titleEm} />
         </div>
-        <div>
-          {data.items.map((item) => (
-            <details key={item.question} data-rise open={item.defaultOpen}>
-              <summary>{item.question}</summary>
-              <p>{item.answer}</p>
-            </details>
-          ))}
-        </div>
+        <FaqAccordion items={data.items} />
       </div>
     </section>
   );
