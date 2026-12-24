@@ -1,0 +1,66 @@
+{
+  "version": "5.0.0",
+  "referenceDate": "2026-12-27",
+  "audioPath": "/audio/welcome-voice.mp3",
+  "fps": 30,
+  "totalDurationSec": 37.83,
+  "cues": [
+    {
+      "id": "cue-01",
+      "startSec": 0,
+      "endSec": 3.41,
+      "text": "Hi there, and welcome to InspiHER{Tech} version five!",
+      "emphasis": "welcome"
+    },
+    {
+      "id": "cue-02",
+      "startSec": 3.63,
+      "endSec": 4.96,
+      "text": "I'm so glad you're here.",
+      "emphasis": "warm"
+    },
+    {
+      "id": "cue-03",
+      "startSec": 5.18,
+      "endSec": 11.66,
+      "text": "This is an Agentic AI coding competition for female undergraduates in STEM and IT.",
+      "emphasis": "mission"
+    },
+    {
+      "id": "cue-04",
+      "startSec": 11.88,
+      "endSec": 17.15,
+      "text": "It's organised by the IEEE Women in Engineering group of SLTC.",
+      "emphasis": "host"
+    },
+    {
+      "id": "cue-05",
+      "startSec": 17.37,
+      "endSec": 21.87,
+      "text": "We learn together on Zoom through AgentXplore on the eighth, eleventh, and thirtieth of January.",
+      "emphasis": "workshops"
+    },
+    {
+      "id": "cue-06",
+      "startSec": 22.09,
+      "endSec": 29.52,
+      "text": "After two online phases, we meet on the thirteenth of February at FF8 Hall, SLTC Premises in Padukka.",
+      "emphasis": "finals"
+    },
+    {
+      "id": "cue-07",
+      "startSec": 29.74,
+      "endSec": 33.75,
+      "text": "Bring your curiosity, work with your team, and build something that matters.",
+      "emphasis": "inspire"
+    },
+    {
+      "id": "cue-08",
+      "startSec": 33.97,
+      "endSec": 37.83,
+      "text": "Scroll down to explore the roadmap. The future is waiting on you!",
+      "emphasis": "cta"
+    }
+  ]
+}
+

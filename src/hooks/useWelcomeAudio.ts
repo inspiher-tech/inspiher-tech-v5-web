@@ -3,64 +3,70 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SpeechData } from "@/types/site";
 
-interface CaptionChunk {
+export interface CaptionChunk {
   readonly start: number;
   readonly end: number;
   readonly words: readonly string[];
+  readonly wordStarts: readonly number[];
+  readonly wordEnds: readonly number[];
   readonly wordMarks: readonly number[];
 }
 
-function buildCaptionChunks(speech: SpeechData): readonly CaptionChunk[] {
-  const splitParts = speech.caps.flatMap(([start, end, text]) => {
-    const parts: string[] = [];
-    const allWords = text.split(/\s+/);
-    const numChunks = Math.ceil(text.length / 52);
-    const targetSize = text.length / numChunks;
-    let current: string[] = [];
-    let len = 0;
-    let done = 0;
+const clamp = (value: number, min = 0, max = 1): number =>
+  Math.max(min, Math.min(max, value));
 
-    for (const word of allWords) {
-      if (
-        current.length > 0 &&
-        parts.length < numChunks - 1 &&
-        len + word.length / 2 > targetSize
-      ) {
-        parts.push(current.join(" "));
-        current = [];
-        len = 0;
-      }
-      current.push(word);
-      len += word.length + 1;
-    }
-    parts.push(current.join(" "));
+function buildCaptionChunks(speech: SpeechData): {
+  chunks: readonly CaptionChunk[];
+  fallbackTotalDuration: number;
+} {
+  const chunks: CaptionChunk[] = speech.caps.map(([start, rawEnd, text]) => {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    const duration =
+      Number.isFinite(rawEnd - start) && rawEnd - start > 0.25
+        ? rawEnd - start
+        : Math.max(1.5, words.length * 0.32);
+    const end = start + duration;
 
-    return parts.map((part) => {
-      const from = start + ((end - start) * done) / (text.length + 1);
-      done += part.length + 1;
-      const to = start + ((end - start) * done) / (text.length + 1);
-      return [from, to, part] as const;
+    const weights = words.map((word) => Math.max(1, word.length) + 1.2);
+    const totalWeight = weights.reduce((sum, w) => sum + w, 0) || 1;
+
+    let elapsedWeight = 0;
+    const wordStarts: number[] = [];
+    const wordEnds: number[] = [];
+
+    words.forEach((_word, idx) => {
+      const wStart = start + (duration * elapsedWeight) / totalWeight;
+      elapsedWeight += weights[idx] ?? 1;
+      const wEnd = start + (duration * elapsedWeight) / totalWeight;
+      wordStarts.push(wStart);
+      wordEnds.push(wEnd);
     });
+
+    return {
+      start,
+      end,
+      words,
+      wordStarts,
+      wordEnds,
+      wordMarks: wordStarts,
+    };
   });
 
-  return splitParts.map(([start, end, text]) => {
-    const words = text.split(/\s+/);
-    const total = text.length;
-    let consumed = 0;
-    const wordMarks = words.map((word) => {
-      const mark = start + ((end - start) * consumed) / total;
-      consumed += word.length + 1;
-      return mark;
-    });
-    return { start, end, words, wordMarks };
-  });
+  const lastEnd = chunks[chunks.length - 1]?.end ?? 1;
+  return {
+    chunks,
+    fallbackTotalDuration: Number.isFinite(lastEnd) && lastEnd > 0 ? lastEnd : 1,
+  };
 }
 
 export interface WelcomeAudioControls {
   readonly isSpeaking: boolean;
   readonly isDocked: boolean;
+  readonly activeCueIndex: number;
   readonly activeChunk: CaptionChunk | null;
   readonly activeWordIndex: number;
+  readonly activeWordProgress: number;
+  readonly cueProgress: number;
   readonly progressRatio: number;
   readonly errorMessage: string | null;
   readonly toggleSpeak: () => void;
@@ -75,12 +81,17 @@ export function useWelcomeAudio(
 ): WelcomeAudioControls {
   const rafRef = useRef<number>(0);
 
-  const chunks = useMemo(() => buildCaptionChunks(speech), [speech]);
+  const { chunks, fallbackTotalDuration } = useMemo(
+    () => buildCaptionChunks(speech),
+    [speech]
+  );
 
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isDocked, setIsDocked] = useState(false);
-  const [activeLineIndex, setActiveLineIndex] = useState(0);
+  const [activeCueIndex, setActiveCueIndex] = useState(0);
   const [activeWordIndex, setActiveWordIndex] = useState(0);
+  const [activeWordProgress, setActiveWordProgress] = useState(0);
+  const [cueProgress, setCueProgress] = useState(0);
   const [progressRatio, setProgressRatio] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -105,6 +116,10 @@ export function useWelcomeAudio(
     }
     setIsSpeaking(false);
     setIsDocked(false);
+    setActiveCueIndex(0);
+    setActiveWordIndex(0);
+    setActiveWordProgress(0);
+    setCueProgress(0);
     setProgressRatio(0);
     setErrorMessage(null);
     document.documentElement.classList.remove("speaking");
@@ -121,8 +136,10 @@ export function useWelcomeAudio(
     }
 
     setErrorMessage(null);
-    setActiveLineIndex(0);
+    setActiveCueIndex(0);
     setActiveWordIndex(0);
+    setActiveWordProgress(0);
+    setCueProgress(0);
     setIsSpeaking(true);
     document.documentElement.classList.add("speaking");
     syncDock(true);
@@ -138,29 +155,52 @@ export function useWelcomeAudio(
       return;
     }
 
-    const updateSubtitleFrame = () => {
+    const computeAndCommit = () => {
       const t = audio.currentTime;
-      let lineIdx = 0;
-      chunks.forEach((chunk, index) => {
-        if (t >= chunk.start) {
-          lineIdx = index;
+      let cueIdx = 0;
+      for (let i = 0; i < chunks.length; i += 1) {
+        const c = chunks[i];
+        if (c && t >= c.start) {
+          cueIdx = i;
         }
-      });
-
-      const chunk = chunks[lineIdx];
-      let wordIdx = 0;
-      if (chunk) {
-        chunk.wordMarks.forEach((mark, index) => {
-          if (t >= mark) {
-            wordIdx = index;
-          }
-        });
       }
 
-      setActiveLineIndex(lineIdx);
-      setActiveWordIndex(wordIdx);
-      setProgressRatio(audio.duration ? t / audio.duration : 0);
+      const chunk = chunks[cueIdx];
+      let wordIdx = 0;
+      let wordProg = 0;
+      let localCueProg = 0;
 
+      if (chunk && chunk.words.length > 0) {
+        const cueDuration = Math.max(0.25, chunk.end - chunk.start);
+        localCueProg = clamp((t - chunk.start) / cueDuration, 0, 1);
+
+        for (let i = 0; i < chunk.wordStarts.length; i += 1) {
+          const ws = chunk.wordStarts[i] ?? chunk.start;
+          if (t >= ws) {
+            wordIdx = i;
+          }
+        }
+
+        const wStart = chunk.wordStarts[wordIdx] ?? chunk.start;
+        const wEnd = chunk.wordEnds[wordIdx] ?? chunk.end;
+        const wDur = Math.max(0.05, wEnd - wStart);
+        wordProg = clamp((t - wStart) / wDur, 0, 1);
+      }
+
+      const totalDuration =
+        Number.isFinite(audio.duration) && audio.duration > 0
+          ? audio.duration
+          : fallbackTotalDuration;
+
+      setActiveCueIndex(cueIdx);
+      setActiveWordIndex(wordIdx);
+      setActiveWordProgress(wordProg);
+      setCueProgress(localCueProg);
+      setProgressRatio(clamp(t / totalDuration, 0, 1));
+    };
+
+    const updateSubtitleFrame = () => {
+      computeAndCommit();
       if (!audio.paused) {
         rafRef.current = window.requestAnimationFrame(updateSubtitleFrame);
       }
@@ -173,18 +213,23 @@ export function useWelcomeAudio(
       }
       rafRef.current = window.requestAnimationFrame(updateSubtitleFrame);
     };
+    const onTimeUpdate = () => {
+      computeAndCommit();
+    };
 
     audio.addEventListener("ended", onEnded);
     audio.addEventListener("playing", onPlaying);
+    audio.addEventListener("timeupdate", onTimeUpdate);
 
     return () => {
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("playing", onPlaying);
+      audio.removeEventListener("timeupdate", onTimeUpdate);
       if (rafRef.current) {
         window.cancelAnimationFrame(rafRef.current);
       }
     };
-  }, [chunks, getAudioElement, stopSpeak]);
+  }, [chunks, fallbackTotalDuration, getAudioElement, stopSpeak]);
 
   useEffect(() => {
     const onScrollOrResize = () => syncDock(isSpeaking);
@@ -238,8 +283,11 @@ export function useWelcomeAudio(
   return {
     isSpeaking,
     isDocked,
-    activeChunk: chunks[activeLineIndex] ?? null,
+    activeCueIndex,
+    activeChunk: chunks[activeCueIndex] ?? null,
     activeWordIndex,
+    activeWordProgress,
+    cueProgress,
     progressRatio,
     errorMessage,
     toggleSpeak,

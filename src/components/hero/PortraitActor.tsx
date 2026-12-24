@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import * as THREE from "three";
 import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
+import { VOICE_CUE_EMPHASES } from "@/data/eventConfig";
 import { REDUCED_MOTION_QUERY, WIDE_JOURNEY_QUERY } from "@/hooks/useMediaQuery";
 import type { PortraitAssets } from "@/types/site";
 import styles from "./PortraitActor.module.css";
@@ -40,16 +41,20 @@ const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 export function PortraitActor({ assets }: PortraitActorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const { isReady, welcomeAudio } = useSiteExperience();
-  const { sampleMouth, isAudioPlaying } = welcomeAudio;
+  const { sampleMouth, isAudioPlaying, activeCueIndex, cueProgress } = welcomeAudio;
   const isReadyRef = useRef(isReady);
   const sampleMouthRef = useRef(sampleMouth);
   const isAudioPlayingRef = useRef(isAudioPlaying);
+  const activeCueIndexRef = useRef(activeCueIndex);
+  const cueProgressRef = useRef(cueProgress);
   const startRevealRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     sampleMouthRef.current = sampleMouth;
     isAudioPlayingRef.current = isAudioPlaying;
-  }, [sampleMouth, isAudioPlaying]);
+    activeCueIndexRef.current = activeCueIndex;
+    cueProgressRef.current = cueProgress;
+  }, [sampleMouth, isAudioPlaying, activeCueIndex, cueProgress]);
 
   useEffect(() => {
     isReadyRef.current = isReady;
@@ -369,6 +374,10 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let sx = 0;
     let sy2 = 0;
     let nextSaccade = 0;
+    let empX = 0;
+    let empY = 0;
+    let empZ = 0;
+    let empLight = 0;
 
     const frame = () => {
       if (document.hidden || !mesh || disposed) return;
@@ -389,11 +398,44 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       uniforms.mo.value += (mo - uniforms.mo.value) * 0.55;
       uniforms.mw.value += (mw - uniforms.mw.value) * 0.4;
 
-      mesh.rotation.y = cur.x * 0.17;
+      let targetEmpX = 0;
+      let targetEmpY = 0;
+      let targetEmpZ = 0;
+      let targetEmpLight = 0;
+
+      if (talking) {
+        const emphasis = VOICE_CUE_EMPHASES[activeCueIndexRef.current] ?? "welcome";
+        const pulse = Math.sin(clamp(cueProgressRef.current, 0, 1) * Math.PI);
+
+        if (emphasis === "welcome" || emphasis === "warm") {
+          targetEmpX = 0.018 * pulse;
+          targetEmpZ = 0.01 * pulse;
+          targetEmpLight = 0.14 * pulse;
+        } else if (emphasis === "workshops" || emphasis === "finals") {
+          targetEmpX = 0.024 * pulse;
+          targetEmpY = (emphasis === "workshops" ? -0.022 : 0.022) * pulse;
+          targetEmpLight = 0.22 * pulse;
+        } else if (emphasis === "inspire" || emphasis === "cta") {
+          targetEmpX = -0.014 * pulse;
+          targetEmpZ = -0.012 * pulse;
+          targetEmpLight = 0.26 * pulse;
+        } else {
+          targetEmpX = 0.012 * pulse;
+          targetEmpLight = 0.1 * pulse;
+        }
+      }
+
+      empX += (targetEmpX - empX) * 0.08;
+      empY += (targetEmpY - empY) * 0.08;
+      empZ += (targetEmpZ - empZ) * 0.08;
+      empLight += (targetEmpLight - empLight) * 0.08;
+
+      mesh.rotation.y = cur.x * 0.17 + empY;
       mesh.rotation.x =
         cur.y * 0.06 +
+        empX +
         (talking ? Math.sin(t * 2.7) * 0.012 + uniforms.mo.value * 0.008 : 0);
-      mesh.rotation.z = talking ? Math.sin(t * 1.1) * 0.006 : 0;
+      mesh.rotation.z = empZ + (talking ? Math.sin(t * 1.1) * 0.006 : 0);
       mesh.position.set(
         cur.x * aw * 0.008,
         (mesh.userData.y as number) + Math.sin(t * 1.3) * ah * 0.003,
@@ -410,8 +452,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         ((talking ? 0 : tx * 5) + sx - uniforms.gaze.value.x) * 0.28;
       uniforms.gaze.value.y +=
         ((talking ? 0 : ty * 2.5) + sy2 - uniforms.gaze.value.y) * 0.28;
-      uniforms.light.value = cur.x;
-      uniforms.lightY.value = cur.y;
+      uniforms.light.value = cur.x + empLight * 0.6;
+      uniforms.lightY.value = cur.y - empLight * 0.45;
       uniforms.time.value = t;
       renderer.render(scene, cam);
     };
@@ -544,6 +586,9 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     document.fonts?.ready.then(measureMetrics);
     wideQuery.addEventListener("change", onWideChange);
     window.addEventListener("resize", onResize, { passive: true });
+    window.visualViewport?.addEventListener("resize", onResize, {
+      passive: true,
+    });
     canvas.addEventListener("webglcontextlost", onContextLost);
 
     return () => {
@@ -555,6 +600,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       window.removeEventListener("pointermove", onPointerMove);
       wideQuery.removeEventListener("change", onWideChange);
       window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       if (currentParked) {
         currentParked.classList.remove("live");
