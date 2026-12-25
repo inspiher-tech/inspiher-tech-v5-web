@@ -31,11 +31,24 @@ export interface SiteConfig {
 
 export type SpeechCaptionTuple = readonly [startSec: number, endSec: number, text: string];
 
+export type MilestoneStatus = "upcoming" | "active" | "closing" | "completed";
+
+export type VoiceCueEmphasis =
+  | "welcome"
+  | "warm"
+  | "mission"
+  | "host"
+  | "workshops"
+  | "finals"
+  | "inspire"
+  | "cta";
+
 export interface SpeechData {
   readonly fps: number;
   readonly o: readonly number[];
   readonly w: readonly number[];
   readonly caps: readonly SpeechCaptionTuple[];
+  readonly emphases?: readonly VoiceCueEmphasis[];
 }
 
 export interface PortraitAssets {
@@ -109,16 +122,24 @@ export interface RoadmapFact {
   readonly dateTime?: string;
 }
 
+export type ActiveCountdownLabel = "ENDS IN";
+
 export interface RoadmapStep {
+  readonly id: string;
   readonly index: number;
   readonly numberLabel: string;
-  readonly category: string;
-  readonly untilIso: string;
+  readonly startAt: string;
+  readonly endAt: string;
+  readonly dateRangeLabel: string;
+  readonly activeCountdownLabel: ActiveCountdownLabel;
+  readonly mode: "Online" | "Physical";
+  readonly venue: string;
+  readonly venuePill: string;
+  readonly isFinal?: boolean;
   readonly title: string;
+  readonly stageLabel: string;
+  readonly outcomeTitle: string;
   readonly description: string;
-  readonly facts: readonly RoadmapFact[];
-  readonly askEmailHref: string;
-  readonly askLabel: string;
 }
 
 export interface RoadmapData {
@@ -149,8 +170,6 @@ export interface GuidelinesData {
   readonly titleLead: string;
   readonly titleEm: string;
   readonly rules: readonly string[];
-  readonly importantLabel: string;
-  readonly importantNote: string;
   readonly disabledCtaLabel: string;
 }
 
@@ -188,7 +207,8 @@ export interface CtaData {
 
 export interface FaqItem {
   readonly question: string;
-  readonly answer: string;
+  readonly answer?: string;
+  readonly answerLines?: readonly string[];
   readonly defaultOpen?: boolean;
 }
 
@@ -213,6 +233,10 @@ export interface TeamMember {
   readonly role: string;
   readonly organization: string;
   readonly assignee: string;
+  readonly phone?: string;
+  readonly email?: string;
+  readonly avatarSrc?: string;
+  readonly avatarAlt?: string;
 }
 
 export interface TeamAndContactData {

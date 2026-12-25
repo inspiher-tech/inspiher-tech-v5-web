@@ -21,6 +21,12 @@ import { RoadmapSection } from "@/components/sections/RoadmapSection";
 import { StatementSection } from "@/components/sections/StatementSection";
 import { ABOUT_DATA } from "@/data/about";
 import { CTA_DATA, MARQUEE_DATA, PARTNER_DATA } from "@/data/community";
+import {
+  EVENT_END_ISO,
+  EVENT_FINAL_VENUE,
+  EVENT_MILESTONES,
+  EVENT_START_ISO,
+} from "@/data/eventConfig";
 import { FAQ_DATA } from "@/data/faq";
 import { GUIDELINES_DATA, STATEMENT_DATA } from "@/data/guidelines";
 import { HERO_DATA } from "@/data/hero";
@@ -29,9 +35,72 @@ import { ROADMAP_DATA } from "@/data/roadmap";
 import { SITE_CONFIG } from "@/data/site";
 import { TEAM_AND_CONTACT_DATA } from "@/data/team";
 
+const EVENT_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "Event",
+  name: "InspiHER{Tech} V5.0 — Agentic AI for Sustainability",
+  url: "https://inspiher.tech",
+  description:
+    `Flagship Agentic AI for Sustainability programme and competition organised by IEEE WIE Student Branch Affinity Group of SLTC, featuring InspiHER{AgentXplore} workshops and Phases 1–3 culminating in the physical hackathon at ${EVENT_FINAL_VENUE}.`,
+  startDate: EVENT_START_ISO,
+  endDate: EVENT_END_ISO,
+  eventAttendanceMode: "https://schema.org/MixedEventAttendanceMode",
+  eventStatus: "https://schema.org/EventScheduled",
+  image: ["https://inspiher.tech/images/inspiher-logo.png"],
+  location: [
+    {
+      "@type": "VirtualLocation",
+      url: "https://inspiher.tech",
+    },
+    {
+      "@type": "Place",
+      name: `${EVENT_FINAL_VENUE}, Sri Lanka`,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "FF8 Hall, SLTC Premises",
+        addressLocality: "Padukka",
+        addressCountry: "LK",
+      },
+    },
+  ],
+  organizer: {
+    "@type": "Organization",
+    name: "IEEE Women in Engineering Student Branch Affinity Group of SLTC",
+    url: "https://inspiher.tech",
+  },
+  subEvent: EVENT_MILESTONES.map((m) => ({
+    "@type": "Event",
+    name: m.title,
+    startDate: m.startAt,
+    endDate: m.endAt,
+    eventAttendanceMode:
+      m.mode === "Physical"
+        ? "https://schema.org/OfflineEventAttendanceMode"
+        : "https://schema.org/OnlineEventAttendanceMode",
+    ...(m.mode === "Physical"
+      ? {
+          location: {
+            "@type": "Place",
+            name: `${m.venue}, Sri Lanka`,
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: "FF8 Hall, SLTC Premises",
+              addressLocality: "Padukka",
+              addressCountry: "LK",
+            },
+          },
+        }
+      : {}),
+  })),
+};
+
 export default function HomePage() {
   return (
     <SiteExperienceProvider>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(EVENT_JSON_LD) }}
+      />
       <Preloader logoSrc={SITE_CONFIG.logoSrc} />
       <SkipLink href={SITE_CONFIG.skipHref} label={SITE_CONFIG.skipLabel} />
       <Navbar
@@ -53,8 +122,10 @@ export default function HomePage() {
         <GuidelinesSection data={GUIDELINES_DATA} />
         <MarqueeSection data={MARQUEE_DATA} />
         <PartnerSection data={PARTNER_DATA} />
-        <CtaSection data={CTA_DATA} />
-        <FaqSection data={FAQ_DATA} />
+        <div className="cta-faq-stage" data-cta-stage>
+          <CtaSection data={CTA_DATA} />
+          <FaqSection data={FAQ_DATA} />
+        </div>
         <ContactSection data={TEAM_AND_CONTACT_DATA} />
       </MainShell>
 

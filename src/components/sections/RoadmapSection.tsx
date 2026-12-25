@@ -1,7 +1,5 @@
-import type { CSSProperties } from "react";
-import { ArrowUpRightIcon } from "@/components/layout/Icons";
 import type { RoadmapData } from "@/types/site";
-import { RoadmapStepCountdown } from "./RoadmapStepCountdown";
+import { RoadmapTimelineGrid } from "./RoadmapTimelineGrid";
 import { TitleWords } from "./TitleWords";
 import styles from "./RoadmapSection.module.css";
 
@@ -40,49 +38,9 @@ export function RoadmapSection({ data, bustSrc }: RoadmapSectionProps) {
             {data.lead}
           </p>
 
-          <ol className={styles.sessions}>
-            {data.steps.map((step) => (
-              <li
-                key={step.numberLabel}
-                className={`${styles.step} card spot stk`}
-                style={{ "--i": step.index } as CSSProperties}
-              >
-                <div className={styles.stephead}>
-                  <span>{step.category}</span>
-                  <RoadmapStepCountdown untilIso={step.untilIso} />
-                </div>
-                <div className={styles.stepbody}>
-                  <span className={styles.num} aria-hidden="true">
-                    {step.numberLabel}
-                  </span>
-                  <div>
-                    <h3>{step.title}</h3>
-                    <p>{step.description}</p>
-                    <dl className={styles.facts}>
-                      {step.facts.map((fact) => (
-                        <div key={fact.label}>
-                          <dt>{fact.label}</dt>
-                          <dd>
-                            {fact.dateTime ? (
-                              <time dateTime={fact.dateTime}>{fact.value}</time>
-                            ) : (
-                              fact.value
-                            )}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                    <a className="link" href={step.askEmailHref}>
-                      {step.askLabel} <ArrowUpRightIcon />
-                    </a>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <RoadmapTimelineGrid steps={data.steps} />
         </div>
       </div>
     </section>
   );
 }
-
