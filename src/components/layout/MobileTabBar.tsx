@@ -45,7 +45,6 @@ function mapSectionToTabId(sectionId: string): string {
 export function MobileTabBar({ tabs }: MobileTabBarProps) {
   const {
     showTabBar,
-    progressRatio,
     activeSectionId,
     isOverlayBlockingNav,
     openRegistration,
@@ -86,7 +85,7 @@ export function MobileTabBar({ tabs }: MobileTabBarProps) {
       <div
         className={styles.progress}
         aria-hidden="true"
-        style={{ transform: `scaleX(${progressRatio})` }}
+        style={{ transform: "scaleX(var(--scroll-progress, 0))" }}
       />
     </>
   );

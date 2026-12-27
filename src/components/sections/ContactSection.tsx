@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties } from "react";
+import { Fragment } from "react";
 import {
   AtSocialIcon,
   LocationPinIcon,
@@ -46,8 +46,7 @@ export function ContactSection({ data }: ContactSectionProps) {
           {data.contactCards.map((card) => (
             <div
               key={card.label}
-              className="card spot stk"
-              style={{ "--i": card.index } as CSSProperties}
+              className="card spot"
               data-rise
             >
               <div className={styles.infoHead}>
