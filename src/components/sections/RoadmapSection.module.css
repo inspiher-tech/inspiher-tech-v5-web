@@ -14,7 +14,7 @@
   overflow: visible;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .sessions {
     --stack-top: 76px;
     gap: clamp(20px, 3.2svh, 30px);
@@ -22,7 +22,7 @@
   }
 }
 
-@media (min-width: 768px) and (max-width: 1199px) {
+@media (min-width: 769px) and (max-width: 1199px) {
   .sessions {
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);
   }
@@ -31,21 +31,20 @@
 .stepSlot {
   width: 100%;
   min-width: 0;
-  will-change: transform, opacity;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px), (pointer: coarse) {
   .stepSlot {
-    position: sticky;
-    top: calc(var(--stack-top, 76px) + var(--stack-index, 0) * 10px);
-    z-index: calc(1 + var(--stack-index, 0));
-    transform-origin: 50% 0%;
-    transform: translate3d(0, var(--lift, 0px), 0) scale(var(--card-scale, 1));
+    position: relative;
+    top: auto;
+    z-index: auto;
+    transform: none;
     opacity: 1;
+    will-change: auto;
   }
 
   .stepSlot .step {
-    filter: brightness(var(--card-dim, 1));
+    filter: none;
   }
 }
 
@@ -155,7 +154,6 @@
   border-radius: 999px;
   background: var(--dot-color);
   flex-shrink: 0;
-  will-change: transform, opacity;
   animation: statusDotBreathe var(--dot-duration) ease-in-out infinite;
 }
 

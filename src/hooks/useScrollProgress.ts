@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PORTRAIT_PHONE_QUERY } from "./useMediaQuery";
+import { PORTRAIT_PHONE_QUERY, TOUCH_OR_MOBILE_QUERY } from "./useMediaQuery";
 
 export interface ScrollProgressState {
   readonly isNavSolid: boolean;
@@ -9,6 +9,11 @@ export interface ScrollProgressState {
   readonly showTabBar: boolean;
   readonly progressRatio: number;
   readonly activeSectionId: string;
+}
+
+interface CachedSectionTop {
+  readonly id: string;
+  readonly top: number;
 }
 
 export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
@@ -26,32 +31,47 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
 
   useEffect(() => {
     const portraitQuery = window.matchMedia(PORTRAIT_PHONE_QUERY);
+    const touchOrMobileQuery = window.matchMedia(TOUCH_OR_MOBILE_QUERY);
     let lastY = window.scrollY;
+    let lastWidth = window.innerWidth;
     let rafId = 0;
-    let sections: HTMLElement[] = [];
-    let ctaStage: HTMLElement | null = null;
+    let resizeDebounceTimer: number | null = null;
+    let sectionTops: CachedSectionTop[] = [];
+    let maxScroll = 0;
+    let viewportHeight = window.innerHeight;
     let lastProgressCss = "";
 
-    const cacheElements = () => {
-      sections = Array.from(
+    const measureMetrics = () => {
+      const sy = window.scrollY;
+      viewportHeight = window.innerHeight;
+      maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - viewportHeight
+      );
+      const ctaStage = document.querySelector<HTMLElement>("[data-cta-stage]");
+      const sections = Array.from(
         document.querySelectorAll<HTMLElement>("main section[id]")
       );
-      ctaStage = document.querySelector<HTMLElement>("[data-cta-stage]");
+      sectionTops = sections.map((section) => {
+        const measureEl =
+          section.id === "registration" && ctaStage ? ctaStage : section;
+        return {
+          id: section.id,
+          top: measureEl.getBoundingClientRect().top + sy,
+        };
+      });
     };
 
-    const resolveActiveSection = (): string => {
-      if (sections.length === 0) {
+    const resolveActiveSection = (scrollY: number): string => {
+      if (sectionTops.length === 0) {
         return "home";
       }
 
-      const handoffY = window.innerHeight * 0.46;
-      let activeId = sections[0]?.id || "home";
+      const handoffY = scrollY + viewportHeight * 0.46;
+      let activeId = sectionTops[0]?.id || "home";
 
-      for (const section of sections) {
-        const measureEl =
-          section.id === "registration" && ctaStage ? ctaStage : section;
-        const rect = measureEl.getBoundingClientRect();
-        if (rect.top <= handoffY) {
+      for (const section of sectionTops) {
+        if (section.top <= handoffY) {
           activeId = section.id;
         }
       }
@@ -63,7 +83,7 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
       rafId = 0;
       const y = window.scrollY;
       const scrolledPast20 = y > 20;
-      const activeSectionId = resolveActiveSection();
+      const activeSectionId = resolveActiveSection(y);
 
       if (!portraitQuery.matches) {
         lastY = y;
@@ -90,8 +110,6 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
         return;
       }
 
-      const maxScroll =
-        document.documentElement.scrollHeight - window.innerHeight;
       const progressRatio =
         maxScroll > 0 ? Math.max(0, Math.min(1, y / maxScroll)) : 0;
       const progressCss = progressRatio.toFixed(4);
@@ -103,10 +121,10 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
         );
       }
 
-      const showTabBar = y > window.innerHeight * 0.7 && !isMenuOpen;
+      const showTabBar = y > viewportHeight * 0.7 && !isMenuOpen;
       let nextAwayDelta: boolean | null = null;
       if (Math.abs(y - lastY) > 6) {
-        nextAwayDelta = y > lastY && y > window.innerHeight && !isMenuOpen;
+        nextAwayDelta = y > lastY && y > viewportHeight && !isMenuOpen;
         lastY = y;
       }
 
@@ -135,24 +153,69 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
       }
     };
 
+    const scheduleMeasureAndUpdate = () => {
+      if (resizeDebounceTimer !== null) {
+        window.clearTimeout(resizeDebounceTimer);
+      }
+      resizeDebounceTimer = window.setTimeout(() => {
+        resizeDebounceTimer = null;
+        measureMetrics();
+        scheduleUpdate();
+      }, 180);
+    };
+
     const onResize = () => {
-      cacheElements();
+      const nextWidth = window.innerWidth;
+      if (
+        touchOrMobileQuery.matches &&
+        Math.abs(nextWidth - lastWidth) < 2
+      ) {
+        return;
+      }
+      lastWidth = nextWidth;
+      scheduleMeasureAndUpdate();
+    };
+
+    const onOrientationChange = () => {
+      lastWidth = window.innerWidth;
+      scheduleMeasureAndUpdate();
+    };
+
+    const onLoad = () => {
+      measureMetrics();
       scheduleUpdate();
     };
 
-    cacheElements();
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && document.body) {
+      resizeObserver = new ResizeObserver(scheduleMeasureAndUpdate);
+      resizeObserver.observe(document.body);
+    }
+
+    measureMetrics();
     updateScroll();
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
-    portraitQuery.addEventListener("change", onResize);
+    window.addEventListener("orientationchange", onOrientationChange, {
+      passive: true,
+    });
+    window.addEventListener("load", onLoad);
+    document.fonts?.ready.then(onLoad);
+    portraitQuery.addEventListener("change", onLoad);
 
     return () => {
       if (rafId) {
         window.cancelAnimationFrame(rafId);
       }
+      if (resizeDebounceTimer !== null) {
+        window.clearTimeout(resizeDebounceTimer);
+      }
+      resizeObserver?.disconnect();
       window.removeEventListener("scroll", scheduleUpdate);
       window.removeEventListener("resize", onResize);
-      portraitQuery.removeEventListener("change", onResize);
+      window.removeEventListener("orientationchange", onOrientationChange);
+      window.removeEventListener("load", onLoad);
+      portraitQuery.removeEventListener("change", onLoad);
     };
   }, [isMenuOpen]);
 

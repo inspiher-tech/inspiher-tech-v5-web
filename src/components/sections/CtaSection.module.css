@@ -158,6 +158,32 @@
   }
 }
 
+@media (max-width: 1024px), (pointer: coarse) {
+  .cta {
+    position: relative;
+    top: auto;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .surface {
+    min-height: 0;
+    padding-block: clamp(72px, 11vw, 112px) clamp(64px, 9vw, 96px);
+    will-change: auto;
+    transform: none;
+  }
+
+  .focal {
+    will-change: auto;
+    transform: none;
+  }
+
+  .run {
+    will-change: auto;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cta {
     position: relative;

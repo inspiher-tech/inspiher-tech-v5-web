@@ -96,11 +96,15 @@ export function useWelcomeAudio(
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const syncDock = useCallback((speakingNow: boolean) => {
+    if (!speakingNow) {
+      setIsDocked(false);
+      return;
+    }
     const consoleEl = document.querySelector<HTMLElement>("[data-hero-console]");
     const consoleVisible =
       consoleEl !== null && window.getComputedStyle(consoleEl).display !== "none";
     const docked =
-      speakingNow && consoleVisible && window.scrollY < window.innerHeight * 0.4;
+      consoleVisible && window.scrollY < window.innerHeight * 0.4;
     setIsDocked(docked);
   }, []);
 
@@ -232,7 +236,11 @@ export function useWelcomeAudio(
   }, [chunks, fallbackTotalDuration, getAudioElement, stopSpeak]);
 
   useEffect(() => {
-    const onScrollOrResize = () => syncDock(isSpeaking);
+    if (!isSpeaking) {
+      return;
+    }
+
+    const onScrollOrResize = () => syncDock(true);
     const onKeyDown = (event: KeyboardEvent) => {
       const audio = getAudioElement();
       if (event.key === "Escape" && audio && !audio.paused) {

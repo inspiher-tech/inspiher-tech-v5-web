@@ -296,7 +296,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       <audio
         ref={audioRef}
         id="voice"
-        preload="auto"
+        preload="metadata"
         src={HERO_DATA.welcomeAudioSrc}
       />
     </SiteExperienceContext.Provider>

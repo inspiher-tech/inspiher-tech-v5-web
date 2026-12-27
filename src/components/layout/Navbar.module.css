@@ -29,6 +29,14 @@
   box-shadow: 0 1px 0 var(--line);
 }
 
+@media (max-width: 1024px), (pointer: coarse) {
+  .solid {
+    background: rgba(15, 5, 28, 0.88);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+}
+
 .logo {
   height: clamp(36px, 5.2svh, 58px);
   width: auto;
