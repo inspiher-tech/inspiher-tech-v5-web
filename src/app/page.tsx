@@ -39,8 +39,8 @@ const ORGANIZATION_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "Organization",
   name: "IEEE Women in Engineering Student Branch Affinity Group of SLTC",
-  url: "https://inspiher.tech",
-  logo: "https://inspiher.tech/images/inspiher-logo.png",
+  url: "https://www.inspiher.tech",
+  logo: "https://www.inspiher.tech/images/inspiher-logo.png",
   email: "wie@sltc.edu.lk",
 };
 
@@ -48,17 +48,17 @@ const EVENT_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "Event",
   name: "InspiHer{Tech} v5.0 | Agentic AI for Sustainability",
-  url: "https://inspiher.tech",
+  url: "https://www.inspiher.tech",
   description: `Agentic AI for Sustainability competition and workshop series organised by the IEEE WIE Student Branch Affinity Group of SLTC, ending with the hackathon at ${EVENT_FINAL_VENUE}.`,
   startDate: EVENT_START_ISO,
   endDate: EVENT_END_ISO,
   eventAttendanceMode: "https://schema.org/MixedEventAttendanceMode",
   eventStatus: "https://schema.org/EventScheduled",
-  image: ["https://inspiher.tech/images/inspiher-logo.png"],
+  image: ["https://www.inspiher.tech/images/inspiher-logo.png"],
   location: [
     {
       "@type": "VirtualLocation",
-      url: "https://inspiher.tech",
+      url: "https://www.inspiher.tech",
     },
     {
       "@type": "Place",
@@ -74,7 +74,7 @@ const EVENT_JSON_LD = {
   organizer: {
     "@type": "Organization",
     name: "IEEE Women in Engineering Student Branch Affinity Group of SLTC",
-    url: "https://inspiher.tech",
+    url: "https://www.inspiher.tech",
   },
   subEvent: EVENT_MILESTONES.map((m) => ({
     "@type": "Event",

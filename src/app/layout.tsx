@@ -20,7 +20,7 @@ const SITE_DESCRIPTION =
   "InspiHer{Tech} v5.0 by the IEEE WIE Student Branch Affinity Group of SLTC. View the roadmap, register your team, and receive individual QR event passes.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://inspiher.tech"),
+  metadataBase: new URL("https://www.inspiher.tech"),
   title: {
     default: "InspiHer{Tech} v5.0 | IEEE WIE SLTC",
     template: "%s | InspiHer{Tech}",
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    url: "https://inspiher.tech",
+    url: "https://www.inspiher.tech",
     siteName: "InspiHer{Tech} v5.0",
     title: "InspiHer{Tech} v5.0 | IEEE WIE SLTC",
     description: SITE_DESCRIPTION,
