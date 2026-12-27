@@ -1084,7 +1084,7 @@
   }
 
   .lock {
-    margin-top: clamp(6px, 1.4svh, 18px);
+    margin-top: clamp(6px, 2svh, 22px);
     width: auto;
     margin-inline: 0;
     padding-left: 0;
@@ -1155,15 +1155,18 @@
     min-height: 280px;
     margin-top: -0.5svh;
     z-index: 0;
-    --cb: 0px;
-    --cmax: min(126vw, 520px);
+    --headroom: clamp(34px, 6.4svh, 62px);
+    --cmax: clamp(440px, 148vw, 650px);
+    --cb: clamp(0px, 4.5svh, 44px);
   }
 
   .hero .room :global(.anchor) {
     aspect-ratio: 1120 / 1108;
-    --cw: min(var(--cmax), calc(100cqh * 1.011));
+    --cw: min(var(--cmax), calc((100cqh - var(--headroom)) * 1.011));
+    --ch: calc(var(--cw) / 1.011);
+    --cb: clamp(0px, calc(100cqh - var(--ch) - var(--headroom)), 96px);
     width: var(--cw);
-    bottom: 0;
+    bottom: var(--cb);
   }
 
   .hero .room :global(.anchor) img {
@@ -1172,8 +1175,14 @@
   }
 
   .room:after {
-    height: 28%;
-    background: linear-gradient(transparent, rgba(15, 5, 28, 0.72) 55%, var(--ink0) 96%);
+    height: max(32%, calc(var(--cb) + 150px));
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(15, 5, 28, 0.58) 42%,
+      rgba(15, 5, 28, 0.92) 72%,
+      var(--ink0) 90%
+    );
   }
 
   :global(html.speaking) .hero .room :global(.anchor) {
@@ -1181,15 +1190,10 @@
   }
 }
 
-@media (max-width: 768px) and (min-height: 740px) {
-  .room {
-    --cmax: min(142vw, 630px);
-  }
-}
-
 @media (min-width: 700px) and (max-width: 768px) {
   .room {
-    --cmax: min(94vw, 730px);
+    --cmax: min(98vw, 760px);
+    --headroom: clamp(48px, 6.5svh, 74px);
   }
 }
 
