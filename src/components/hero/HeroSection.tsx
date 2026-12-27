@@ -67,21 +67,14 @@ export function HeroSection({ data }: HeroSectionProps) {
             </p>
           </div>
           <div className="anchor" data-anchor="hero">
-            <picture>
-              <source
-                media="(max-width: 768px)"
-                srcSet={data.portrait.mobileChestSrc}
-                type="image/webp"
-              />
-              <img
-                data-bust
-                src={data.portrait.bustSrc}
-                id="face"
-                alt={data.portrait.bustAlt}
-                decoding="async"
-                fetchPriority="high"
-              />
-            </picture>
+            <img
+              data-bust
+              src={data.portrait.bustSrc}
+              id="face"
+              alt={data.portrait.bustAlt}
+              decoding="async"
+              fetchPriority="high"
+            />
           </div>
         </div>
 

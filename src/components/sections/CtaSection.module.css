@@ -175,12 +175,10 @@
 
   .focal {
     will-change: auto;
-    transform: none;
   }
 
   .run {
     will-change: auto;
-    transform: none;
   }
 }
 

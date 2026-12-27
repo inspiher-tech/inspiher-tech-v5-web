@@ -43,8 +43,7 @@ const clamp = (value: number, min = 0, max = 1): number =>
 const easeSmoothstep = (t: number): number => t * t * (3 - 2 * t);
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-const IDENTITY_FACE_MAP = new THREE.Vector4(1, 1, 0, 0);
-const MOBILE_CHEST_FACE_MAP = new THREE.Vector4(
+const UNIFIED_FACE_MAP = new THREE.Vector4(
   1.220563,
   1.401737,
   -0.099171,
@@ -110,7 +109,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     const root = document.documentElement;
     const wideQuery = window.matchMedia(WIDE_JOURNEY_QUERY);
-    const mobileChestQuery = window.matchMedia("(max-width: 768px)");
     const scene = new THREE.Scene();
     const D = 2600;
     const cam = new THREE.PerspectiveCamera(30, 1, 10, 12000);
@@ -126,7 +124,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       mw: { value: 0 },
       brow: { value: 0 },
       gaze: { value: new THREE.Vector2() },
-      faceMap: { value: IDENTITY_FACE_MAP.clone() },
+      faceMap: { value: UNIFIED_FACE_MAP.clone() },
       reveal: { value: 0 },
       time: { value: 0 },
       light: { value: 0 },
@@ -163,8 +161,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     let mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
     let bustTexture: THREE.Texture | null = null;
-    let mobileChestTexture: THREE.Texture | null = null;
-    let loadingMobileChest = false;
     let aw = 0;
     let ah = 0;
     let currentParked: HTMLElement | null = null;
@@ -185,35 +181,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       tex.generateMipmaps = false;
       tex.minFilter = THREE.LinearFilter;
       return tex;
-    };
-
-    const ensureMobileChestTexture = () => {
-      if (mobileChestTexture || loadingMobileChest || disposed) return;
-      loadingMobileChest = true;
-      loadTex(assets.mobileChestSrc)
-        .then((tex) => {
-          loadingMobileChest = false;
-          if (disposed) {
-            tex.dispose();
-            return;
-          }
-          mobileChestTexture = configurePortraitTexture(tex);
-          place();
-        })
-        .catch(() => {
-          loadingMobileChest = false;
-        });
-    };
-
-    const setActiveMap = (useMobileChest: boolean) => {
-      const nextTex = useMobileChest ? mobileChestTexture : bustTexture;
-      if (nextTex && uniforms.map.value !== nextTex) {
-        uniforms.map.value = nextTex;
-      }
-      const nextFaceMap = useMobileChest ? MOBILE_CHEST_FACE_MAP : IDENTITY_FACE_MAP;
-      if (!uniforms.faceMap.value.equals(nextFaceMap)) {
-        uniforms.faceMap.value.copy(nextFaceMap);
-      }
     };
 
     let metrics: AnchorMetrics | null = null;
@@ -312,65 +279,41 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         const soloScore = visibleHeight(m.soloDocTop, m.soloHeight);
         const heroScore = visibleHeight(m.heroDocTop, m.heroHeight);
 
-        if (mobileChestQuery.matches) {
-          const useSolo = soloScore > heroScore && soloScore > 0;
-          if (useSolo) {
-            setActiveMap(false);
-            park(soloAnchor);
-            seen = true;
-            actorBoxLeft = (window.innerWidth - m.soloWidth) / 2;
-            actorBoxTop = m.soloDocTop - sy;
-            actorBoxWidth = m.soloWidth;
-            actorBoxHeight = m.soloHeight;
-            fit(m.soloWidth, m.soloHeight);
-          } else if (heroScore > 0 && mobileChestTexture) {
-            setActiveMap(true);
-            park(heroAnchor);
-            seen = true;
-            actorBoxLeft = (window.innerWidth - m.heroWidth) / 2;
-            actorBoxTop = m.heroDocTop - sy;
-            actorBoxWidth = m.heroWidth;
-            actorBoxHeight = m.heroHeight;
-            fit(m.heroWidth, m.heroHeight);
-          } else {
-            if (heroScore > 0) {
-              ensureMobileChestTexture();
-            }
-            if (currentParked) {
-              currentParked.classList.remove("live");
-              currentParked = null;
-              host.appendChild(actor);
-              actor.style.cssText = "visibility:hidden";
-              lastTransform = "";
-              lastOpacity = "";
-              lastVisibility = "hidden";
-            } else if (lastVisibility !== "hidden") {
-              lastVisibility = "hidden";
-              actor.style.visibility = "hidden";
-            }
-            seen = false;
+        const useSolo = soloScore > heroScore && soloScore > 0;
+        if (useSolo) {
+          park(soloAnchor);
+          seen = true;
+          actorBoxLeft = (window.innerWidth - m.soloWidth) / 2;
+          actorBoxTop = m.soloDocTop - sy;
+          actorBoxWidth = m.soloWidth;
+          actorBoxHeight = m.soloHeight;
+          fit(m.soloWidth, m.soloHeight);
+        } else if (heroScore > 0) {
+          park(heroAnchor);
+          seen = true;
+          actorBoxLeft = (window.innerWidth - m.heroWidth) / 2;
+          actorBoxTop = m.heroDocTop - sy;
+          actorBoxWidth = m.heroWidth;
+          actorBoxHeight = m.heroHeight;
+          fit(m.heroWidth, m.heroHeight);
+        } else {
+          if (currentParked) {
+            currentParked.classList.remove("live");
+            currentParked = null;
+            host.appendChild(actor);
+            actor.style.cssText = "visibility:hidden";
+            lastTransform = "";
+            lastOpacity = "";
+            lastVisibility = "hidden";
+          } else if (lastVisibility !== "hidden") {
+            lastVisibility = "hidden";
+            actor.style.visibility = "hidden";
           }
-          return;
+          seen = false;
         }
-
-        const useSolo = soloScore > heroScore;
-        const target = useSolo ? soloAnchor : heroAnchor;
-        const targetW = useSolo ? m.soloWidth : m.heroWidth;
-        const targetH = useSolo ? m.soloHeight : m.heroHeight;
-        const targetTop = useSolo ? m.soloDocTop : m.heroDocTop;
-
-        setActiveMap(false);
-        park(target);
-        seen = (useSolo ? soloScore : heroScore) > 0;
-        actorBoxLeft = (window.innerWidth - targetW) / 2;
-        actorBoxTop = targetTop - sy;
-        actorBoxWidth = targetW;
-        actorBoxHeight = targetH;
-        fit(targetW, targetH);
         return;
       }
 
-      setActiveMap(false);
       if (currentParked) {
         currentParked.classList.remove("live");
         currentParked = null;
@@ -642,42 +585,26 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       renderer.render(scene, cam);
     };
 
-    const initialMobileChestPromise = mobileChestQuery.matches
-      ? loadTex(assets.mobileChestSrc)
-      : Promise.resolve(null as THREE.Texture | null);
-
     Promise.all([
       loadTex(assets.bustSrc),
       loadTex(assets.depthSrc),
       loadTex(assets.lidsSrc),
       loadTex(assets.lashSrc),
-      initialMobileChestPromise,
     ])
-      .then(([bustTex, depthTex, lidsTex, lashTex, chestTex]) => {
+      .then(([bustTex, depthTex, lidsTex, lashTex]) => {
         if (disposed) {
           bustTex.dispose();
           depthTex.dispose();
           lidsTex.dispose();
           lashTex.dispose();
-          chestTex?.dispose();
           return;
         }
 
         [bustTex, lidsTex, lashTex].forEach(configurePortraitTexture);
         bustTexture = bustTex;
-        if (chestTex) {
-          mobileChestTexture = configurePortraitTexture(chestTex);
-        }
 
-        uniforms.map.value =
-          mobileChestQuery.matches && mobileChestTexture
-            ? mobileChestTexture
-            : bustTex;
-        uniforms.faceMap.value.copy(
-          mobileChestQuery.matches && mobileChestTexture
-            ? MOBILE_CHEST_FACE_MAP
-            : IDENTITY_FACE_MAP
-        );
+        uniforms.map.value = bustTex;
+        uniforms.faceMap.value.copy(UNIFIED_FACE_MAP);
         uniforms.dep.value = depthTex;
         uniforms.lids.value = lidsTex;
         uniforms.lashes.value = lashTex;
@@ -769,9 +696,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     const onWideChange = () => {
       lastWidth = window.innerWidth;
       lastHeight = window.innerHeight;
-      if (mobileChestQuery.matches) {
-        ensureMobileChestTexture();
-      }
       measureMetrics();
       place();
       ScrollTrigger.refresh();
@@ -856,7 +780,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     document.fonts?.ready.then(measureMetrics);
     wideQuery.addEventListener("change", onWideChange);
-    mobileChestQuery.addEventListener("change", onWideChange);
     window.addEventListener("resize", onResize, { passive: true });
     canvas.addEventListener("webglcontextlost", onContextLost);
 
@@ -878,7 +801,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         window.removeEventListener("scroll", onTouchScroll);
       }
       wideQuery.removeEventListener("change", onWideChange);
-      mobileChestQuery.removeEventListener("change", onWideChange);
       window.removeEventListener("resize", onResize);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       if (currentParked) {
@@ -888,7 +810,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       mesh?.geometry.dispose();
       material.dispose();
       bustTexture?.dispose();
-      mobileChestTexture?.dispose();
       uniforms.dep.value?.dispose();
       uniforms.lids.value?.dispose();
       uniforms.lashes.value?.dispose();

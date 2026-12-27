@@ -732,6 +732,158 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           },
         });
       });
+
+      // Mobile & tablet: restore main's section/scroll choreography with GPU-only transforms
+      mm.add(TOUCH_OR_MOBILE_QUERY, () => {
+        document.querySelectorAll<HTMLElement>("h2.title em").forEach((em) => {
+          const spans = em.querySelectorAll<HTMLElement>(".w > span");
+          if (spans.length === 0) return;
+          gsap.fromTo(
+            spans,
+            { opacity: 0.22 },
+            {
+              opacity: 1,
+              duration: 0.6,
+              stagger: 0.08,
+              ease: "power2.out",
+              clearProps: "opacity",
+              scrollTrigger: {
+                trigger: em,
+                start: "top 90%",
+                once: true,
+              },
+            }
+          );
+        });
+
+        const statementP = document.querySelector<HTMLElement>("[data-statement-p]");
+        if (statementP) {
+          const wordSpans = statementP.querySelectorAll<HTMLElement>(
+            "[data-statement-word]"
+          );
+          if (wordSpans.length > 0) {
+            gsap.fromTo(
+              wordSpans,
+              { opacity: 0.16 },
+              {
+                opacity: 1,
+                duration: 0.45,
+                stagger: 0.032,
+                ease: "power2.out",
+                clearProps: "opacity",
+                scrollTrigger: {
+                  trigger: statementP,
+                  start: "top 86%",
+                  once: true,
+                },
+              }
+            );
+          }
+        }
+
+        const dragonEl = document.querySelector<HTMLElement>("[data-guide-dragon]");
+        if (dragonEl) {
+          gsap.fromTo(
+            dragonEl,
+            { y: 18, opacity: 0, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.65,
+              ease: "power3.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+              scrollTrigger: {
+                trigger: dragonEl,
+                start: "top 90%",
+                once: true,
+              },
+            }
+          );
+        }
+
+        const ctaFocal = document.querySelector<HTMLElement>("[data-cta-focal]");
+        if (ctaFocal) {
+          gsap.fromTo(
+            ctaFocal,
+            { y: 22, opacity: 0, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.65,
+              ease: "power3.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+              scrollTrigger: {
+                trigger: ctaFocal,
+                start: "top 90%",
+                once: true,
+              },
+            }
+          );
+        }
+
+        const ctaSection = document.querySelector<HTMLElement>("#registration");
+        const ctaRun = document.querySelector<HTMLElement>("[data-cta-run]");
+        if (ctaSection && ctaRun) {
+          gsap.fromTo(
+            ctaRun,
+            { xPercent: 4, force3D: true },
+            {
+              xPercent: -10,
+              force3D: true,
+              ease: "none",
+              scrollTrigger: {
+                trigger: ctaSection,
+                start: "top bottom",
+                end: "bottom top",
+                scrub: true,
+              },
+            }
+          );
+        }
+
+        const soloAnchor = document.querySelector<HTMLElement>(".solo .anchor");
+        if (soloAnchor) {
+          gsap.fromTo(
+            soloAnchor,
+            { y: 18, opacity: 0, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.65,
+              ease: "power3.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+              scrollTrigger: {
+                trigger: soloAnchor,
+                start: "top 92%",
+                once: true,
+              },
+            }
+          );
+        }
+
+        document.querySelectorAll<HTMLElement>(".ico").forEach((iconEl) => {
+          gsap.fromTo(
+            iconEl,
+            { scale: 0.84, opacity: 0, force3D: true },
+            {
+              scale: 1,
+              opacity: 1,
+              duration: 0.55,
+              ease: "power3.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+              scrollTrigger: {
+                trigger: iconEl,
+                start: "top 92%",
+                once: true,
+              },
+            }
+          );
+        });
+      });
     });
 
     // Pointer depth on fine pointers (clean up listeners on unmount)

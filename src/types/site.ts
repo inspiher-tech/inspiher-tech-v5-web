@@ -53,7 +53,6 @@ export interface SpeechData {
 
 export interface PortraitAssets {
   readonly bustSrc: string;
-  readonly mobileChestSrc: string;
   readonly bustAlt: string;
   readonly depthSrc: string;
   readonly lidsSrc: string;
