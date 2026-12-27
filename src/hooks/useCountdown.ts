@@ -39,7 +39,10 @@ function computeCountdown(targetTimestamp: number): CountdownParts {
   };
 }
 
-export function useCountdown(targetIso: string): CountdownParts | null {
+export function useCountdown(
+  targetIso: string,
+  active = true
+): CountdownParts | null {
   const [parts, setParts] = useState<CountdownParts | null>(null);
 
   useEffect(() => {
@@ -48,13 +51,43 @@ export function useCountdown(targetIso: string): CountdownParts | null {
       return;
     }
 
+    let intervalId: number | null = null;
     const update = () => setParts(computeCountdown(targetTimestamp));
-    update();
 
-    const intervalId = window.setInterval(update, 1000);
-    return () => window.clearInterval(intervalId);
-  }, [targetIso]);
+    const stopTimer = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const startTimer = () => {
+      stopTimer();
+      if (!active || document.hidden) return;
+      update();
+      intervalId = window.setInterval(() => {
+        if (document.hidden) return;
+        update();
+      }, 1000);
+    };
+
+    update();
+    startTimer();
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopTimer();
+      } else {
+        startTimer();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      stopTimer();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [targetIso, active]);
 
   return parts;
 }
-

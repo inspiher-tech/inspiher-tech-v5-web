@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { resolveMilestoneTiming } from "@/data/eventConfig";
-import { REDUCED_MOTION_QUERY } from "@/hooks/useMediaQuery";
+import { MOBILE_FLOW_QUERY, REDUCED_MOTION_QUERY } from "@/hooks/useMediaQuery";
 import type { MilestoneStatus, RoadmapStep } from "@/types/site";
 import styles from "./RoadmapSection.module.css";
 
@@ -19,15 +19,25 @@ const STATUS_CLASS: Record<MilestoneStatus, string> = {
   completed: styles.statusCompleted ?? "",
 };
 
-function useSharedSecondClock(): number | null {
+function useSharedSecondClock(
+  targetRef: RefObject<HTMLOListElement | null>
+): number | null {
   const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
     let timerId = 0;
     let disposed = false;
+    let isInView = true;
+
+    const clearTimer = () => {
+      if (timerId) {
+        window.clearTimeout(timerId);
+        timerId = 0;
+      }
+    };
 
     const tick = () => {
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || !isInView) return;
       const current = Date.now();
       setNowMs(current);
       const delay = 1000 - (current % 1000) + 15;
@@ -38,16 +48,32 @@ function useSharedSecondClock(): number | null {
       if (disposed) return;
       const current = Date.now();
       setNowMs(current);
-      if (!document.hidden) {
+      if (!document.hidden && isInView) {
         const delay = 1000 - (current % 1000) + 15;
         timerId = window.setTimeout(tick, delay);
       }
     });
 
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined" && targetRef.current) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          isInView = entry.isIntersecting;
+          clearTimer();
+          if (isInView && !document.hidden && !disposed) {
+            tick();
+          }
+        },
+        { rootMargin: "200px 0px" }
+      );
+      observer.observe(targetRef.current);
+    }
+
     const onVisibilityChange = () => {
-      window.clearTimeout(timerId);
-      timerId = 0;
-      if (!document.hidden && !disposed) {
+      clearTimer();
+      if (!document.hidden && isInView && !disposed) {
         tick();
       }
     };
@@ -56,17 +82,18 @@ function useSharedSecondClock(): number | null {
     return () => {
       disposed = true;
       window.cancelAnimationFrame(initFrame);
-      window.clearTimeout(timerId);
+      clearTimer();
+      observer?.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, []);
+  }, [targetRef]);
 
   return nowMs;
 }
 
 export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
   const listRef = useRef<HTMLOListElement | null>(null);
-  const nowMs = useSharedSecondClock();
+  const nowMs = useSharedSecondClock(listRef);
 
   useEffect(() => {
     const listEl = listRef.current;
@@ -77,10 +104,19 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
     );
     if (slots.length === 0) return;
 
-    if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+    const resetStaticSlots = () => {
       for (const el of slots) {
         el.dataset.revealState = "visible";
+        gsap.set(el, { clearProps: "opacity,transform,willChange" });
+        el.style.removeProperty("--card-scale");
+        el.style.removeProperty("--lift");
+        el.style.removeProperty("--card-dim");
+        el.style.removeProperty("--card-opacity");
       }
+    };
+
+    if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+      resetStaticSlots();
       return;
     }
 
@@ -88,56 +124,20 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
 
     const mm = gsap.matchMedia();
 
-    mm.add("(max-width: 767px)", () => {
-      slots.forEach((el, idx) => {
-        el.dataset.revealState = "visible";
-        gsap.set(el, { clearProps: "opacity,transform" });
-        el.style.setProperty("--card-scale", "1");
-        el.style.setProperty("--lift", "0px");
-        el.style.setProperty("--card-opacity", "1");
-
-        const nextSlot = slots[idx + 1];
-        if (!nextSlot) return;
-
-        ScrollTrigger.create({
-          trigger: nextSlot,
-          start: "top 88%",
-          end: "top 18%",
-          scrub: true,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const p = self.progress;
-            const scale = (1 - p * 0.06).toFixed(4);
-            const lift = (-p * 8).toFixed(2);
-            const dim = (1 - p * 0.26).toFixed(4);
-            el.style.setProperty("--card-scale", scale);
-            el.style.setProperty("--lift", `${lift}px`);
-            el.style.setProperty("--card-dim", dim);
-          },
-          onLeaveBack: () => {
-            el.style.setProperty("--card-scale", "1");
-            el.style.setProperty("--lift", "0px");
-            el.style.setProperty("--card-dim", "1");
-          },
-        });
-      });
-
+    mm.add(MOBILE_FLOW_QUERY, () => {
+      resetStaticSlots();
       return () => {
-        slots.forEach((el) => {
-          el.style.removeProperty("--card-scale");
-          el.style.removeProperty("--lift");
-          el.style.removeProperty("--card-dim");
-        });
+        resetStaticSlots();
       };
     });
 
-    mm.add("(min-width: 768px)", () => {
+    mm.add("(min-width: 769px) and (pointer: fine)", () => {
       slots.forEach((el) => {
         const rect = el.getBoundingClientRect();
         const initiallyVisible = rect.top <= window.innerHeight * 0.92;
 
         if (initiallyVisible) {
-          gsap.set(el, { opacity: 1, y: 0, scale: 1, force3D: true });
+          gsap.set(el, { opacity: 1, y: 0, scale: 1, force3D: true, clearProps: "willChange" });
           el.dataset.revealState = "visible";
         } else {
           gsap.set(el, { opacity: 0, y: 28, scale: 0.985, force3D: true });
@@ -159,6 +159,7 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
               ease: "power3.out",
               force3D: true,
               overwrite: "auto",
+              clearProps: "willChange",
             });
           },
           onEnterBack: () => {
@@ -171,6 +172,7 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
               ease: "power3.out",
               force3D: true,
               overwrite: "auto",
+              clearProps: "willChange",
             });
           },
           onLeaveBack: () => {
@@ -183,6 +185,7 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
               ease: "power2.in",
               force3D: true,
               overwrite: "auto",
+              clearProps: "willChange",
             });
           },
           onRefresh: (self) => {
@@ -190,7 +193,7 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
               self.progress > 0 ||
               el.getBoundingClientRect().top <= window.innerHeight * 0.91
             ) {
-              gsap.set(el, { opacity: 1, y: 0, scale: 1, force3D: true });
+              gsap.set(el, { opacity: 1, y: 0, scale: 1, force3D: true, clearProps: "willChange" });
               el.dataset.revealState = "visible";
             }
           },
@@ -199,7 +202,7 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
 
       return () => {
         slots.forEach((el) => {
-          gsap.set(el, { clearProps: "opacity,transform" });
+          gsap.set(el, { clearProps: "opacity,transform,willChange" });
         });
       };
     });

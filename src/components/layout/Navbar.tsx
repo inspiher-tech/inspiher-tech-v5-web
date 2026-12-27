@@ -62,7 +62,7 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
   return (
     <nav ref={navRef} className={navClasses} aria-label="Main" data-main-nav>
       <a href="#home">
-        <img className={styles.logo} src={logoSrc} alt={logoAlt} />
+        <img className={styles.logo} src={logoSrc} alt={logoAlt} decoding="async" />
       </a>
       <div
         className={`${styles.links} ${isMenuOpen ? styles.open : ""}`}

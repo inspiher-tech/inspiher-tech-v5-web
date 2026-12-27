@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRightIcon } from "@/components/layout/Icons";
 import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
 import { useCountdown } from "@/hooks/useCountdown";
@@ -32,7 +33,27 @@ export function CountdownCard({
   sideClassName = "",
   hideInBandClassName = "",
 }: CountdownCardProps) {
-  const countdown = useCountdown(targetIso);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const [isInView, setIsInView] = useState(true);
+
+  useEffect(() => {
+    const el = asideRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setIsInView(entry.isIntersecting);
+      },
+      { rootMargin: "120px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const countdown = useCountdown(targetIso, isInView);
   const { welcomeAudio } = useSiteExperience();
   const { isSpeaking, isDocked, toggleSpeak } = welcomeAudio;
 
@@ -52,6 +73,7 @@ export function CountdownCard({
 
   return (
     <aside
+      ref={asideRef}
       className={className}
       aria-label="Countdown to the final"
       data-hero-console={isConsole ? true : undefined}
@@ -104,4 +126,3 @@ export function CountdownCard({
     </aside>
   );
 }
-
