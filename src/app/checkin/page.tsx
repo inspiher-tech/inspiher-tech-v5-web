@@ -1,7 +1,17 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CheckinConsoleClient } from "@/components/checkin/CheckinConsoleClient";
 import { checkinGateway } from "@/server/checkin/CheckinGateway";
 import { RegistrationRepository } from "@/server/registration/repositories/RegistrationRepository";
+
+export const metadata: Metadata = {
+  title: "Check-in Desk",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+  },
+};
 
 export const dynamic = "force-dynamic";
 

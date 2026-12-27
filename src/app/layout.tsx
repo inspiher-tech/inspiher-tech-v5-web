@@ -16,13 +16,18 @@ const spaceMono = Space_Mono({
   display: "swap",
 });
 
+const SITE_DESCRIPTION =
+  "InspiHer{Tech} v5.0 by the IEEE WIE Student Branch Affinity Group of SLTC. View the roadmap, register your team, and receive individual QR event passes.";
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://inspiher.tech"),
-  title: "InspiHER{Tech} V5.0 — Agentic AI for Sustainability | IEEE WIE SLTC",
-  description:
-    "Flagship Agentic AI for Sustainability competition and InspiHER{AgentXplore} workshop series by IEEE WIE Student Branch Affinity Group of SLTC. Finals at FF8 Hall, SLTC Premises, Padukka on 13 Feb 2027.",
+  title: {
+    default: "InspiHer{Tech} v5.0 | IEEE WIE SLTC",
+    template: "%s | InspiHer{Tech}",
+  },
+  description: SITE_DESCRIPTION,
   keywords: [
-    "InspiHER{Tech} V5.0",
+    "InspiHer{Tech} v5.0",
     "Agentic AI for Sustainability",
     "IEEE WIE SLTC",
     "SLTC Padukka",
@@ -38,23 +43,21 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "https://inspiher.tech",
-    siteName: "InspiHER{Tech} V5.0",
-    title: "InspiHER{Tech} V5.0 — Agentic AI for Sustainability | IEEE WIE SLTC",
-    description:
-      "InspiHER{AgentXplore} workshops (8, 11, 30 Jan 2027) and three Agentic AI competition phases culminating at FF8 Hall, SLTC Premises, Padukka on 13 Feb 2027.",
+    siteName: "InspiHer{Tech} v5.0",
+    title: "InspiHer{Tech} v5.0 | IEEE WIE SLTC",
+    description: SITE_DESCRIPTION,
     locale: "en_US",
     images: [
       {
         url: "/images/inspiher-logo.png",
-        alt: "InspiHER{Tech} V5.0 — IEEE WIE SLTC",
+        alt: "InspiHer{Tech} v5.0 | IEEE WIE SLTC",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "InspiHER{Tech} V5.0 — Agentic AI for Sustainability",
-    description:
-      "Flagship Agentic AI coding competition & workshop series by IEEE WIE SLTC. Finals on 13 Feb 2027 at FF8 Hall, SLTC Premises, Padukka.",
+    title: "InspiHer{Tech} v5.0 | IEEE WIE SLTC",
+    description: SITE_DESCRIPTION,
     images: ["/images/inspiher-logo.png"],
   },
   icons: {
