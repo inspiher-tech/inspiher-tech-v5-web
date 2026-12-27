@@ -44,6 +44,26 @@ const ORGANIZATION_JSON_LD = {
   email: "wie@sltc.edu.lk",
 };
 
+const EVENT_ORGANIZER = {
+  "@type": "Organization",
+  name: "IEEE Women in Engineering Student Branch Affinity Group of SLTC",
+  url: "https://www.inspiher.tech/",
+};
+
+const EVENT_PERFORMER = {
+  "@type": "PerformingGroup",
+  name: "IEEE Women in Engineering Student Branch Affinity Group of SLTC",
+};
+
+const EVENT_OFFERS = {
+  "@type": "Offer",
+  url: "https://www.inspiher.tech/",
+  price: "0",
+  priceCurrency: "LKR",
+  availability: "https://schema.org/InStock",
+  validFrom: "2026-12-30T00:00:00+05:30",
+};
+
 const EVENT_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "Event",
@@ -76,6 +96,8 @@ const EVENT_JSON_LD = {
     name: "IEEE Women in Engineering Student Branch Affinity Group of SLTC",
     url: "https://www.inspiher.tech",
   },
+  performer: EVENT_PERFORMER,
+  offers: EVENT_OFFERS,
   subEvent: EVENT_MILESTONES.map((m) => ({
     "@type": "Event",
     name: m.title,
@@ -85,6 +107,17 @@ const EVENT_JSON_LD = {
       m.mode === "Physical"
         ? "https://schema.org/OfflineEventAttendanceMode"
         : "https://schema.org/OnlineEventAttendanceMode",
+    ...(m.id === "phase-3-agentrix"
+      ? {
+          description:
+            "In-person final hackathon of InspiHer{Tech} v5.0 at FF8 Hall, SLTC Premises, Padukka, Sri Lanka.",
+          image: "https://www.inspiher.tech/images/inspiher-logo.png",
+          eventStatus: "https://schema.org/EventScheduled",
+          organizer: EVENT_ORGANIZER,
+          performer: EVENT_PERFORMER,
+          offers: EVENT_OFFERS,
+        }
+      : {}),
     ...(m.mode === "Physical"
       ? {
           location: {
