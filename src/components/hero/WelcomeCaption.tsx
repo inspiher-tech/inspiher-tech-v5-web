@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CloseIcon } from "@/components/layout/Icons";
 import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
 import styles from "./WelcomeCaption.module.css";
@@ -9,18 +9,9 @@ interface WelcomeCaptionProps {
   docked?: boolean;
 }
 
-interface WordMetric {
-  readonly left: number;
-  readonly width: number;
-}
+type WordWindow = readonly [start: number, end: number];
 
-interface CachedGeometry {
-  viewportWidth: number;
-  trackWidth: number;
-  words: WordMetric[];
-}
-
-const REDUCED_WINDOW_SIZE = 5;
+const FALLBACK_WINDOW_SIZE = 4;
 
 export function WelcomeCaption({ docked = false }: WelcomeCaptionProps) {
   const { isReducedMotion, welcomeAudio } = useSiteExperience();
@@ -30,95 +21,70 @@ export function WelcomeCaption({ docked = false }: WelcomeCaptionProps) {
     activeCueIndex,
     activeChunk,
     activeWordIndex,
-    activeWordProgress,
     progressRatio,
     errorMessage,
     stopSpeak,
   } = welcomeAudio;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const trackRef = useRef<HTMLSpanElement | null>(null);
-  const geometryRef = useRef<CachedGeometry>({
-    viewportWidth: 0,
-    trackWidth: 0,
-    words: [],
-  });
-
-  const applyTrackOffset = useCallback(
-    (wordIdx: number, wordProg: number) => {
-      const track = trackRef.current;
-      if (!track) return;
-
-      if (isReducedMotion || errorMessage) {
-        track.style.transform = "none";
-        return;
-      }
-
-      const geo = geometryRef.current;
-      if (geo.viewportWidth <= 0 || geo.trackWidth <= 0) {
-        track.style.transform = "translate3d(0px, 0, 0)";
-        return;
-      }
-
-      if (geo.trackWidth <= geo.viewportWidth * 0.86) {
-        const centered = (geo.viewportWidth - geo.trackWidth) / 2;
-        track.style.transform = `translate3d(${centered.toFixed(1)}px, 0, 0)`;
-        return;
-      }
-
-      const metric = geo.words[wordIdx];
-      const edgePad = Math.round(geo.viewportWidth * 0.12);
-      const minX = geo.viewportWidth - geo.trackWidth - edgePad;
-      const maxX = edgePad;
-      const focusX = metric
-        ? metric.left + metric.width * wordProg
-        : geo.trackWidth * 0.5;
-      const targetX = geo.viewportWidth * 0.42 - focusX;
-      const clampedX = Math.max(minX, Math.min(maxX, targetX));
-
-      track.style.transform = `translate3d(${clampedX.toFixed(1)}px, 0, 0)`;
-    },
-    [errorMessage, isReducedMotion]
-  );
-
-  const measureGeometry = useCallback(() => {
-    const viewport = viewportRef.current;
-    const track = trackRef.current;
-    if (!viewport || !track) return;
-
-    const wordEls = track.querySelectorAll<HTMLElement>("[data-caption-word]");
-    const words: WordMetric[] = Array.from(wordEls, (el) => ({
-      left: el.offsetLeft,
-      width: el.offsetWidth,
-    }));
-
-    geometryRef.current = {
-      viewportWidth: viewport.clientWidth,
-      trackWidth: track.scrollWidth,
-      words,
-    };
-
-    applyTrackOffset(activeWordIndex, activeWordProgress);
-  }, [activeWordIndex, activeWordProgress, applyTrackOffset]);
+  const measureRef = useRef<HTMLSpanElement | null>(null);
+  const [windowsState, setWindowsState] = useState<{
+    cueIndex: number;
+    windows: readonly WordWindow[];
+  }>({ cueIndex: -1, windows: [] });
 
   const shouldRender = docked === isDocked;
+  const words = activeChunk?.words ?? [];
 
-  // Measure geometry only when cue changes, speaking toggles, or viewport resizes
-  useEffect(() => {
-    if (!shouldRender || !isSpeaking || isReducedMotion || errorMessage) {
-      if (trackRef.current && (isReducedMotion || errorMessage)) {
-        trackRef.current.style.transform = "none";
+  const computeWindows = useCallback(() => {
+    const viewport = viewportRef.current;
+    const measureEl = measureRef.current;
+    if (!viewport || !measureEl) return;
+
+    const wordEls = measureEl.querySelectorAll<HTMLElement>(
+      "[data-caption-measure-word]"
+    );
+    if (wordEls.length === 0) return;
+
+    const usableWidth = Math.max(120, viewport.clientWidth - 16);
+    const computedStyle = window.getComputedStyle(measureEl);
+    const gapPx = Number.parseFloat(computedStyle.columnGap || computedStyle.gap || "6") || 6;
+
+    const built: WordWindow[] = [];
+    let start = 0;
+    let lineWidth = 0;
+
+    for (let i = 0; i < wordEls.length; i += 1) {
+      const w = wordEls[i]?.getBoundingClientRect().width ?? 0;
+      const nextWidth = i === start ? w : lineWidth + gapPx + w;
+      if (i > start && nextWidth > usableWidth) {
+        built.push([start, i]);
+        start = i;
+        lineWidth = w;
+      } else {
+        lineWidth = nextWidth;
       }
+    }
+    if (start < wordEls.length) {
+      built.push([start, wordEls.length]);
+    }
+
+    setWindowsState({ cueIndex: activeCueIndex, windows: built });
+  }, [activeCueIndex]);
+
+  // Measure word widths strictly on cue change, speaking toggle, or viewport resize
+  useEffect(() => {
+    if (!shouldRender || !isSpeaking || errorMessage) {
       return;
     }
 
     const viewport = viewportRef.current;
     if (!viewport) return;
 
-    const rafId = window.requestAnimationFrame(measureGeometry);
+    const rafId = window.requestAnimationFrame(computeWindows);
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(measureGeometry);
+      ro = new ResizeObserver(computeWindows);
       ro.observe(viewport);
     }
 
@@ -126,42 +92,34 @@ export function WelcomeCaption({ docked = false }: WelcomeCaptionProps) {
       window.cancelAnimationFrame(rafId);
       ro?.disconnect();
     };
-  }, [
-    shouldRender,
-    isSpeaking,
-    isReducedMotion,
-    errorMessage,
-    activeCueIndex,
-    docked,
-    measureGeometry,
-  ]);
-
-  // Update GPU translate3d strictly from cached metrics during word playback
-  useEffect(() => {
-    if (!shouldRender || !isSpeaking) return;
-    applyTrackOffset(activeWordIndex, activeWordProgress);
-  }, [
-    shouldRender,
-    isSpeaking,
-    activeWordIndex,
-    activeWordProgress,
-    applyTrackOffset,
-  ]);
+  }, [shouldRender, isSpeaking, errorMessage, activeCueIndex, docked, computeWindows]);
 
   // Render only in the matching slot (docked inside console vs fixed floating)
   if (!shouldRender) {
     return null;
   }
 
-  const words = activeChunk?.words ?? [];
   let displayStart = 0;
-  let displayWords = words;
+  let displayEnd = Math.min(words.length, FALLBACK_WINDOW_SIZE);
 
-  if (isReducedMotion && words.length > REDUCED_WINDOW_SIZE) {
+  if (windowsState.cueIndex === activeCueIndex && windowsState.windows.length > 0) {
+    const matched =
+      windowsState.windows.find(
+        ([s, e]) => activeWordIndex >= s && activeWordIndex < e
+      ) ?? windowsState.windows[windowsState.windows.length - 1];
+    if (matched) {
+      displayStart = matched[0];
+      displayEnd = matched[1];
+    }
+  } else if (words.length > FALLBACK_WINDOW_SIZE) {
     displayStart =
-      Math.floor(activeWordIndex / REDUCED_WINDOW_SIZE) * REDUCED_WINDOW_SIZE;
-    displayWords = words.slice(displayStart, displayStart + REDUCED_WINDOW_SIZE);
+      Math.floor(activeWordIndex / FALLBACK_WINDOW_SIZE) * FALLBACK_WINDOW_SIZE;
+    displayEnd = Math.min(words.length, displayStart + FALLBACK_WINDOW_SIZE);
+  } else {
+    displayEnd = words.length;
   }
+
+  const displayWords = words.slice(displayStart, displayEnd);
 
   return (
     <div
@@ -176,12 +134,27 @@ export function WelcomeCaption({ docked = false }: WelcomeCaptionProps) {
       </span>
       <div
         ref={viewportRef}
-        className={`${styles.viewport} ${isReducedMotion ? styles.reducedViewport : ""}`}
+        className={`${styles.viewport} ${styles.centeredViewport} ${isReducedMotion ? styles.reducedViewport : ""}`}
         data-caption-viewport
       >
         <span
-          ref={trackRef}
-          className={`${styles.track} ${isReducedMotion ? styles.reducedTrack : ""}`}
+          ref={measureRef}
+          className={styles.measureTrack}
+          aria-hidden="true"
+        >
+          {words.map((word, idx) => (
+            <span
+              key={`m-${activeCueIndex}-${idx}-${word}`}
+              data-caption-measure-word
+              className={styles.word}
+            >
+              {word}
+            </span>
+          ))}
+        </span>
+
+        <span
+          className={`${styles.track} ${styles.windowTrack} ${isReducedMotion ? styles.reducedTrack : ""}`}
           data-caption-track
         >
           {errorMessage
