@@ -348,6 +348,14 @@ export class ServerEnvConfig {
       }
     }
 
+    if (process.env.VERCEL_ENV === "production") {
+      const prodHost = (process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "").trim();
+      const prodHostResult = SafeHostSchema.safeParse(prodHost);
+      if (prodHostResult.success) {
+        return `https://${prodHostResult.data}`;
+      }
+    }
+
     const forwardedHost = headers.get("x-forwarded-host")?.split(",")[0]?.trim();
     const directHost = headers.get("host")?.trim();
     const hostCandidate = forwardedHost || directHost || "";

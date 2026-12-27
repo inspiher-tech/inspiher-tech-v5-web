@@ -326,8 +326,9 @@ export class RegistrationGateway {
       return Response.json(body, { status: error.statusCode, headers });
     }
 
+    const rawMessage = error instanceof Error ? error.message : "unknown_error";
     console.error("[registration] Unhandled server failure", {
-      message: error instanceof Error ? error.message : "unknown_error",
+      message: rawMessage.replace(/\S+@\S+/g, "[redacted]"),
     });
 
     const fallback: RegistrationApiErrorResponse = {

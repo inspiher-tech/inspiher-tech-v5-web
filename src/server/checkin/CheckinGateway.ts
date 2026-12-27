@@ -384,6 +384,20 @@ export class CheckinGateway {
   }
 
   private isHttpsRequest(request: NextRequest): boolean {
+    const host = (
+      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+      request.headers.get("host")?.trim() ||
+      request.nextUrl.hostname
+    ).toLowerCase();
+    const isLocalHost =
+      host.startsWith("localhost") ||
+      host.startsWith("127.0.0.1") ||
+      host.startsWith("[::1]");
+
+    if (process.env.NODE_ENV === "production" && !isLocalHost) {
+      return true;
+    }
+
     const forwardedProto = request.headers
       .get("x-forwarded-proto")
       ?.split(",")[0]
@@ -429,8 +443,9 @@ export class CheckinGateway {
       );
     }
 
+    const rawMessage = error instanceof Error ? error.message : "unknown_error";
     console.error("[checkin] Unhandled server failure", {
-      message: error instanceof Error ? error.message : "unknown_error",
+      message: rawMessage.replace(/\S+@\S+/g, "[redacted]"),
     });
 
     return this.jsonWithNoStore(

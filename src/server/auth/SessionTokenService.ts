@@ -132,9 +132,13 @@ export class SessionTokenService {
       return "/checkin";
     }
     const trimmed = rawNext.trim();
-    // Prevent open redirects (must strictly start with /checkin, disallow //, /\, control chars)
+    // Prevent open redirects (must strictly match /checkin, /checkin?..., or /checkin/...)
+    const isCheckinPath =
+      trimmed === "/checkin" ||
+      trimmed.startsWith("/checkin?") ||
+      trimmed.startsWith("/checkin/");
     if (
-      !trimmed.startsWith("/checkin") ||
+      !isCheckinPath ||
       trimmed.startsWith("//") ||
       trimmed.includes("\\") ||
       /[\u0000-\u001F\u007F]/.test(trimmed)
