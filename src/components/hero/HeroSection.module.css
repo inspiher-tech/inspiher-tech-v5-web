@@ -1156,7 +1156,7 @@
     margin-top: -0.5svh;
     z-index: 0;
     --cb: 0px;
-    --cmax: min(116vw, 520px);
+    --cmax: min(126vw, 520px);
   }
 
   .hero .room :global(.anchor) {
@@ -1181,9 +1181,15 @@
   }
 }
 
+@media (max-width: 768px) and (min-height: 740px) {
+  .room {
+    --cmax: min(142vw, 630px);
+  }
+}
+
 @media (min-width: 700px) and (max-width: 768px) {
   .room {
-    --cmax: min(92vw, 720px);
+    --cmax: min(94vw, 730px);
   }
 }
 

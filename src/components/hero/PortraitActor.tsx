@@ -159,6 +159,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let disposed = false;
     let blinkTimer: number | null = null;
     let tickerActive = false;
+    let soloInView = false;
 
     let metrics: AnchorMetrics | null = null;
     let actorBoxLeft = 0;
@@ -431,6 +432,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     const frame = () => {
       if (document.hidden || !mesh || disposed) return;
+      if (mobileChestQuery.matches && !soloInView) return;
       place();
       if (!seen) return;
 
@@ -618,6 +620,16 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       });
 
     let lastWidth = window.innerWidth;
+    let resizeDebounceTimer: number | null = null;
+    const scheduleMobileMeasure = () => {
+      if (resizeDebounceTimer !== null) {
+        window.clearTimeout(resizeDebounceTimer);
+      }
+      resizeDebounceTimer = window.setTimeout(() => {
+        resizeDebounceTimer = null;
+        measureMetrics();
+      }, 120);
+    };
     const onWideChange = () => {
       lastWidth = window.innerWidth;
       measureMetrics();
@@ -629,7 +641,11 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         return;
       }
       lastWidth = nextWidth;
-      measureMetrics();
+      if (isTouchOrMobile) {
+        scheduleMobileMeasure();
+      } else {
+        measureMetrics();
+      }
     };
     const onObservedResize = () => {
       const nextWidth = window.innerWidth;
@@ -637,7 +653,11 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         return;
       }
       lastWidth = nextWidth;
-      measureMetrics();
+      if (isTouchOrMobile) {
+        scheduleMobileMeasure();
+      } else {
+        measureMetrics();
+      }
     };
     const onContextLost = (event: Event) => {
       event.preventDefault();
@@ -648,6 +668,22 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       }
       root.classList.remove("gl");
     };
+
+    let soloObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      soloObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          soloInView = entry.isIntersecting;
+          if (mobileChestQuery.matches) {
+            place();
+          }
+        },
+        { rootMargin: "240px 0px" }
+      );
+      soloObserver.observe(soloAnchor);
+    }
 
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
@@ -670,7 +706,9 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       disposed = true;
       startRevealRef.current = null;
       if (blinkTimer !== null) window.clearTimeout(blinkTimer);
+      if (resizeDebounceTimer !== null) window.clearTimeout(resizeDebounceTimer);
       if (tickerActive) gsap.ticker.remove(frame);
+      soloObserver?.disconnect();
       resizeObserver?.disconnect();
       if (isFinePointer) {
         window.removeEventListener("pointermove", onPointerMove);

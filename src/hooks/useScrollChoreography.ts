@@ -265,20 +265,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         let half = 0;
         let active = false;
 
-        ScrollTrigger.create({
-          trigger: marqueeEl,
-          start: "top bottom",
-          end: "bottom top",
-          onToggle: (self) => {
-            active = self.isActive;
-          },
-          onUpdate: (self) => {
-            if (isTouchOrMobile) return;
-            dir = self.direction > 0 ? -1 : 1;
-            boost = Math.min(14, Math.abs(self.getVelocity()) / 160);
-          },
-        });
-
         const tickMarquee = () => {
           if (!active || document.hidden) return;
           half = half || marqueeTrack.scrollWidth / 2;
@@ -288,6 +274,26 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           if (x > 0) x -= half;
           marqueeTrack.style.transform = `translate3d(${x}px,0,0)`;
         };
+
+        ScrollTrigger.create({
+          trigger: marqueeEl,
+          start: "top bottom",
+          end: "bottom top",
+          onToggle: (self) => {
+            active = self.isActive;
+            if (self.isActive) {
+              gsap.ticker.add(tickMarquee);
+            } else {
+              gsap.ticker.remove(tickMarquee);
+            }
+          },
+          onUpdate: (self) => {
+            if (isTouchOrMobile) return;
+            dir = self.direction > 0 ? -1 : 1;
+            boost = Math.min(14, Math.abs(self.getVelocity()) / 160);
+          },
+        });
+
         const resetHalf = () => {
           half = 0;
         };
@@ -295,7 +301,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         pointerCleanups.push(() =>
           window.removeEventListener("resize", resetHalf)
         );
-        gsap.ticker.add(tickMarquee);
         pointerCleanups.push(() => gsap.ticker.remove(tickMarquee));
       }
 
