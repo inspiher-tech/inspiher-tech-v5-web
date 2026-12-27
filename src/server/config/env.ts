@@ -5,14 +5,12 @@ export interface SupabaseServerConfig {
   readonly serviceRoleKey: string;
 }
 
-export interface SmtpServerConfig {
-  readonly host: string;
-  readonly port: number;
-  readonly secure: boolean;
-  readonly user: string;
-  readonly appPassword: string;
+export interface EmailServerConfig {
+  readonly apiKey: string;
   readonly from: string;
 }
+
+export const DEFAULT_EMAIL_FROM = "InspiHER{Tech} <noreply@inspiher.tech>";
 
 export interface CheckinOperatorConfig {
   readonly username: string;
@@ -98,7 +96,27 @@ const SupabaseUrlSchema = z
 
 const TtlSchema = z.coerce.number().int().min(300).max(604800);
 
-const PortSchema = z.coerce.number().int().min(1).max(65535);
+const ResendApiKeySchema = z
+  .string()
+  .trim()
+  .regex(/^re_[A-Za-z0-9_-]{16,}$/, {
+    message: "RESEND_API_KEY must look like re_xxx",
+  });
+
+// Accepts "Name <user@domain>" or a bare address, rejecting all ASCII control chars (header injection).
+const EmailFromSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((val) => !/[\u0000-\u001F\u007F]/.test(val), {
+    message: "EMAIL_FROM must not contain control characters",
+  })
+  .refine(
+    (val) =>
+      /^[^<>@\s][^<>]*\s*<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>$/.test(val) ||
+      /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(val),
+    { message: "EMAIL_FROM must be 'Name <user@domain>' or 'user@domain'" }
+  );
 
 const CookieNameSchema = z
   .string()
@@ -126,62 +144,42 @@ export class ServerEnvConfig {
     return { url: urlResult.data, serviceRoleKey };
   }
 
-  public static getSmtpDiagnosticIssues(): readonly string[] {
+  /** Returns issue codes only (never values) so logs stay free of secrets. */
+  public static getEmailDiagnosticIssues(): readonly string[] {
     const issues: string[] = [];
-    const user =
-      (process.env.SMTP_USER ?? "").trim() ||
-      (process.env.GOOGLE_APP_EMAIL ?? "").trim();
-    const appPassword = (
-      (process.env.GOOGLE_APP_PASSWORD ?? "").trim() ||
-      (process.env.SMTP_PASS ?? "").trim()
-    ).replace(/\s+/g, "");
-    const rawPort = (process.env.SMTP_PORT ?? "").trim();
+    const rawKey = this.unwrapOuterQuotes(process.env.RESEND_API_KEY ?? "");
+    const rawFrom = this.unwrapOuterQuotes(process.env.EMAIL_FROM ?? "");
 
-    if (!user) issues.push("missing_google_app_email");
-    if (!appPassword) issues.push("missing_google_app_password");
-    if (rawPort && !PortSchema.safeParse(rawPort).success) {
-      issues.push("invalid_smtp_port");
+    if (!rawKey) {
+      issues.push("missing_resend_api_key");
+    } else if (!ResendApiKeySchema.safeParse(rawKey).success) {
+      issues.push("invalid_resend_api_key_format");
+    }
+    if (rawFrom && !EmailFromSchema.safeParse(rawFrom).success) {
+      issues.push("invalid_email_from");
     }
     return issues;
   }
 
-  public static getSmtpConfig(): SmtpServerConfig | null {
-    const host = (process.env.SMTP_HOST ?? "").trim() || "smtp.gmail.com";
-    const rawPort = (process.env.SMTP_PORT ?? "").trim() || "465";
-    const portResult = PortSchema.safeParse(rawPort);
-    if (!portResult.success) {
+  public static getEmailConfig(): EmailServerConfig | null {
+    const keyResult = ResendApiKeySchema.safeParse(
+      this.unwrapOuterQuotes(process.env.RESEND_API_KEY ?? "")
+    );
+    if (!keyResult.success) {
       return null;
     }
 
-    const port = portResult.data;
-    const secureEnv = (process.env.SMTP_SECURE ?? "").trim().toLowerCase();
-    const secure =
-      secureEnv === "false" ? false : secureEnv === "true" ? true : port === 465;
-
-    const user =
-      (process.env.SMTP_USER ?? "").trim() ||
-      (process.env.GOOGLE_APP_EMAIL ?? "").trim();
-    const appPassword = (
-      (process.env.GOOGLE_APP_PASSWORD ?? "").trim() ||
-      (process.env.SMTP_PASS ?? "").trim()
-    ).replace(/\s+/g, "");
-
-    if (!user || !appPassword) {
-      return null;
+    const rawFrom = this.unwrapOuterQuotes(process.env.EMAIL_FROM ?? "");
+    let from = DEFAULT_EMAIL_FROM;
+    if (rawFrom) {
+      const fromResult = EmailFromSchema.safeParse(rawFrom);
+      if (!fromResult.success) {
+        return null;
+      }
+      from = fromResult.data;
     }
 
-    const from =
-      (process.env.EMAIL_FROM ?? "").trim() ||
-      `InspiHER{Tech} V5.0 <${user}>`;
-
-    return {
-      host,
-      port,
-      secure,
-      user,
-      appPassword,
-      from,
-    };
+    return { apiKey: keyResult.data, from };
   }
 
   public static getQrSigningSecret(): string | null {
