@@ -12,7 +12,7 @@ import {
   WIDE_JOURNEY_QUERY,
 } from "./useMediaQuery";
 
-const DESKTOP_SCRUB_QUERY = "(min-width: 1025px) and (pointer: fine)";
+const DESKTOP_SCRUB_QUERY = "(min-width: 1024px) and (pointer: fine)";
 
 export interface ScrollChoreographyControls {
   readonly startIntro: () => void;

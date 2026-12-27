@@ -21,7 +21,7 @@
   display: block;
 }
 
-@media (max-width: 1024px), (pointer: coarse) {
+@media (max-width: 1023px), (pointer: coarse) {
   .actor {
     will-change: auto;
   }

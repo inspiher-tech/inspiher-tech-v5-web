@@ -6,7 +6,7 @@ export const WIDE_JOURNEY_QUERY =
   "(min-width:1000px) and (min-aspect-ratio:6/5) and (min-height:520px)";
 export const COMPACT_NAV_QUERY = "(max-width: 1239px)";
 export const PORTRAIT_PHONE_QUERY = "(max-aspect-ratio:6/5)";
-export const TOUCH_OR_MOBILE_QUERY = "(max-width: 1024px), (pointer: coarse)";
+export const TOUCH_OR_MOBILE_QUERY = "(max-width: 1023px), (pointer: coarse)";
 export const MOBILE_FLOW_QUERY = "(max-width: 768px), (pointer: coarse)";
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 export const FINE_POINTER_QUERY = "(pointer: fine)";
