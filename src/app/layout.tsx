@@ -63,6 +63,11 @@ export const metadata: Metadata = {
   icons: {
     icon: "/images/inspiher-logo.png",
   },
+  verification: {
+    other: {
+      "msvalidate.01": "9C6514E145D3F493B090FFF17E4AEB71",
+    },
+  },
 };
 
 export const viewport: Viewport = {
