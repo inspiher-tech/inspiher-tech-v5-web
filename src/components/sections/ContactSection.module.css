@@ -159,7 +159,6 @@
   border-top-color: rgba(240, 66, 255, 0.88);
   border-right-color: rgba(182, 109, 255, 0.55);
   pointer-events: none;
-  will-change: transform;
   animation: avatarOrbitSpin 9s linear infinite;
 }
 

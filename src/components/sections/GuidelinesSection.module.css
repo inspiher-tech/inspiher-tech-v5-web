@@ -146,6 +146,33 @@
   }
 }
 
+@media (max-width: 768px), (pointer: coarse) {
+  .beast {
+    position: relative;
+    top: auto;
+    height: 320px;
+    max-height: 320px;
+    margin: 0 auto 20px;
+    pointer-events: auto;
+  }
+
+  .dragon {
+    height: 320px;
+    max-height: 320px;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 696 / 994;
+  }
+
+  .guide > div:last-child {
+    margin-top: 0;
+  }
+
+  .guide > div:last-child:before {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dragon {
     opacity: 0.4;

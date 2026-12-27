@@ -8,6 +8,12 @@
   will-change: transform, opacity;
 }
 
+@media (max-width: 1024px), (pointer: coarse) {
+  .faqSheet {
+    will-change: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .faqSheet {
     border-radius: 0;

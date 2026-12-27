@@ -21,7 +21,7 @@ export function RoadmapSection({ data, bustSrc }: RoadmapSectionProps) {
           <div className="stick">
             <span className="bgword">{data.dockBgWord}</span>
             <div className="anchor" data-anchor="road">
-              <img data-bust src={bustSrc} alt="" />
+              <img data-bust src={bustSrc} alt="" loading="lazy" decoding="async" />
             </div>
           </div>
         </div>
@@ -29,7 +29,7 @@ export function RoadmapSection({ data, bustSrc }: RoadmapSectionProps) {
         <div className={`content ${styles.roadmapTitleWrap}`}>
           <div className="solo" aria-hidden="true">
             <div className="anchor" data-anchor="solo">
-              <img data-bust src={bustSrc} alt="" />
+              <img data-bust src={bustSrc} alt="" loading="lazy" decoding="async" />
             </div>
           </div>
 

@@ -277,6 +277,15 @@ html:not(.js) [data-speak] {
   }
 }
 
+@media (max-width: 768px), (pointer: coarse) {
+  .stk.card {
+    position: relative;
+    top: auto;
+    will-change: auto;
+    transform: none;
+  }
+}
+
 .fine {
   margin-top: 10px;
   font-size: 0.8rem;
@@ -578,10 +587,6 @@ time {
     -webkit-tap-highlight-color: transparent;
   }
 
-  body {
-    text-rendering: optimizeLegibility;
-  }
-
   .btn,
   summary,
   .link {
@@ -641,6 +646,14 @@ time {
 
   /* cheaper compositing on phones */
   .card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (max-width: 1024px), (pointer: coarse) {
+  .btn.ghost {
+    background: rgba(27, 10, 46, 0.78);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

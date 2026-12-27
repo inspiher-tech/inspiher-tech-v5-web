@@ -6,7 +6,12 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import * as THREE from "three";
 import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
 import { VOICE_CUE_EMPHASES } from "@/data/eventConfig";
-import { REDUCED_MOTION_QUERY, WIDE_JOURNEY_QUERY } from "@/hooks/useMediaQuery";
+import {
+  FINE_POINTER_QUERY,
+  REDUCED_MOTION_QUERY,
+  TOUCH_OR_MOBILE_QUERY,
+  WIDE_JOURNEY_QUERY,
+} from "@/hooks/useMediaQuery";
 import type { PortraitAssets } from "@/types/site";
 import styles from "./PortraitActor.module.css";
 
@@ -79,13 +84,16 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     actor.appendChild(canvas);
     host.appendChild(actor);
 
+    const isTouchOrMobile = window.matchMedia(TOUCH_OR_MOBILE_QUERY).matches;
+    const isFinePointer = window.matchMedia(FINE_POINTER_QUERY).matches;
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: true,
-        antialias: true,
-        powerPreference: "high-performance",
+        antialias: !isTouchOrMobile,
+        powerPreference: isTouchOrMobile ? "default" : "high-performance",
       });
     } catch {
       actor.remove();
@@ -194,10 +202,12 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       ah = h;
       const cw = w * 1.16;
       const ch = h * 1.1;
+      const maxDpr = isTouchOrMobile ? 1.5 : 2;
+      const maxPixels = isTouchOrMobile ? 2.2e6 : 4.5e6;
       const dpr = Math.min(
         window.devicePixelRatio || 1,
-        2,
-        Math.sqrt(4.5e6 / Math.max(1, cw * ch))
+        maxDpr,
+        Math.sqrt(maxPixels / Math.max(1, cw * ch))
       );
       renderer.setPixelRatio(dpr);
       renderer.setSize(cw, ch, false);
@@ -222,7 +232,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       el.classList.add("live");
       el.appendChild(actor);
       actor.style.cssText =
-        "position:absolute;width:100%;height:100%;transform:none;left:0;top:0";
+        "position:absolute;width:100%;height:100%;transform:none;left:0;top:0;will-change:auto";
       lastTransform = "";
       lastOpacity = "";
       lastVisibility = "";
@@ -340,7 +350,18 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       );
       moved = performance.now();
     };
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    if (isFinePointer) {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+    }
+
+    let scrollingUntil = 0;
+    let lastRenderAt = 0;
+    const onTouchScroll = () => {
+      scrollingUntil = performance.now() + 140;
+    };
+    if (isTouchOrMobile) {
+      window.addEventListener("scroll", onTouchScroll, { passive: true });
+    }
 
     const blink = () =>
       gsap
@@ -387,6 +408,13 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       const now = performance.now();
       const t = now / 1000;
       const talking = isAudioPlayingRef.current();
+
+      if (isTouchOrMobile) {
+        if (now < scrollingUntil && !talking) return;
+        const minInterval = talking ? 16 : 36;
+        if (now - lastRenderAt < minInterval) return;
+        lastRenderAt = now;
+      }
       const idle = talking || now - moved > 3500;
       const tx = idle ? Math.sin(t * 0.5) * (talking ? 0.18 : 0.4) : aim.x;
       const ty = idle ? Math.sin(t * 0.37) * 0.16 : aim.y;
@@ -489,7 +517,12 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         uniforms.lids.value = lidsTex;
         uniforms.lashes.value = lashTex;
 
-        const geometry = new THREE.PlaneGeometry(1, 1, 180, 156);
+        const geometry = new THREE.PlaneGeometry(
+          1,
+          1,
+          isTouchOrMobile ? 72 : 180,
+          isTouchOrMobile ? 62 : 156
+        );
         mesh = new THREE.Mesh(geometry, material);
         mesh.userData.y = 0;
         scene.add(mesh);
@@ -555,11 +588,26 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         root.classList.remove("gl");
       });
 
+    let lastWidth = window.innerWidth;
     const onWideChange = () => {
+      lastWidth = window.innerWidth;
       measureMetrics();
       ScrollTrigger.refresh();
     };
     const onResize = () => {
+      const nextWidth = window.innerWidth;
+      if (isTouchOrMobile && Math.abs(nextWidth - lastWidth) < 2) {
+        return;
+      }
+      lastWidth = nextWidth;
+      measureMetrics();
+    };
+    const onObservedResize = () => {
+      const nextWidth = window.innerWidth;
+      if (isTouchOrMobile && Math.abs(nextWidth - lastWidth) < 2) {
+        return;
+      }
+      lastWidth = nextWidth;
       measureMetrics();
     };
     const onContextLost = (event: Event) => {
@@ -574,7 +622,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(measureMetrics);
+      resizeObserver = new ResizeObserver(onObservedResize);
       resizeObserver.observe(heroAnchor);
       resizeObserver.observe(aboutAnchor);
       resizeObserver.observe(roadAnchor);
@@ -586,9 +634,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     document.fonts?.ready.then(measureMetrics);
     wideQuery.addEventListener("change", onWideChange);
     window.addEventListener("resize", onResize, { passive: true });
-    window.visualViewport?.addEventListener("resize", onResize, {
-      passive: true,
-    });
     canvas.addEventListener("webglcontextlost", onContextLost);
 
     return () => {
@@ -597,10 +642,14 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (blinkTimer !== null) window.clearTimeout(blinkTimer);
       if (tickerActive) gsap.ticker.remove(frame);
       resizeObserver?.disconnect();
-      window.removeEventListener("pointermove", onPointerMove);
+      if (isFinePointer) {
+        window.removeEventListener("pointermove", onPointerMove);
+      }
+      if (isTouchOrMobile) {
+        window.removeEventListener("scroll", onTouchScroll);
+      }
       wideQuery.removeEventListener("change", onWideChange);
       window.removeEventListener("resize", onResize);
-      window.visualViewport?.removeEventListener("resize", onResize);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       if (currentParked) {
         currentParked.classList.remove("live");
