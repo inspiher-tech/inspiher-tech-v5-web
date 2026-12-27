@@ -190,7 +190,7 @@ html:not(.js) [data-speak] {
 /* portrait anchor slots (shared across hero, about, roadmap) */
 .anchor {
   position: relative;
-  aspect-ratio: 1120 / 1108;
+  aspect-ratio: 1309 / 1126;
   pointer-events: none;
 }
 
@@ -456,7 +456,7 @@ h3 {
 }
 
 .stick .anchor {
-  width: min(112%, calc(82svh * 1.011));
+  width: min(112%, calc(82svh * 1.1625));
   flex: none;
 }
 
