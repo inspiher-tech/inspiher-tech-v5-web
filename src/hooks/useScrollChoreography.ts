@@ -675,7 +675,10 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         });
     }
 
-    const onRefresh = () => ScrollTrigger.refresh();
+    const onRefresh = () => {
+      lenis.resize();
+      ScrollTrigger.refresh();
+    };
     let resizeTimer: number | null = null;
     const scheduleResizeRefresh = () => {
       if (resizeTimer !== null) {
@@ -744,6 +747,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     const lenis = lenisRef.current;
     if (lenis) {
       const wide = window.matchMedia(WIDE_JOURNEY_QUERY).matches;
+      lenis.resize();
       lenis.start();
       lenis.scrollTo(target, {
         duration: 1.4,
@@ -759,6 +763,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
   }, []);
 
   const refreshTriggers = useCallback(() => {
+    lenisRef.current?.resize();
     ScrollTrigger.refresh();
   }, []);
 
