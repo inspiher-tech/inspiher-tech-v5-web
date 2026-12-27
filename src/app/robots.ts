@@ -7,8 +7,8 @@ export default function robots(): MetadataRoute.Robots {
       allow: ["/", "/sitemap.xml", "/robots.txt"],
       disallow: ["/api/", "/checkin", "/checkin/"],
     },
-    sitemap: "https://inspiher.tech/sitemap.xml",
-    host: "https://inspiher.tech",
+    sitemap: "https://www.inspiher.tech/sitemap.xml",
+    host: "https://www.inspiher.tech",
   };
 }
 
