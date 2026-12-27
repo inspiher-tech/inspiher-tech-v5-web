@@ -102,6 +102,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     const root = document.documentElement;
     const wideQuery = window.matchMedia(WIDE_JOURNEY_QUERY);
+    const mobileChestQuery = window.matchMedia("(max-width: 768px)");
     const scene = new THREE.Scene();
     const D = 2600;
     const cam = new THREE.PerspectiveCamera(30, 1, 10, 12000);
@@ -254,6 +255,34 @@ export function PortraitActor({ assets }: PortraitActorProps) {
           Math.max(0, Math.min(docTop - sy + height, vh) - Math.max(docTop - sy, 0));
         const soloScore = visibleHeight(m.soloDocTop, m.soloHeight);
         const heroScore = visibleHeight(m.heroDocTop, m.heroHeight);
+
+        if (mobileChestQuery.matches) {
+          if (soloScore > 0) {
+            park(soloAnchor);
+            seen = true;
+            actorBoxLeft = (window.innerWidth - m.soloWidth) / 2;
+            actorBoxTop = m.soloDocTop - sy;
+            actorBoxWidth = m.soloWidth;
+            actorBoxHeight = m.soloHeight;
+            fit(m.soloWidth, m.soloHeight);
+          } else {
+            if (currentParked) {
+              currentParked.classList.remove("live");
+              currentParked = null;
+              host.appendChild(actor);
+              actor.style.cssText = "visibility:hidden";
+              lastTransform = "";
+              lastOpacity = "";
+              lastVisibility = "hidden";
+            } else if (lastVisibility !== "hidden") {
+              lastVisibility = "hidden";
+              actor.style.visibility = "hidden";
+            }
+            seen = false;
+          }
+          return;
+        }
+
         const useSolo = soloScore > heroScore;
         const target = useSolo ? soloAnchor : heroAnchor;
         const targetW = useSolo ? m.soloWidth : m.heroWidth;
@@ -633,6 +662,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     document.fonts?.ready.then(measureMetrics);
     wideQuery.addEventListener("change", onWideChange);
+    mobileChestQuery.addEventListener("change", onWideChange);
     window.addEventListener("resize", onResize, { passive: true });
     canvas.addEventListener("webglcontextlost", onContextLost);
 
@@ -649,6 +679,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         window.removeEventListener("scroll", onTouchScroll);
       }
       wideQuery.removeEventListener("change", onWideChange);
+      mobileChestQuery.removeEventListener("change", onWideChange);
       window.removeEventListener("resize", onResize);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       if (currentParked) {
