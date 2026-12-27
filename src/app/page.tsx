@@ -35,13 +35,21 @@ import { ROADMAP_DATA } from "@/data/roadmap";
 import { SITE_CONFIG } from "@/data/site";
 import { TEAM_AND_CONTACT_DATA } from "@/data/team";
 
+const ORGANIZATION_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "IEEE Women in Engineering Student Branch Affinity Group of SLTC",
+  url: "https://inspiher.tech",
+  logo: "https://inspiher.tech/images/inspiher-logo.png",
+  email: "wie@sltc.edu.lk",
+};
+
 const EVENT_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "Event",
-  name: "InspiHER{Tech} V5.0 — Agentic AI for Sustainability",
+  name: "InspiHer{Tech} v5.0 | Agentic AI for Sustainability",
   url: "https://inspiher.tech",
-  description:
-    `Flagship Agentic AI for Sustainability programme and competition organised by IEEE WIE Student Branch Affinity Group of SLTC, featuring InspiHER{AgentXplore} workshops and Phases 1–3 culminating in the physical hackathon at ${EVENT_FINAL_VENUE}.`,
+  description: `Agentic AI for Sustainability competition and workshop series organised by the IEEE WIE Student Branch Affinity Group of SLTC, ending with the hackathon at ${EVENT_FINAL_VENUE}.`,
   startDate: EVENT_START_ISO,
   endDate: EVENT_END_ISO,
   eventAttendanceMode: "https://schema.org/MixedEventAttendanceMode",
@@ -94,12 +102,22 @@ const EVENT_JSON_LD = {
   })),
 };
 
+function serializeJsonLd(data: Record<string, unknown>): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export default function HomePage() {
   return (
     <SiteExperienceProvider>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(EVENT_JSON_LD) }}
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(ORGANIZATION_JSON_LD),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(EVENT_JSON_LD) }}
       />
       <Preloader logoSrc={SITE_CONFIG.logoSrc} />
       <SkipLink href={SITE_CONFIG.skipHref} label={SITE_CONFIG.skipLabel} />
