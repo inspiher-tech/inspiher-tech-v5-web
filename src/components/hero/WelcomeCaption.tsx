@@ -46,7 +46,7 @@ export function WelcomeCaption({ docked = false }: WelcomeCaptionProps) {
     );
     if (wordEls.length === 0) return;
 
-    const usableWidth = Math.max(120, viewport.clientWidth - 16);
+    const usableWidth = Math.max(100, viewport.clientWidth - 12);
     const computedStyle = window.getComputedStyle(measureEl);
     const gapPx = Number.parseFloat(computedStyle.columnGap || computedStyle.gap || "6") || 6;
 
@@ -87,8 +87,15 @@ export function WelcomeCaption({ docked = false }: WelcomeCaptionProps) {
       ro = new ResizeObserver(computeWindows);
       ro.observe(viewport);
     }
+    let cancelled = false;
+    document.fonts?.ready.then(() => {
+      if (!cancelled) {
+        computeWindows();
+      }
+    });
 
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
       ro?.disconnect();
     };
