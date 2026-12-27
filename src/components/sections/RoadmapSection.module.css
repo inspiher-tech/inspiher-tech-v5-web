@@ -38,8 +38,6 @@
     position: relative;
     top: auto;
     z-index: auto;
-    transform: none;
-    opacity: 1;
     will-change: auto;
   }
 

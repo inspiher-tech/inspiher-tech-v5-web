@@ -125,7 +125,50 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
     const mm = gsap.matchMedia();
 
     mm.add(MOBILE_FLOW_QUERY, () => {
-      resetStaticSlots();
+      slots.forEach((el) => {
+        el.style.removeProperty("--card-scale");
+        el.style.removeProperty("--lift");
+        el.style.removeProperty("--card-dim");
+        el.style.removeProperty("--card-opacity");
+
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= window.innerHeight * 0.93) {
+          gsap.set(el, { clearProps: "opacity,transform,willChange" });
+          el.dataset.revealState = "visible";
+          return;
+        }
+
+        gsap.set(el, { opacity: 0, y: 22, force3D: true });
+        el.dataset.revealState = "hidden";
+
+        ScrollTrigger.create({
+          trigger: el,
+          start: "top 93%",
+          once: true,
+          onEnter: () => {
+            el.dataset.revealState = "visible";
+            gsap.to(el, {
+              opacity: 1,
+              y: 0,
+              duration: 0.52,
+              ease: "power3.out",
+              force3D: true,
+              overwrite: "auto",
+              clearProps: "transform,opacity,willChange",
+            });
+          },
+          onRefresh: (self) => {
+            if (
+              self.progress > 0 ||
+              el.getBoundingClientRect().top <= window.innerHeight * 0.93
+            ) {
+              el.dataset.revealState = "visible";
+              gsap.set(el, { clearProps: "opacity,transform,willChange" });
+            }
+          },
+        });
+      });
+
       return () => {
         resetStaticSlots();
       };
