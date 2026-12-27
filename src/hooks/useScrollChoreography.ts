@@ -585,12 +585,62 @@ export function useScrollChoreography(): ScrollChoreographyControls {
 
       mm.add(PORTRAIT_PHONE_QUERY, () => {
         if (!intro.progress()) {
+          if (isTouchOrMobile) {
+            intro.from(
+              "[data-anchor='hero']",
+              { y: 16, opacity: 0, duration: 0.7, force3D: true, clearProps: "transform,opacity" },
+              0.28
+            );
+          }
           intro
-            .from("[data-hero-console]", { y: isTouchOrMobile ? 32 : 90, opacity: 0, duration: isTouchOrMobile ? 0.75 : 1.2 }, 0.6)
-            .from("[data-hero-tick], [data-hero-mloop]", { opacity: 0, duration: isTouchOrMobile ? 0.8 : 1.4 }, 0.35);
+            .from(
+              "[data-hero-console]",
+              { y: isTouchOrMobile ? 28 : 90, opacity: 0, duration: isTouchOrMobile ? 0.7 : 1.2, force3D: true, clearProps: "transform,opacity" },
+              0.52
+            )
+            .from(
+              "[data-hero-tick], [data-hero-mloop]",
+              { y: isTouchOrMobile ? 12 : 0, opacity: 0, duration: isTouchOrMobile ? 0.65 : 1.4, force3D: true, clearProps: "transform,opacity" },
+              0.32
+            );
         }
 
-        if (!isTouchOrMobile) {
+        if (isTouchOrMobile) {
+          gsap.fromTo(
+            "[data-hero-mloop]",
+            { opacity: 1, y: 0, force3D: true },
+            {
+              opacity: 0,
+              y: -20,
+              ease: "none",
+              force3D: true,
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: "[data-hero-first]",
+                start: "top top",
+                end: "bottom 35%",
+                scrub: true,
+              },
+            }
+          );
+          gsap.fromTo(
+            "[data-hero-lock]",
+            { y: 0, opacity: 1, force3D: true },
+            {
+              y: -18,
+              opacity: 0.25,
+              ease: "none",
+              force3D: true,
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: "[data-hero-first]",
+                start: "top top",
+                end: "bottom 35%",
+                scrub: true,
+              },
+            }
+          );
+        } else {
           gsap.fromTo(
             "[data-guide-dragon]",
             { scale: 1.1 },

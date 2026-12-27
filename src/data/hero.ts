@@ -45,6 +45,7 @@ export const HERO_DATA: HeroData = {
   speech: WELCOME_SPEECH,
   portrait: {
     bustSrc: "/images/heroine-bust.webp",
+    mobileChestSrc: "/images/heroine-chest-mobile.webp",
     bustAlt: "Cybernetic heroine with violet circuit lines and dragon hairpins",
     depthSrc: "/textures/heroine-depth.png",
     lidsSrc: "/textures/heroine-lids.png",
