@@ -257,6 +257,19 @@
   }
 }
 
+/* desktop (>= 1024px): subtle 1.045x bust presence anchored to bottom */
+@media (min-aspect-ratio: 6/5) and (min-width: 1024px) {
+  .hero {
+    --sw: min(60.6vw, calc((var(--h) - var(--headtop)) * 1.1625 * 1.045));
+  }
+}
+
+@media (min-aspect-ratio: 6/5) and (max-aspect-ratio: 3/2) and (min-width: 1024px) {
+  .hero {
+    --sw: min(64.8vw, calc((var(--h) - var(--headtop)) * 1.1625 * 1.045));
+  }
+}
+
 @media (min-aspect-ratio: 6/5) and (min-width: 960px) and (max-height: 760px) {
   .org {
     margin-top: 12px;
