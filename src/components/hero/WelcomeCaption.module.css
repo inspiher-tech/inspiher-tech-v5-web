@@ -168,7 +168,7 @@
 
 @media (max-aspect-ratio: 6/5) {
   .caption {
-    bottom: calc(var(--tab) + 18px + env(safe-area-inset-bottom));
+    bottom: calc(var(--tab, 64px) + 24px + env(safe-area-inset-bottom));
     width: calc(100% - 24px);
     max-width: 480px;
   }

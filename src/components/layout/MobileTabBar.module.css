@@ -15,58 +15,134 @@
     background: linear-gradient(90deg, var(--electric), var(--orchid));
     transform: scaleX(0);
     transform-origin: 0 50%;
+    pointer-events: none;
   }
 
   .tabbar {
     display: grid;
-    grid-template-columns: repeat(4, 1fr) auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
     align-items: center;
-    gap: 4px;
+    gap: clamp(2px, 1vw, 6px);
     position: fixed;
     z-index: 35;
-    left: 10px;
-    right: 10px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
-    max-width: 560px;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    max-width: 520px;
     margin-inline: auto;
-    height: var(--tab);
-    padding: 7px;
-    border-radius: 99px;
-    background: rgba(27, 10, 46, 0.86);
-    border: 1px solid rgba(216, 180, 254, 0.2);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
-    backdrop-filter: blur(20px) saturate(140%);
-    box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
-    translate: 0 calc(100% + 40px);
+    height: var(--tab, 64px);
+    padding: 6px;
+    border-radius: 999px;
+    background: rgba(18, 7, 34, 0.94);
+    border: 1px solid rgba(232, 212, 255, 0.2);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -1px 0 rgba(15, 5, 28, 0.35),
+      0 14px 36px -10px rgba(6, 1, 15, 0.72),
+      0 4px 12px -2px rgba(6, 1, 15, 0.45);
+    transform: translate3d(0, calc(100% + 36px), 0);
     visibility: hidden;
-    transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.5s;
+    will-change: transform;
+    transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.48s;
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .tabbar {
+      background: linear-gradient(
+        180deg,
+        rgba(38, 16, 66, 0.66) 0%,
+        rgba(16, 6, 30, 0.78) 100%
+      );
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      backdrop-filter: blur(24px) saturate(180%);
+    }
   }
 
   .show {
-    translate: 0 0;
+    transform: translate3d(0, 0, 0);
     visibility: visible;
-    transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .tabbar a,
-  .tabbar button.go {
+  .tabbar a {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 3px;
+    min-width: 0;
     height: 100%;
-    border-radius: 99px;
-    font: 500 0.7rem / 1 var(--body);
-    color: var(--mute);
+    min-height: 48px;
+    padding: 4px;
+    border-radius: 999px;
+    font: 500 clamp(0.64rem, 2.5vw, 0.72rem) / 1 var(--body);
+    letter-spacing: 0.01em;
+    color: rgba(216, 198, 240, 0.78);
+    white-space: nowrap;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
-    transition: transform 0.15s ease, opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    transition:
+      transform 0.16s ease,
+      color 0.18s ease,
+      background-color 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+
+  .tabbar a span,
+  .tabbar button.go span {
+    white-space: nowrap;
+    line-height: 1;
+  }
+
+  .tabbar svg {
+    width: clamp(18px, 4.8vw, 20px);
+    height: clamp(18px, 4.8vw, 20px);
+    flex: none;
+    stroke-width: 1.85;
+  }
+
+  .tabbar a[aria-current="true"] {
+    color: #ffffff;
+    background: linear-gradient(
+      180deg,
+      rgba(216, 180, 254, 0.22) 0%,
+      rgba(182, 109, 255, 0.14) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 0 0 1px rgba(216, 180, 254, 0.22);
+  }
+
+  .tabbar button.go {
+    border: 0;
+    cursor: pointer;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    height: calc(var(--tab, 64px) - 12px);
+    min-height: 46px;
+    padding: 0 clamp(14px, 3.8vw, 22px);
+    border-radius: 999px;
+    font: 600 clamp(0.78rem, 3.1vw, 0.86rem) / 1 var(--body);
+    letter-spacing: 0.01em;
+    color: #ffffff;
+    white-space: nowrap;
+    background: linear-gradient(105deg, var(--electric), var(--orchid));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 6px 18px -6px rgba(240, 66, 255, 0.65);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform 0.16s ease, opacity 0.16s ease;
   }
 
   @media (hover: hover) {
     .tabbar a:hover {
       color: var(--soft);
-      background: rgba(216, 180, 254, 0.1);
+      background: rgba(216, 180, 254, 0.12);
     }
 
     .tabbar button.go:hover {
@@ -76,52 +152,57 @@
 
   .tabbar a:active,
   .tabbar button.go:active {
-    transform: scale(0.97);
+    transform: scale(0.96);
   }
 
-  .tabbar svg {
-    font-size: 1.25rem;
-  }
-
-  .tabbar a[aria-current="true"] {
-    color: var(--soft);
-    background: rgba(216, 180, 254, 0.14);
-  }
-
-  .tabbar button.go {
-    border: 0;
-    cursor: pointer;
-    flex-direction: row;
-    height: 44px;
-    padding: 0 clamp(14px, 4.4vw, 24px);
-    font: 500 0.84rem / 1 var(--body);
-    color: #fff;
-    background: linear-gradient(105deg, var(--electric), var(--orchid));
+  .tabbar a:focus-visible,
+  .tabbar button.go:focus-visible {
+    outline: 2px solid var(--orchid);
+    outline-offset: 2px;
   }
 }
 
 @media (max-aspect-ratio: 6/5) and (min-width: 768px) {
   .tabbar {
     max-width: 540px;
-    height: 64px;
-    padding: 7px 8px;
+    height: 66px;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .tabbar a {
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+
+  .tabbar button.go {
+    height: 52px;
+    padding: 0 24px;
+    font-size: 0.88rem;
   }
 }
 
 @media (max-aspect-ratio: 6/5) and (max-width: 359px) {
   .tabbar {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    padding: 5px;
     gap: 2px;
-    left: 8px;
-    right: 8px;
   }
 
   .tabbar a {
-    font-size: 0.6875rem;
+    font-size: 0.625rem;
+    padding: 4px 2px;
+  }
+
+  .tabbar svg {
+    width: 17px;
+    height: 17px;
   }
 
   .tabbar button.go {
-    padding: 0 12px;
-    font-size: 0.78rem;
+    padding: 0 11px;
+    font-size: 0.75rem;
   }
 }
 
@@ -130,7 +211,10 @@
   .tabbar a,
   .tabbar button.go {
     transition: none;
+  }
+
+  .tabbar a:active,
+  .tabbar button.go:active {
     transform: none;
   }
 }
-
