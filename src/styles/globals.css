@@ -563,7 +563,7 @@ time {
   :root {
     --nav: 64px;
     --pad: clamp(18px, 5.2vw, 40px);
-    --tab: 62px;
+    --tab: 64px;
     --sec: clamp(64px, 16vw, 112px);
     --r: 22px;
     --t-body: clamp(1rem, 0.94rem + 0.28vw, 1.2rem);
@@ -656,11 +656,11 @@ time {
 
 @media (max-width: 1199px) {
   html {
-    scroll-padding-bottom: calc(var(--tab, 62px) + 36px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--tab, 64px) + 44px + env(safe-area-inset-bottom));
   }
 
   main {
-    padding-bottom: calc(var(--tab, 62px) + 28px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--tab, 64px) + 32px + env(safe-area-inset-bottom));
     overflow-x: clip;
   }
 }

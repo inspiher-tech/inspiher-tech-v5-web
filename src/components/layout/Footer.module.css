@@ -107,7 +107,7 @@
 
 @media (max-aspect-ratio: 6/5) {
   .footer {
-    padding-bottom: calc(var(--tab) + 36px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--tab, 64px) + 52px + env(safe-area-inset-bottom));
   }
 
   .fgrid :global(.link) {
@@ -123,7 +123,7 @@
 
 @media (max-width: 1199px) {
   .footer {
-    padding-bottom: calc(var(--tab, 62px) + 40px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--tab, 64px) + 52px + env(safe-area-inset-bottom));
   }
 }
 
