@@ -17,8 +17,10 @@ import { FaqSection } from "@/components/sections/FaqSection";
 import { GuidelinesSection } from "@/components/sections/GuidelinesSection";
 import { MarqueeSection } from "@/components/sections/MarqueeSection";
 import { PartnerSection } from "@/components/sections/PartnerSection";
+import { PastEventsSection } from "@/components/sections/PastEventsSection";
 import { RoadmapSection } from "@/components/sections/RoadmapSection";
 import { StatementSection } from "@/components/sections/StatementSection";
+import { DEVELOPER_CREDIT, SOCIAL_LINKS } from "@/config/socials";
 import { ABOUT_DATA } from "@/data/about";
 import { CTA_DATA, MARQUEE_DATA, PARTNER_DATA } from "@/data/community";
 import {
@@ -31,9 +33,11 @@ import { FAQ_DATA } from "@/data/faq";
 import { GUIDELINES_DATA, STATEMENT_DATA } from "@/data/guidelines";
 import { HERO_DATA } from "@/data/hero";
 import { LEGAL_DATA } from "@/data/legal";
+import { PAST_EVENTS_ITEMS, PAST_EVENTS_META } from "@/data/pastEvents";
 import { ROADMAP_DATA } from "@/data/roadmap";
 import { SITE_CONFIG } from "@/data/site";
 import { TEAM_AND_CONTACT_DATA } from "@/data/team";
+import { resolvePastEvents } from "@/lib/resolvePastEvents";
 
 const ORGANIZATION_JSON_LD = {
   "@context": "https://schema.org",
@@ -140,6 +144,8 @@ function serializeJsonLd(data: Record<string, unknown>): string {
 }
 
 export default function HomePage() {
+  const pastEvents = resolvePastEvents(PAST_EVENTS_ITEMS);
+
   return (
     <SiteExperienceProvider>
       <script
@@ -169,6 +175,7 @@ export default function HomePage() {
           data={ROADMAP_DATA}
           bustSrc={HERO_DATA.portrait.bustSrc}
         />
+        <PastEventsSection meta={PAST_EVENTS_META} items={pastEvents} />
         <StatementSection data={STATEMENT_DATA} />
         <GuidelinesSection data={GUIDELINES_DATA} />
         <MarqueeSection data={MARQUEE_DATA} />
@@ -189,12 +196,14 @@ export default function HomePage() {
         logoAlt={SITE_CONFIG.logoAlt}
         description={SITE_CONFIG.footerDescription}
         disclaimer={SITE_CONFIG.footerDisclaimer}
-        navLinks={SITE_CONFIG.navLinks}
+        socials={SOCIAL_LINKS}
         addressLines={SITE_CONFIG.footerAddressLines}
+        email={SITE_CONFIG.footerEmail}
         megaWordmark={SITE_CONFIG.megaWordmark}
         copyright={SITE_CONFIG.copyright}
         legalLinks={SITE_CONFIG.legalLinks}
         motto={SITE_CONFIG.motto}
+        developerCredit={DEVELOPER_CREDIT}
       />
       <LegalOverlay data={LEGAL_DATA} />
       <RegistrationModal />

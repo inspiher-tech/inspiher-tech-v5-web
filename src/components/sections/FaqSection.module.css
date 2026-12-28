@@ -84,6 +84,8 @@
   text-align: left;
   cursor: pointer;
   font: inherit;
+  font-size: clamp(0.96rem, 0.88rem + 0.28vw, 1.14rem);
+  line-height: 1.38;
   font-weight: 500;
   min-height: 48px;
   touch-action: manipulation;

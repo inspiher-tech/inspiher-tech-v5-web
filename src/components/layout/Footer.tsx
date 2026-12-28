@@ -1,7 +1,14 @@
 "use client";
 
+import type { DeveloperCredit, SocialLink, SocialPlatform } from "@/config/socials";
 import type { NavLinkItem } from "@/types/site";
-import { ArrowUpRightIcon } from "./Icons";
+import {
+  ArrowUpRightIcon,
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+  WhatsAppIcon,
+} from "./Icons";
 import { useSiteExperience } from "./SiteExperienceProvider";
 import styles from "./Footer.module.css";
 
@@ -10,12 +17,27 @@ interface FooterProps {
   logoAlt: string;
   description: string;
   disclaimer: string;
-  navLinks: readonly NavLinkItem[];
+  socials: readonly SocialLink[];
   addressLines: readonly string[];
+  email: string;
   megaWordmark: string;
   copyright: string;
   legalLinks: readonly NavLinkItem[];
   motto: string;
+  developerCredit: DeveloperCredit;
+}
+
+function SocialGlyph({ platform }: { platform: SocialPlatform }) {
+  switch (platform) {
+    case "facebook":
+      return <FacebookIcon />;
+    case "instagram":
+      return <InstagramIcon />;
+    case "linkedin":
+      return <LinkedInIcon />;
+    case "whatsapp":
+      return <WhatsAppIcon />;
+  }
 }
 
 export function Footer({
@@ -23,12 +45,14 @@ export function Footer({
   logoAlt,
   description,
   disclaimer,
-  navLinks,
+  socials,
   addressLines,
+  email,
   megaWordmark,
   copyright,
   legalLinks,
   motto,
+  developerCredit,
 }: FooterProps) {
   const { isOverlayBlockingContent } = useSiteExperience();
 
@@ -37,7 +61,8 @@ export function Footer({
       <i className={styles.fline} aria-hidden="true" data-footer-line />
       <div className="wrap">
         <div className={styles.fgrid} data-footer-grid>
-          <div>
+          {/* Zone 1: Brand */}
+          <div className={styles.brandZone}>
             <img
               className={styles.logo}
               src={logoSrc}
@@ -45,18 +70,36 @@ export function Footer({
               loading="lazy"
               decoding="async"
             />
-            <p>{description}</p>
-            <p className="fine">{disclaimer}</p>
+            <p className={styles.desc}>{description}</p>
+            <p className={styles.disclaimer}>{disclaimer}</p>
           </div>
-          <nav aria-label="Footer">
-            {navLinks.map((item) => (
-              <a key={item.href} href={item.href}>
-                {item.label}
-              </a>
-            ))}
-          </nav>
-          <div>
-            <p>
+
+          {/* Zone 2: Socials (2x2 grid) */}
+          <div className={styles.socialZone}>
+            <p className={styles.zoneHeading}>We&apos;re social</p>
+            <ul className={styles.socialGrid}>
+              {socials.map((item) => (
+                <li key={item.platform}>
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.socialLink}
+                  >
+                    <span className={styles.socialIcon} aria-hidden="true">
+                      <SocialGlyph platform={item.platform} />
+                    </span>
+                    <span>{item.label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Zone 3: Venue & Contact */}
+          <div className={styles.venueZone}>
+            <p className={styles.zoneHeading}>Venue &amp; contact</p>
+            <p className={styles.address}>
               {addressLines.map((line, index) => (
                 <span key={line}>
                   {line}
@@ -64,27 +107,52 @@ export function Footer({
                 </span>
               ))}
             </p>
-            <a className="link" href="#home" style={{ marginTop: 14 }}>
-              Back to top <ArrowUpRightIcon />
+            <a className={styles.emailLink} href={`mailto:${email}`}>
+              {email}
+            </a>
+            <a className={styles.backTop} href="#home">
+              <span>Back to top</span>
+              <ArrowUpRightIcon className={styles.backTopIcon} />
             </a>
           </div>
         </div>
-        <div className={styles.mega} aria-hidden="true" data-footer-mega>
-          {megaWordmark}
+
+        {/* Full-width fluid stencil wordmark */}
+        <div className={styles.megaWrap} aria-hidden="true">
+          <div className={styles.mega} data-footer-mega>
+            {megaWordmark}
+          </div>
         </div>
+
+        {/* Bottom bar */}
         <div className={styles.legal} data-footer-legal>
-          <span>{copyright}</span>
-          <nav className={styles.lnks} aria-label="Legal">
-            {legalLinks.map((item) => (
-              <a key={item.href} href={item.href}>
-                {item.label}
-              </a>
-            ))}
-          </nav>
-          <b>{motto}</b>
+          <span className={styles.copy}>{copyright}</span>
+          <div className={styles.legalMeta}>
+            <nav className={styles.lnks} aria-label="Legal">
+              {legalLinks.map((item) => (
+                <a key={item.href} href={item.href}>
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+            <span className={styles.sep} aria-hidden="true">
+              ·
+            </span>
+            <b className={styles.motto}>{motto}</b>
+            <span className={styles.sep} aria-hidden="true">
+              ·
+            </span>
+            <a
+              href={developerCredit.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.devCredit}
+            >
+              {developerCredit.label}
+            </a>
+          </div>
         </div>
       </div>
     </footer>
   );
 }
-
