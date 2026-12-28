@@ -78,14 +78,16 @@ export function StatementSection({ data }: StatementSectionProps) {
     let disposed = false;
 
     const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const smoothstep = (t: number) => t * t * (3 - 2 * t);
 
     const paint = () => {
       rafId = 0;
       const startY = docTop - vh * 0.88;
       const endY = docTop + height - vh * 0.56;
       const span = Math.max(120, endY - startY);
-      const progress = clamp01((window.scrollY - startY) / span);
-      const rounded = Math.round(progress * 10000) / 10000;
+      const raw = clamp01((window.scrollY - startY) / span);
+      const eased = raw * 0.5 + smoothstep(raw) * 0.5;
+      const rounded = Math.round(eased * 10000) / 10000;
       if (rounded !== lastPainted) {
         lastPainted = rounded;
         pEl.style.setProperty("--p", String(rounded));
