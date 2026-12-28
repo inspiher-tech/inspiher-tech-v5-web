@@ -225,9 +225,12 @@ export function Footer({
           <div className="wrap">
             <div className={styles.editorialGrid} data-footer-editorial>
               <div className={styles.statementCol}>
-                <span className={styles.eyebrow}>
-                  {megaWordmark}&#123;Tech&#125; · V5.0
-                </span>
+                <div className={styles.eyebrowRow}>
+                  <span className={styles.eyebrowBrand}>
+                    {megaWordmark}&#123;Tech&#125;
+                  </span>
+                  <span className={styles.versionPill}>V5.0</span>
+                </div>
                 <p className={styles.statement}>{description}</p>
                 <div className={styles.metaChip}>
                   <i className={styles.metaDot} aria-hidden="true" />
