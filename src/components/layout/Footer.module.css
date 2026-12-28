@@ -72,15 +72,22 @@
   pointer-events: none;
   background:
     radial-gradient(
-      66% 48% at 50% 98%,
-      rgba(132, 66, 245, 0.3) 0%,
-      rgba(62, 22, 128, 0.14) 48%,
-      transparent 78%
+      76% 42% at 50% 84%,
+      rgba(146, 74, 255, 0.22) 0%,
+      rgba(104, 42, 224, 0.11) 36%,
+      rgba(56, 20, 118, 0.04) 62%,
+      transparent 84%
     ),
     radial-gradient(
-      44% 30% at 50% 50%,
-      rgba(154, 98, 255, 0.09) 0%,
-      transparent 74%
+      46% 28% at 56% 78%,
+      rgba(220, 96, 255, 0.09) 0%,
+      rgba(146, 74, 255, 0.03) 48%,
+      transparent 76%
+    ),
+    radial-gradient(
+      52% 34% at 50% 34%,
+      rgba(139, 92, 246, 0.06) 0%,
+      transparent 72%
     );
   opacity: calc(0.45 + var(--reveal, 1) * 0.55);
 }
@@ -127,21 +134,44 @@
 
 .statementCol {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 
 .exploreCol {
+  position: relative;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  text-align: center;
   padding-top: clamp(12px, 1.8svh, 20px);
-  border-top: 1px solid rgba(226, 206, 255, 0.12);
+  border-top: 0;
+}
+
+.exploreCol::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(226, 206, 255, 0.16) 22%,
+    rgba(226, 206, 255, 0.16) 78%,
+    transparent
+  );
 }
 
 .exploreList {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
+  justify-content: center;
   gap: clamp(5px, 1.6vw, 8px);
   max-width: 100%;
 }
@@ -179,7 +209,8 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  text-align: center;
 }
 
 .connectCol {
@@ -189,6 +220,7 @@
 .eyebrowRow {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   margin-bottom: clamp(12px, 2svh, 18px);
 }
@@ -216,11 +248,13 @@
 
 .statement {
   max-width: 34ch;
+  margin-inline: auto;
+  text-align: center;
   font: 400 clamp(0.96rem, 0.88rem + 0.35vw, 1.08rem) / 1.56 var(--body);
   letter-spacing: -0.005em;
   text-transform: none;
   color: rgba(245, 236, 255, 0.9);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 .metaChip {
@@ -275,6 +309,7 @@
   display: flex;
   flex-direction: row;
   align-items: center;
+  justify-content: center;
   gap: 12px;
 }
 
@@ -345,14 +380,16 @@
   width: 100%;
   background: linear-gradient(
     90deg,
-    rgba(226, 206, 255, 0.18),
-    rgba(226, 206, 255, 0.06) 75%,
+    transparent,
+    rgba(226, 206, 255, 0.16) 22%,
+    rgba(226, 206, 255, 0.16) 78%,
     transparent
   );
 }
 
 /* Location column */
 .address {
+  text-align: center;
   font: 500 0.94rem / 1.54 var(--body);
   letter-spacing: -0.012em;
   color: rgba(242, 234, 255, 0.9);
@@ -363,8 +400,8 @@
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: center;
+  gap: 14px;
 }
 
 .emailLink {
@@ -562,8 +599,19 @@
     display: none;
   }
 
+  .statementCol,
+  .connectCol,
+  .locationCol {
+    align-items: flex-start;
+    text-align: left;
+  }
+
   .connectCol {
     margin-top: 0;
+  }
+
+  .eyebrowRow {
+    justify-content: flex-start;
   }
 
   .eyebrowBrand {
@@ -578,9 +626,12 @@
 
   .statement {
     max-width: 36ch;
+    margin-inline: 0;
+    text-align: left;
     font-size: clamp(1.04rem, 0.86rem + 0.32vw, 1.24rem);
     line-height: 1.58;
     letter-spacing: -0.006em;
+    text-wrap: pretty;
   }
 
   .metaChip {
@@ -603,6 +654,7 @@
   .socialList {
     flex-direction: column;
     align-items: flex-start;
+    justify-content: flex-start;
     gap: 4px;
   }
 
@@ -671,6 +723,7 @@
   }
 
   .address {
+    text-align: left;
     font-size: 0.94rem;
     line-height: 1.56;
   }
@@ -678,6 +731,7 @@
   .locActions {
     flex-direction: column;
     align-items: flex-start;
+    justify-content: flex-start;
     gap: 0;
     margin-top: 0;
   }
@@ -736,24 +790,6 @@
     #000 94%,
     transparent 100%
   );
-}
-
-.megaAmbient {
-  position: absolute;
-  inset: -12% 0;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      48% 58% at 50% 54%,
-      rgba(164, 88, 255, 0.28) 0%,
-      rgba(114, 38, 255, 0.1) 52%,
-      transparent 100%
-    ),
-    radial-gradient(
-      28% 42% at 62% 48%,
-      rgba(240, 66, 255, 0.14) 0%,
-      transparent 78%
-    );
 }
 
 .megaTrack {
