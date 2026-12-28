@@ -19,6 +19,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Silkscreen";
+  src: url("/fonts/silkscreen-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+
 :root {
   --midnight: #1b0a2e;
   --ink0: #070210;
@@ -40,6 +47,7 @@
   --head: "Bebas Neue", Impact, sans-serif;
   --body: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
   --mono: var(--font-space-mono), "Space Mono", ui-monospace, monospace;
+  --pixel: "Silkscreen", var(--mono);
   --nav: clamp(68px, 9svh, 104px);
   --pad: clamp(20px, 3.4vw, 96px);
   --max: 1720px;

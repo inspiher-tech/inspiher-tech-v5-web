@@ -3,12 +3,12 @@
 }
 
 :global(.js) .pre {
+  display: block;
   position: fixed;
   inset: 0;
   z-index: 60;
-  display: grid;
-  place-items: center;
   overflow: hidden;
+  pointer-events: auto;
   background: transparent;
   animation: prefail 0s 7s forwards;
 }
@@ -24,7 +24,7 @@
   pointer-events: none;
 }
 
-/* 10 obsidian horizontal shutter strips slicing alternately left & right */
+/* 10 horizontal obsidian shutter strips */
 .strips {
   position: absolute;
   inset: 0;
@@ -34,180 +34,111 @@
 
 .strip {
   position: absolute;
-  left: -2%;
-  width: 104%;
+  left: 0;
+  right: 0;
   background: #05010c;
   transform: translate3d(0, 0, 0);
   will-change: transform;
-  transition: transform 0.34s cubic-bezier(0.7, 0, 0.3, 1) var(--exit-delay, 0ms);
+  transition: transform 260ms cubic-bezier(0.7, 0, 0.3, 1) var(--exit-delay, 0ms);
 }
 
 .pre[data-phase="exiting"] .strip {
   transform: translate3d(calc(var(--dir, 1) * 104%), 0, 0);
 }
 
-/* Matching 1:1 square violet grid overlay + ambient orchid glow */
-.preGrid {
-  --grid-cell: clamp(54px, 5.2vw, 82px);
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background-image:
-    radial-gradient(56% 48% at 50% 50%, rgba(120, 62, 232, 0.22), transparent 76%),
-    linear-gradient(var(--line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    var(--grid-cell) var(--grid-cell),
-    var(--grid-cell) var(--grid-cell);
-  background-position:
-    50% 50%,
-    50% 0,
-    50% 0;
-  opacity: 0.72;
-  transition: opacity 0.09s ease;
-}
-
-.pre[data-phase="exiting"] .preGrid {
-  opacity: 0;
-}
-
-/* Centered typographic lockup */
-.center {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(14px, 2.2vh, 22px);
-  padding-inline: clamp(16px, 4vw, 32px);
-  text-align: center;
-  transition:
-    opacity 0.1s ease,
-    transform 0.14s ease;
-}
-
-.pre[data-phase="exiting"] .center {
-  opacity: 0;
-  transform: translate3d(0, -6px, 0);
-}
-
+/* Centered pixel wordmark */
 .wordmark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  transform: translate3d(-50%, -50%, 0);
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
-  white-space: nowrap;
-  font: 400 clamp(2.1rem, 8.6vw, 6.4rem) / 0.95 var(--display);
+  font: 400 clamp(1.3rem, 4.4vw, 4.1rem) / 1 var(--pixel);
   letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #f6eeff;
-  text-shadow: 0 0 32px rgba(145, 70, 255, 0.35);
+  color: #f5ecff;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 60ms linear;
+}
+
+.pre[data-phase="exiting"] .wordmark {
+  opacity: 0;
 }
 
 .char {
   position: relative;
   display: inline-block;
-  animation: preGlitchIn 0.24s steps(4, end) var(--char-delay, 0ms) both;
+  opacity: 0;
+  animation: preFlicker 200ms steps(4, end) var(--char-delay, 0ms) forwards;
 }
 
 .char[data-accent="1"] {
-  color: #d8b4fe;
+  color: var(--orchid);
+}
+
+.char[data-first="1"] {
+  animation:
+    preFlicker 200ms steps(4, end) 40ms forwards,
+    preFirstGlitch 120ms steps(2, end) 300ms 1;
 }
 
 .char[data-first="1"]::after {
   content: attr(data-char);
   position: absolute;
-  inset: 0;
-  color: rgba(240, 66, 255, 0.36);
-  transform: translate3d(-4px, 0, 0);
+  left: -0.32em;
+  top: -0.18em;
+  color: rgba(240, 66, 255, 0.35);
   pointer-events: none;
-  z-index: -1;
 }
 
-@keyframes preGlitchIn {
+@keyframes preFlicker {
   0% {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
   }
-  28% {
-    opacity: 0.9;
-    transform: translate3d(-2px, 0, 0);
-  }
-  56% {
-    opacity: 0.3;
-    transform: translate3d(2px, -2px, 0);
-  }
-  82% {
+  30% {
     opacity: 1;
-    transform: translate3d(-1px, 0, 0);
+  }
+  50% {
+    opacity: 0.2;
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
-.metaRow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  font: 400 clamp(0.64rem, 0.6rem + 0.16vw, 0.76rem) / 1 var(--mono);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+@keyframes preFirstGlitch {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-6px, -4px, 0);
+  }
 }
 
-.versionPill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: linear-gradient(105deg, var(--electric), var(--orchid));
-  color: #ffffff;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  box-shadow: 0 0 18px -2px rgba(240, 66, 255, 0.45);
-}
-
-.metaTag {
-  color: rgba(226, 206, 255, 0.72);
-}
-
-.metaPct {
-  min-width: 3.4ch;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: #f4ecff;
-}
-
-/* Crisp electric-to-orchid bottom progress bar */
-.barWrap {
+/* Razor-thin bottom progress bar */
+.bar {
   position: fixed;
   left: 0;
-  right: 0;
   bottom: 0;
-  height: 3px;
-  z-index: 4;
-  background: rgba(226, 206, 255, 0.12);
-  pointer-events: none;
-  transition: opacity 0.1s ease;
-}
-
-.pre[data-phase="exiting"] .barWrap {
-  opacity: 0;
-}
-
-.barFill {
-  display: block;
   width: 100%;
-  height: 100%;
+  height: 3px;
+  z-index: 3;
   background: linear-gradient(90deg, var(--electric), var(--orchid));
-  box-shadow: 0 0 18px rgba(240, 66, 255, 0.55);
   transform-origin: 0 50%;
-  will-change: transform;
+  will-change: transform, opacity;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 80ms linear;
+}
+
+.pre[data-phase="exiting"] .bar {
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
