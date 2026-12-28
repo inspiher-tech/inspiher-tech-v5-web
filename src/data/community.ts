@@ -1,4 +1,5 @@
 import type { CtaData, MarqueeData, PartnerData } from "@/types/site";
+import { EVENT_FINAL_DATE_LABEL } from "./eventConfig";
 
 export const MARQUEE_DATA: MarqueeData = {
   items: [
@@ -6,7 +7,7 @@ export const MARQUEE_DATA: MarqueeData = {
     "Empower",
     "Reinforce",
     "Agentic AI",
-    "13 Feb 2027",
+    EVENT_FINAL_DATE_LABEL,
     "SLTC, Padukka",
   ],
   repeatCount: 4,

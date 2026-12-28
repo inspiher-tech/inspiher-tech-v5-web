@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { DeveloperCredit, SocialLink, SocialPlatform } from "@/config/socials";
+import { EVENT_FINAL_DATE_LABEL } from "@/data/eventConfig";
 import type { NavLinkItem } from "@/types/site";
 import {
   ArrowUpRightIcon,
@@ -234,7 +235,7 @@ export function Footer({
                 <p className={styles.statement}>{description}</p>
                 <div className={styles.metaChip}>
                   <i className={styles.metaDot} aria-hidden="true" />
-                  <span>FINALS · 13 FEB 2027 · SLTC PADUKKA</span>
+                  <span>FINALS · {EVENT_FINAL_DATE_LABEL.toUpperCase()} · SLTC PADUKKA</span>
                 </div>
               </div>
 

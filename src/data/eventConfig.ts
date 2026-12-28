@@ -344,40 +344,20 @@ const firstMilestone = EVENT_MILESTONES[0]!;
 const finalMilestone =
   EVENT_MILESTONES.find((m) => m.isFinal) ??
   EVENT_MILESTONES[EVENT_MILESTONES.length - 1]!;
-const phase1Milestone = EVENT_MILESTONES.find(
-  (m) => m.id === "phase-1-agent-forge"
-);
-const phase2Milestone = EVENT_MILESTONES.find(
-  (m) => m.id === "phase-2-agentpulse"
-);
-const workshopMilestones = EVENT_MILESTONES.filter((m) =>
-  m.id.startsWith("agentxplore-")
-);
 
 export const EVENT_START_ISO = firstMilestone.startAt;
 export const EVENT_END_ISO = finalMilestone.endAt;
 export const EVENT_FINAL_TARGET_ISO = finalMilestone.startAt;
 export const EVENT_FINAL_DATE_LABEL = formatColomboDateShort(finalMilestone.startAt);
 export const EVENT_FINAL_VENUE = finalMilestone.venue;
-export const EVENT_PHASE1_DEADLINE_LONG = phase1Milestone
-  ? formatColomboDateLong(phase1Milestone.endAt)
-  : "22 January 2027";
 
 export const FAQ_TIMELINE_LINES: readonly string[] = [
-  `Registrations: ${firstMilestone.dateRangeLabel} (${firstMilestone.venuePill}).`,
-  `AgentXplore Workshops: ${workshopMilestones
-    .map((m) => formatColomboDateShort(m.startAt))
-    .join(", ")} (Quiz-Prep Webinar on ${
-    workshopMilestones[workshopMilestones.length - 1]
-      ? formatColomboDateShort(
-          workshopMilestones[workshopMilestones.length - 1]!.startAt
-        )
-      : "30 Jan 2027"
-  }, Zoom).`,
-  `${phase1Milestone ? `Phase 1 (Agent Forge): ${phase1Milestone.dateRangeLabel}` : "Phase 1 (Agent Forge)"} & ${
-    phase2Milestone ? `Phase 2 (AgentPulse): ${phase2Milestone.dateRangeLabel}` : "Phase 2 (AgentPulse)"
-  }.`,
-  `Phase 3 (Agentrix Hackathon & Closing): ${finalMilestone.dateRangeLabel} (${finalMilestone.venue}).`,
+  "Registrations: Female STEM/IT undergraduates register in teams of three from the same university; workshops are open to both male and female undergraduates.",
+  "AgentXplore Workshops: Guided online learning sessions covering AI agent foundations, building and testing workflows, and quiz preparation.",
+  "Phase 1 (Agent Forge): Preliminary online challenge where teams build and submit a beginner-level AI agent.",
+  "Phase 2 (AgentPulse): Online quiz evaluating algorithmic thinking, logical reasoning, mathematical aptitude, and AI-driven decision-making.",
+  "Phase 3 (Agentrix): In-person final hackathon and closing ceremony where shortlisted finalists build and pitch sustainability solutions.",
+  "Latest dates, times, and session details are always kept up to date in the Roadmap above.",
 ];
 
 const ORDINAL_WORDS: Record<number, string> = {

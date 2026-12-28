@@ -2,21 +2,11 @@ import type { EmphasisRule } from "@/components/sections/RichText";
 import type { FaqData } from "@/types/site";
 import {
   EVENT_FINAL_VENUE,
-  EVENT_MILESTONES,
-  EVENT_PHASE1_DEADLINE_LONG,
   EVENT_PRIZES,
   FAQ_TIMELINE_LINES,
-  formatColomboDateShort,
 } from "./eventConfig";
 
 const PRIZE_TEXT = EVENT_PRIZES.map((p) => `${p.place} (${p.amount})`).join(", ");
-const firstMilestone = EVENT_MILESTONES[0];
-const finalMilestone = EVENT_MILESTONES.find((m) => m.isFinal);
-const phase1Milestone = EVENT_MILESTONES.find((m) => m.id === "phase-1-agent-forge");
-const phase2Milestone = EVENT_MILESTONES.find((m) => m.id === "phase-2-agentpulse");
-const workshopDates = EVENT_MILESTONES.filter((m) => m.id.startsWith("agentxplore-"))
-  .map((m) => formatColomboDateShort(m.startAt))
-  .join(", ");
 
 export const FAQ_EMPHASIS_RULES: readonly EmphasisRule[] = [
   { phrase: "InspiHER{Tech} V5.0", tone: "strong" },
@@ -36,18 +26,12 @@ export const FAQ_EMPHASIS_RULES: readonly EmphasisRule[] = [
   { phrase: "AgentXplore Workshops:", tone: "strong" },
   { phrase: "Phase 1 (Agent Forge):", tone: "strong" },
   { phrase: "Phase 2 (AgentPulse):", tone: "strong" },
-  { phrase: "Phase 3 (Agentrix Hackathon & Closing):", tone: "strong" },
-  ...(firstMilestone ? [{ phrase: firstMilestone.dateRangeLabel, tone: "em" as const }] : []),
-  ...(workshopDates ? [{ phrase: workshopDates, tone: "em" as const }] : []),
-  ...(phase1Milestone ? [{ phrase: phase1Milestone.dateRangeLabel, tone: "em" as const }] : []),
-  ...(phase2Milestone ? [{ phrase: phase2Milestone.dateRangeLabel, tone: "em" as const }] : []),
-  ...(finalMilestone ? [{ phrase: finalMilestone.dateRangeLabel, tone: "em" as const }] : []),
-  { phrase: "Zoom", tone: "em" },
+  { phrase: "Phase 3 (Agentrix):", tone: "strong" },
+  { phrase: "Roadmap", tone: "em" },
   { phrase: "Phase 1 (InspiHER{Agent Forge})", tone: "strong" },
   { phrase: "Phase 2 (InspiHER{AgentPulse})", tone: "strong" },
   { phrase: "Phase 3 (InspiHER{Agentrix})", tone: "strong" },
-  { phrase: EVENT_PHASE1_DEADLINE_LONG, tone: "strong" },
-  { phrase: "To be announced", tone: "em" },
+  { phrase: "to be announced", tone: "em" },
   ...EVENT_PRIZES.map(
     (p): EmphasisRule => ({
       phrase: `${p.place} (${p.amount})`,
@@ -82,7 +66,8 @@ export const FAQ_DATA: FaqData = {
     },
     {
       question: "What are the Phase 1 submission details and Phase 2 quiz format?",
-      answer: `For Phase 1 (InspiHER{Agent Forge}), submissions close on ${EVENT_PHASE1_DEADLINE_LONG}. Exact submission time, submission requirements, judging criteria, and shortlisted team count: To be announced. For Phase 2 (InspiHER{AgentPulse}), the quiz covers algorithmic thinking, logical reasoning, mathematical aptitude, and AI-driven decision-making. Exact quiz format: To be announced.`,
+      answer:
+        "For Phase 1 (InspiHER{Agent Forge}), exact challenge details, submission platform, schedule, judging criteria, and shortlisted team count are to be announced. For Phase 2 (InspiHER{AgentPulse}), the quiz covers algorithmic thinking, logical reasoning, mathematical aptitude, and AI-driven decision-making — the exact quiz platform and format are to be announced. Check the Roadmap for the latest deadlines.",
     },
     {
       question: "What are the prizes and what should finalists bring?",
