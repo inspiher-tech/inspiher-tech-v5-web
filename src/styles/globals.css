@@ -496,9 +496,14 @@ h3 {
 
 .bgword {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   top: calc(var(--nav) + 1svh);
-  translate: -50% 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
   font: 400 clamp(4rem, 9vw, 11rem) / 1 var(--display);
   color: transparent;
   -webkit-text-stroke: 1px rgba(201, 167, 245, 0.3);

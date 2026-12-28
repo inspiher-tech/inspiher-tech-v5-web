@@ -385,6 +385,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               start: "top bottom",
               end: "bottom top",
               scrub: 0.8,
+              invalidateOnRefresh: true,
             },
           });
 
@@ -414,7 +415,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         document.querySelectorAll<HTMLElement>(".bgword").forEach((word) => {
           const sec = word.closest("section");
           if (sec) {
-            drift(word, { y: 90 }, { y: -40 }, sec);
+            drift(
+              word,
+              { x: 0, y: 90, force3D: true },
+              { x: 0, y: -40, force3D: true },
+              sec
+            );
           }
         });
 
