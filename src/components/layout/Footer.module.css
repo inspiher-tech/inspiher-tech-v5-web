@@ -517,14 +517,14 @@
     background-size: 100% 12.5%, 8.333% 100%;
     background-position: 0 0;
     -webkit-mask-image:
-      radial-gradient(64% 58% at 50% 44%, rgba(0, 0, 0, 0.9), transparent 95%),
-      linear-gradient(180deg, transparent 0%, #000 18%, #000 62%, transparent 80%);
+      radial-gradient(64% 58% at 50% 44%, #000, transparent 95%),
+      linear-gradient(180deg, transparent 0%, #000 18%, #000 60%, transparent 78%);
     -webkit-mask-composite: source-in;
     mask-image:
-      radial-gradient(64% 58% at 50% 44%, rgba(0, 0, 0, 0.9), transparent 95%),
-      linear-gradient(180deg, transparent 0%, #000 18%, #000 62%, transparent 80%);
+      radial-gradient(64% 58% at 50% 44%, #000, transparent 95%),
+      linear-gradient(180deg, transparent 0%, #000 18%, #000 60%, transparent 78%);
     mask-composite: intersect;
-    opacity: 0.42;
+    opacity: 0.62;
   }
 
   .editorialStage {
