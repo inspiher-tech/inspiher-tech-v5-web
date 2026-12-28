@@ -145,6 +145,19 @@ function serializeJsonLd(data: Record<string, unknown>): string {
 
 export default function HomePage() {
   const pastEvents = resolvePastEvents(PAST_EVENTS_ITEMS);
+  const preloadAssets = [
+    SITE_CONFIG.logoSrc,
+    HERO_DATA.organizerLogoSrc,
+    HERO_DATA.portrait.bustSrc,
+    HERO_DATA.portrait.mobileChestSrc,
+    HERO_DATA.portrait.depthSrc,
+    HERO_DATA.portrait.lidsSrc,
+    HERO_DATA.portrait.lashSrc,
+    GUIDELINES_DATA.imageSrc,
+    ...pastEvents
+      .filter((item) => item.hasImage && item.resolvedSrc)
+      .map((item) => item.resolvedSrc as string),
+  ];
 
   return (
     <SiteExperienceProvider>
@@ -158,7 +171,10 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(EVENT_JSON_LD) }}
       />
-      <Preloader logoSrc={SITE_CONFIG.logoSrc} />
+      <Preloader
+        logoSrc={SITE_CONFIG.logoSrc}
+        preloadAssets={preloadAssets}
+      />
       <SkipLink href={SITE_CONFIG.skipHref} label={SITE_CONFIG.skipLabel} />
       <Navbar
         logoSrc={SITE_CONFIG.logoSrc}

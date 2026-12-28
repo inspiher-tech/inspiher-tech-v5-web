@@ -22,7 +22,7 @@ export function GuidelinesSection({ data }: GuidelinesSectionProps) {
             alt={data.imageAlt}
             width={data.imageWidth}
             height={data.imageHeight}
-            loading="lazy"
+            loading="eager"
             decoding="async"
             data-guide-dragon
           />

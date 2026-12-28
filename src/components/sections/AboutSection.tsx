@@ -95,7 +95,7 @@ export function AboutSection({ data, bustSrc }: AboutSectionProps) {
           <div className="stick">
             <span className="bgword">{data.dockBgWord}</span>
             <div className="anchor" data-anchor="about">
-              <img data-bust src={bustSrc} alt="" loading="lazy" decoding="async" />
+              <img data-bust src={bustSrc} alt="" loading="eager" decoding="async" />
             </div>
           </div>
         </div>

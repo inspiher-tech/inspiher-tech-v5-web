@@ -56,7 +56,7 @@ function PastEventVisual({
           className={styles.cardMedia}
           src={item.resolvedSrc}
           alt={item.alt}
-          loading="lazy"
+          loading="eager"
           decoding="async"
           draggable={false}
           onError={onError}

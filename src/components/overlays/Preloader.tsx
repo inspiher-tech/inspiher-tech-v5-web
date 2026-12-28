@@ -7,6 +7,7 @@ import styles from "./Preloader.module.css";
 
 interface PreloaderProps {
   logoSrc: string;
+  preloadAssets?: readonly string[];
 }
 
 const STRIP_EXIT_DELAYS = [18, 124, 52, 166, 84, 142, 6, 108, 64, 154] as const;
@@ -14,8 +15,36 @@ const WORDMARK_CHARS = Array.from("INSPIHER{TECH}");
 
 type PreloaderPhase = "loading" | "exiting" | "removed";
 
-export function Preloader({ logoSrc }: PreloaderProps) {
-  void logoSrc;
+function preloadImageAsset(src: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const img = new Image();
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    img.decoding = "async";
+    img.onload = () => {
+      if (typeof img.decode === "function") {
+        img.decode().catch(() => undefined).finally(done);
+      } else {
+        done();
+      }
+    };
+    img.onerror = done;
+    img.src = src;
+    if (img.complete) {
+      if (typeof img.decode === "function") {
+        img.decode().catch(() => undefined).finally(done);
+      } else {
+        done();
+      }
+    }
+  });
+}
+
+export function Preloader({ logoSrc, preloadAssets = [] }: PreloaderProps) {
   const { onPreloaderStart } = useSiteExperience();
   const [phase, setPhase] = useState<PreloaderPhase>("loading");
   const [scale, setScale] = useState(0);
@@ -66,49 +95,74 @@ export function Preloader({ logoSrc }: PreloaderProps) {
       };
     }
 
-    const startTime = performance.now();
+    const uniqueAssets = Array.from(new Set([logoSrc, ...preloadAssets].filter(Boolean)));
+    const totalUnits = uniqueAssets.length + 2; // images + fonts + window load
+    let loadedUnits = 0;
+    let displayedScale = 0;
     let barFinishing = false;
+    const startTime = performance.now();
 
-    const sweep = () => {
-      if (cancelled || completedRef.current || barFinishing) return;
-      const t = Math.min(1, (performance.now() - startTime) / 520);
-      const eased = 1 - Math.pow(1 - t, 2.2);
-      setScale(eased * 0.8);
-      if (t < 1) {
-        rafId = window.requestAnimationFrame(sweep);
-      }
+    const markLoaded = () => {
+      loadedUnits = Math.min(totalUnits, loadedUnits + 1);
     };
-    rafId = window.requestAnimationFrame(sweep);
+
+    const tickProgress = () => {
+      if (cancelled || completedRef.current || barFinishing) return;
+      const elapsedRatio = Math.min(1, (performance.now() - startTime) / 700);
+      const assetRatio = totalUnits > 0 ? loadedUnits / totalUnits : 1;
+      const targetScale = Math.min(0.92, Math.max(elapsedRatio * 0.35, assetRatio * 0.92));
+      displayedScale += (targetScale - displayedScale) * 0.16;
+      setScale(displayedScale);
+      rafId = window.requestAnimationFrame(tickProgress);
+    };
+    rafId = window.requestAnimationFrame(tickProgress);
 
     const loadPromise = new Promise<void>((resolve) => {
       if (document.readyState === "complete") {
+        markLoaded();
         resolve();
       } else {
-        window.addEventListener("load", () => resolve(), { once: true });
+        window.addEventListener(
+          "load",
+          () => {
+            markLoaded();
+            resolve();
+          },
+          { once: true }
+        );
       }
     });
 
     const fontsPromise = document.fonts
       ? Promise.all([
-        document.fonts.load('400 40px "Silkscreen"').catch(() => undefined),
-        document.fonts.ready,
-      ])
-      : Promise.resolve();
+          document.fonts.load('400 40px "Silkscreen"').catch(() => undefined),
+          document.fonts.load('400 100px "Shock"').catch(() => undefined),
+          document.fonts.ready,
+        ]).then(() => {
+          markLoaded();
+        })
+      : Promise.resolve().then(() => {
+          markLoaded();
+        });
+
+    const assetsPromise = Promise.all(
+      uniqueAssets.map((src) => preloadImageAsset(src).then(markLoaded))
+    );
 
     const minDurationPromise = new Promise<void>((resolve) => {
       minDurationTimerId = window.setTimeout(resolve, 740);
     });
 
     const readyRace = Promise.race([
-      Promise.all([fontsPromise, loadPromise]),
+      Promise.all([fontsPromise, loadPromise, assetsPromise]),
       new Promise<void>((resolve) => {
-        readyTimeoutId = window.setTimeout(resolve, 2200);
+        readyTimeoutId = window.setTimeout(resolve, 4200);
       }),
     ]);
 
     failsafeTimerId = window.setTimeout(() => {
       leavePre();
-    }, 4500);
+    }, 5500);
 
     Promise.all([readyRace, minDurationPromise]).then(() => {
       if (cancelled || completedRef.current) return;
@@ -118,11 +172,12 @@ export function Preloader({ logoSrc }: PreloaderProps) {
         rafId = 0;
       }
 
+      const startValue = displayedScale;
       const finishStart = performance.now();
       const finishBar = () => {
         if (cancelled || completedRef.current) return;
         const t = Math.min(1, (performance.now() - finishStart) / 90);
-        setScale(0.8 + t * 0.2);
+        setScale(startValue + (1 - startValue) * t);
         if (t < 1) {
           finishRafId = window.requestAnimationFrame(finishBar);
         } else {
@@ -142,7 +197,7 @@ export function Preloader({ logoSrc }: PreloaderProps) {
       if (minDurationTimerId !== null) window.clearTimeout(minDurationTimerId);
       if (failsafeTimerId !== null) window.clearTimeout(failsafeTimerId);
     };
-  }, [onPreloaderStart]);
+  }, [logoSrc, preloadAssets, onPreloaderStart]);
 
   if (phase === "removed") {
     return null;
