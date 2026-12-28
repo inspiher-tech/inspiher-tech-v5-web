@@ -21,7 +21,7 @@
 
 :root {
   --midnight: #1b0a2e;
-  --ink0: #0f051c;
+  --ink0: #070210;
   --electric: #7226ff;
   --orchid: #f042ff;
   --lavender: #c9a7f5;
@@ -299,7 +299,13 @@ html:not(.js) [data-speak] {
 }
 
 .alt {
-  background: linear-gradient(180deg, var(--ink0), var(--midnight) 18%, var(--midnight) 82%, var(--ink0));
+  background: linear-gradient(
+    180deg,
+    var(--ink0) 0%,
+    #0a0316 20%,
+    #0a0316 80%,
+    var(--ink0) 100%
+  );
 }
 
 .cta-faq-stage {
@@ -312,7 +318,7 @@ html:not(.js) [data-speak] {
 .page-curtain {
   position: relative;
   z-index: 20;
-  background: linear-gradient(180deg, var(--ink0) 0%, var(--ink0) 94%, #080312 100%);
+  background: linear-gradient(180deg, var(--ink0) 0%, var(--ink0) 94%, #05010c 100%);
   box-shadow: 0 28px 80px -12px rgba(4, 1, 12, 0.96);
   border-bottom: 1px solid rgba(216, 180, 254, 0.14);
 }

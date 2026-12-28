@@ -138,13 +138,32 @@
   margin-top: clamp(22px, 3.8svh, 36px);
 }
 
-.eyebrow {
-  display: block;
-  margin-bottom: clamp(10px, 1.8svh, 16px);
+.eyebrowRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: clamp(12px, 2svh, 18px);
+}
+
+.eyebrowBrand {
   font: 400 0.68rem / 1 var(--mono);
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(226, 206, 255, 0.72);
+  color: rgba(226, 206, 255, 0.78);
+}
+
+.versionPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(105deg, var(--electric), var(--orchid));
+  font: 700 0.66rem / 1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffffff;
+  box-shadow: 0 0 18px -2px rgba(240, 66, 255, 0.42);
 }
 
 .statement {
@@ -397,7 +416,7 @@
       calc(16px + env(safe-area-inset-bottom));
   }
 
-  .eyebrow {
+  .eyebrowRow {
     margin-bottom: 8px;
   }
 
@@ -471,9 +490,14 @@
     margin-top: 0;
   }
 
-  .eyebrow {
+  .eyebrowBrand {
     font-size: 0.72rem;
     letter-spacing: 0.18em;
+  }
+
+  .versionPill {
+    font-size: 0.7rem;
+    padding: 3px 11px;
   }
 
   .statement {
@@ -657,12 +681,8 @@
   align-items: center;
   width: max-content;
   will-change: transform;
-  animation: footerWordmarkDrift 34s linear infinite;
-}
-
-.footer:hover .megaTrack,
-.megaViewport:hover .megaTrack {
-  animation-play-state: paused;
+  backface-visibility: hidden;
+  animation: footerWordmarkDrift 28s linear infinite;
 }
 
 @keyframes footerWordmarkDrift {
@@ -686,7 +706,7 @@
   display: inline-block;
   white-space: nowrap;
   text-transform: uppercase;
-  font: 400 clamp(3.35rem, 10.6vw, 10.8rem) / 0.94 var(--display);
+  font: 400 clamp(4.1rem, 13.2vw, 13.2rem) / 0.92 var(--display);
   letter-spacing: 0.055em;
   background: linear-gradient(
     180deg,
@@ -703,14 +723,14 @@
 
 @media (max-width: 899px) and (max-height: 700px) {
   .megaWordmark {
-    font-size: 3.1rem;
+    font-size: 3.6rem;
     letter-spacing: 0.05em;
   }
 }
 
 @media (min-width: 900px) {
   .megaWordmark {
-    letter-spacing: 0.045em;
+    letter-spacing: 0.048em;
   }
 }
 

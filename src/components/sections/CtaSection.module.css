@@ -21,8 +21,8 @@
   justify-content: center;
   align-items: center;
   padding-block: calc(var(--nav) + clamp(24px, 4svh, 52px)) clamp(40px, 6svh, 72px);
-  background: radial-gradient(62% 72% at 50% 104%, rgba(114, 38, 255, 0.34), rgba(74, 26, 122, 0.16) 46%, transparent 74%),
-    radial-gradient(88% 82% at 50% 95%, rgba(74, 26, 122, 0.42), var(--midnight) 58%, var(--ink0) 92%);
+  background: radial-gradient(60% 68% at 50% 104%, rgba(114, 38, 255, 0.24), rgba(56, 20, 118, 0.1) 46%, transparent 74%),
+    linear-gradient(180deg, var(--ink0) 0%, #0a0316 54%, var(--ink0) 100%);
   transform-origin: 50% 46%;
   will-change: transform, opacity;
 }

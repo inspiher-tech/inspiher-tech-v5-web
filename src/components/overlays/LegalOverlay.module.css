@@ -1,71 +1,178 @@
+/* Apple-grade backdrop scrim */
 .legalpage {
   position: fixed;
   inset: 0;
   z-index: 210;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: radial-gradient(70% 60% at 85% 0, rgba(114, 38, 255, 0.28), transparent 70%),
-    var(--ink0);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+  background: rgba(3, 1, 8, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
   opacity: 0;
   visibility: hidden;
-  translate: 0 24px;
-  transition: opacity 0.45s, translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s 0.6s;
+  pointer-events: none;
+  transition:
+    opacity 0.36s cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s 0.38s;
 }
 
 .legalpage[hidden] {
-  display: block;
+  display: none;
 }
 
 .on {
   opacity: 1;
   visibility: visible;
-  translate: 0 0;
-  transition: opacity 0.45s, translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  pointer-events: auto;
+  transition:
+    opacity 0.38s cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s 0s;
 }
 
-.lpIn {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: clamp(20px, 4vw, 48px) var(--pad) calc(60px + env(safe-area-inset-bottom));
+/* Dedicated scrollable Apple dark-glass sheet */
+.lpSheet {
+  position: relative;
+  width: 100%;
+  height: calc(100dvh - 16px);
+  max-height: calc(100dvh - 16px);
+  border-radius: 26px 26px 0 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(182, 109, 255, 0.34) transparent;
+  background:
+    radial-gradient(72% 48% at 88% 0%, rgba(114, 38, 255, 0.16), transparent 68%),
+    #070210;
+  border: 1px solid rgba(216, 180, 254, 0.16);
+  border-bottom: 0;
+  box-shadow:
+    0 -24px 80px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  transform: translate3d(0, 44px, 0) scale(0.975);
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+  transition:
+    transform 0.38s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.28s ease;
 }
 
+.lpSheet::-webkit-scrollbar {
+  width: 8px;
+}
+
+.lpSheet::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lpSheet::-webkit-scrollbar-thumb {
+  background: rgba(182, 109, 255, 0.32);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.lpSheet::-webkit-scrollbar-thumb:hover {
+  background: rgba(216, 180, 254, 0.5);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.on .lpSheet {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform 0.52s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sheetHandle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(226, 206, 255, 0.24);
+  margin: 10px auto 2px;
+}
+
+/* Sticky frosted sheet header */
 .lpHead {
+  position: sticky;
+  top: 0;
+  z-index: 12;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 48px;
-  margin-bottom: clamp(36px, 7vw, 90px);
+  min-height: 60px;
+  padding: 12px clamp(18px, 3.6vw, 44px);
+  background: rgba(7, 2, 16, 0.82);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(216, 180, 254, 0.1);
+}
+
+.lpTabs {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border: 1px solid rgba(216, 180, 254, 0.2);
+  border-radius: 999px;
+  background: rgba(74, 26, 122, 0.28);
+}
+
+.lpBadge {
+  font: 600 0.72rem / 1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lilac);
 }
 
 .lpX {
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  border: 1px solid var(--line);
-  background: rgba(74, 26, 122, 0.3);
+  border: 1px solid rgba(216, 180, 254, 0.22);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--soft);
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background 0.25s, rotate 0.4s;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.lpX:hover {
-  background: rgba(114, 38, 255, 0.4);
-  rotate: 90deg;
+.lpX:hover,
+.lpX:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(226, 206, 255, 0.45);
+  transform: rotate(90deg);
 }
 
 .lpX svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
   stroke-linecap: round;
 }
 
+.lpIn {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 44px) clamp(18px, 3.6vw, 44px) calc(64px + env(safe-area-inset-bottom));
+}
+
 .lpTitle {
-  font: 700 clamp(2.4rem, 1rem + 5vw, 5.6rem) / 1 var(--head);
+  font: 700 clamp(2.2rem, 1rem + 4.4vw, 4.9rem) / 1 var(--head);
   text-transform: uppercase;
   text-wrap: balance;
 }
@@ -75,119 +182,19 @@
   color: var(--orchid);
 }
 
-.lpSec {
-  margin-top: clamp(40px, 6vw, 76px);
-}
-
-.lpSec h3 {
-  font: var(--t-label) var(--mono);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--orchid);
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.lpList > div {
-  display: grid;
-  gap: 4px 28px;
-  padding: 18px 0;
-  border-bottom: 1px solid rgba(216, 180, 254, 0.1);
-}
-
-@media (min-width: 720px) {
-  .lpList > div {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  }
-}
-
-.lpList dt {
-  font: var(--t-label) var(--mono);
-  letter-spacing: 0.1em;
-  color: var(--mute);
-  text-transform: uppercase;
-  line-height: 1.7;
-}
-
-.lpList dd {
-  color: var(--soft);
-  font-size: var(--t-body);
-  overflow-wrap: break-word;
-}
-
-.lpFoot {
-  margin-top: 36px;
-  color: var(--mute);
-  font: var(--t-label) / 1.8 var(--mono);
-  overflow-wrap: anywhere;
-}
-
-.lpFoot a {
-  color: var(--lilac);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .legalpage,
-  .on {
-    transition: none;
-    translate: none;
-  }
-}
-
-.lpTabs {
-  display: inline-flex;
-  padding: 4px;
-  gap: 4px;
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  background: rgba(74, 26, 122, 0.28);
-}
-
-.lpTabs button {
-  min-height: 40px;
-  padding: 0 clamp(14px, 3vw, 22px);
-  border-radius: 99px;
-  border: 0;
-  background: none;
-  color: var(--lilac);
-  font: 500 0.875rem / 1 var(--body);
-  cursor: pointer;
-  transition: background 0.3s, color 0.3s;
-}
-
-.lpTabs button[aria-selected="true"] {
-  background: linear-gradient(105deg, var(--electric), var(--orchid));
-  color: #fff;
-}
-
-.lpPan[hidden] {
-  display: none;
-}
-
 .lpPan {
-  animation: lpin 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: lpin 0.48s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @keyframes lpin {
   from {
     opacity: 0;
-    translate: 0 14px;
+    transform: translate3d(0, 14px, 0);
   }
 }
 
-.lpLink {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--lilac);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
 .lpMeta {
-  margin-top: 18px;
+  margin-top: 16px;
   color: var(--mute);
   font: var(--t-label) / 1.7 var(--mono);
   letter-spacing: 0.06em;
@@ -195,16 +202,16 @@
 
 .lpGlance {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 12px;
-  margin-top: clamp(26px, 4vw, 44px);
+  margin-top: clamp(24px, 4vw, 40px);
 }
 
 .lpGlance div {
   padding: 18px;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(216, 180, 254, 0.14);
   border-radius: 18px;
-  background: linear-gradient(155deg, rgba(74, 26, 122, 0.5), rgba(27, 10, 46, 0.8));
+  background: linear-gradient(155deg, rgba(44, 16, 78, 0.36), rgba(14, 5, 26, 0.85));
 }
 
 .lpGlance b {
@@ -226,8 +233,8 @@
 
 .lpCols {
   display: grid;
-  gap: clamp(28px, 4vw, 64px);
-  margin-top: clamp(34px, 5vw, 70px);
+  gap: clamp(28px, 4vw, 60px);
+  margin-top: clamp(32px, 5vw, 60px);
 }
 
 .lpToc {
@@ -235,6 +242,28 @@
 }
 
 @media (min-width: 900px) {
+  .legalpage {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .lpSheet {
+    max-width: 1120px;
+    height: min(92dvh, 920px);
+    max-height: calc(100dvh - 48px);
+    border-radius: 28px;
+    border-bottom: 1px solid rgba(216, 180, 254, 0.16);
+    box-shadow:
+      0 36px 120px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    transform: translate3d(0, 28px, 0) scale(0.96);
+    transform-origin: 50% 45%;
+  }
+
+  .sheetHandle {
+    display: none;
+  }
+
   .lpCols {
     grid-template-columns: 220px minmax(0, 1fr);
   }
@@ -242,13 +271,12 @@
   .lpToc {
     display: block;
     position: sticky;
-    top: 20px;
+    top: 96px;
     align-self: start;
   }
 
   .lpToc ol {
     list-style: none;
-    counter-reset: t;
     border-left: 1px solid var(--line);
   }
 
@@ -265,7 +293,7 @@
     color: var(--mute);
     font: var(--t-small) / 1.35 var(--body);
     cursor: pointer;
-    transition: color 0.25s, border-color 0.25s;
+    transition: color 0.25s ease, border-color 0.25s ease;
   }
 
   .lpToc button:hover {
@@ -281,7 +309,7 @@
 .lpDoc section {
   padding: clamp(22px, 3vw, 34px) 0;
   border-bottom: 1px solid rgba(216, 180, 254, 0.1);
-  scroll-margin-top: 16px;
+  scroll-margin-top: 92px;
 }
 
 .lpDoc section:first-child {
@@ -292,7 +320,7 @@
   display: flex;
   align-items: baseline;
   gap: 14px;
-  font: 700 clamp(1.5rem, 1.1rem + 1vw, 2.1rem) / 1.1 var(--head);
+  font: 700 clamp(1.45rem, 1.1rem + 0.9vw, 2rem) / 1.1 var(--head);
   text-transform: uppercase;
   margin-bottom: 14px;
 }
@@ -309,7 +337,7 @@
 .lpDoc li {
   color: var(--lilac);
   font-size: var(--t-small);
-  line-height: 1.7;
+  line-height: 1.72;
   max-width: 68ch;
   overflow-wrap: break-word;
 }
@@ -350,6 +378,18 @@
   color: var(--soft);
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: rgba(216, 180, 254, 0.4);
+  text-decoration-color: rgba(216, 180, 254, 0.42);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .legalpage,
+  .on,
+  .lpSheet,
+  .on .lpSheet,
+  .lpPan,
+  .lpX {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}

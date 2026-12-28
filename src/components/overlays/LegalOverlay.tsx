@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { CloseIcon } from "@/components/layout/Icons";
 import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -32,45 +32,91 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
   const { activeLegalTab, closeLegal, isReducedMotion } = useSiteExperience();
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const scrollRafRef = useRef<number>(0);
+  const activeTocIdRef = useRef("p1");
 
-  const [entered, setEntered] = useState(false);
+  const [isRendered, setIsRendered] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
   const [activeTocId, setActiveTocId] = useState("p1");
 
   const isOpen = activeLegalTab !== null;
-  const isVisible = isOpen && entered;
-  const isHidden = !isOpen && !entered;
 
   useFocusTrap(dialogRef, isOpen);
   useKeydown("Escape", () => closeLegal(), isOpen);
 
   useEffect(() => {
     if (isOpen) {
-      if (dialogRef.current) {
-        dialogRef.current.scrollTop = 0;
-      }
-      const raf = window.requestAnimationFrame(() => {
-        setEntered(true);
-        closeBtnRef.current?.focus({ preventScroll: true });
+      let openRaf = 0;
+      const mountRaf = window.requestAnimationFrame(() => {
+        setIsRendered(true);
+        if (sheetRef.current) {
+          sheetRef.current.scrollTop = 0;
+        }
+        activeTocIdRef.current = "p1";
+        setActiveTocId("p1");
+
+        // Double rAF ensures closed transform paints before animating open
+        openRaf = window.requestAnimationFrame(() => {
+          setIsVisible(true);
+          closeBtnRef.current?.focus({ preventScroll: true });
+        });
       });
-      return () => window.cancelAnimationFrame(raf);
+
+      return () => {
+        window.cancelAnimationFrame(mountRaf);
+        if (openRaf) {
+          window.cancelAnimationFrame(openRaf);
+        }
+      };
     }
 
-    const delay = isReducedMotion ? 0 : 620;
+    const closeRaf = window.requestAnimationFrame(() => {
+      setIsVisible(false);
+    });
+    const delay = isReducedMotion ? 0 : 420;
     const timer = window.setTimeout(() => {
-      setEntered(false);
+      setIsRendered(false);
     }, delay);
-    return () => window.clearTimeout(timer);
+
+    return () => {
+      window.cancelAnimationFrame(closeRaf);
+      window.clearTimeout(timer);
+    };
   }, [isOpen, activeLegalTab, isReducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
+
+  const handleBackdropClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (event.target === dialogRef.current) {
+        closeLegal();
+      }
+    },
+    [closeLegal]
+  );
 
   const scrollToSection = useCallback(
     (sectionId: string) => {
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const target = dialog.querySelector<HTMLElement>(`#${sectionId}`);
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const target = sheet.querySelector<HTMLElement>(`#${sectionId}`);
       if (!target) return;
-      dialog.scrollTo({
-        top: target.getBoundingClientRect().top + dialog.scrollTop - 16,
+      const headerH = 84;
+      const targetTop =
+        target.getBoundingClientRect().top -
+        sheet.getBoundingClientRect().top +
+        sheet.scrollTop -
+        headerH;
+      sheet.scrollTo({
+        top: Math.max(0, targetTop),
         behavior: isReducedMotion ? "auto" : "smooth",
       });
     },
@@ -78,17 +124,28 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
   );
 
   const handleScroll = useCallback(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (scrollRafRef.current) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = 0;
+      const sheet = sheetRef.current;
+      if (!sheet) return;
 
-    let currentId = "p1";
-    const sections = dialog.querySelectorAll<HTMLElement>("[data-privacy-sec]");
-    sections.forEach((section) => {
-      if (section.getBoundingClientRect().top < window.innerHeight * 0.35) {
-        currentId = section.id;
+      const sheetTop = sheet.getBoundingClientRect().top;
+      const threshold = sheetTop + Math.min(220, sheet.clientHeight * 0.34);
+
+      let currentId = "p1";
+      const sections = sheet.querySelectorAll<HTMLElement>("[data-privacy-sec]");
+      sections.forEach((section) => {
+        if (section.getBoundingClientRect().top <= threshold) {
+          currentId = section.id;
+        }
+      });
+
+      if (currentId !== activeTocIdRef.current) {
+        activeTocIdRef.current = currentId;
+        setActiveTocId(currentId);
       }
     });
-    setActiveTocId(currentId);
   }, []);
 
   return (
@@ -99,23 +156,26 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="lp-t"
-      hidden={isHidden}
+      hidden={!isRendered}
       tabIndex={-1}
-      onScroll={handleScroll}
+      data-lenis-prevent=""
+      data-lenis-prevent-wheel=""
+      data-lenis-prevent-touch=""
+      onClick={handleBackdropClick}
     >
-      <div className={styles.lpIn}>
+      <div
+        ref={sheetRef}
+        className={styles.lpSheet}
+        data-lenis-prevent=""
+        data-lenis-prevent-wheel=""
+        data-lenis-prevent-touch=""
+        onScroll={handleScroll}
+      >
+        <div className={styles.sheetHandle} aria-hidden="true" />
+
         <header className={styles.lpHead}>
           <div className={styles.lpTabs}>
-            <span
-              style={{
-                font: "600 0.78rem / 1 var(--mono)",
-                letterSpacing: "0.14em",
-                textTransform: "uppercase",
-                color: "var(--orchid)",
-              }}
-            >
-              Privacy policy
-            </span>
+            <span className={styles.lpBadge}>Privacy policy</span>
           </div>
           <button
             ref={closeBtnRef}
@@ -128,58 +188,60 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
           </button>
         </header>
 
-        <div className={styles.lpPan} id="pan-privacy">
-          <h2 className={styles.lpTitle} id="lp-t">
-            {data.privacyTitleLead} <em>{data.privacyTitleEm}</em>
-          </h2>
-          <p className={styles.lpMeta}>{data.privacyMeta}</p>
-          <div className={styles.lpGlance}>
-            {data.privacyGlance.map((item) => (
-              <div key={item.label}>
-                <b>{item.label}</b>
-                <span>{item.text}</span>
-              </div>
-            ))}
-          </div>
-          <div className={styles.lpCols}>
-            <nav className={styles.lpToc} aria-label="Privacy policy sections">
-              <ol>
-                {data.privacySections.map((sec) => (
-                  <li key={sec.id}>
-                    <button
-                      type="button"
-                      className={activeTocId === sec.id ? styles.tocOn : ""}
-                      onClick={() => scrollToSection(sec.id)}
-                    >
-                      {sec.title}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-            <div className={styles.lpDoc}>
-              {data.privacySections.map((sec) => (
-                <section key={sec.id} id={sec.id} data-privacy-sec>
-                  <h3>
-                    <i>{sec.number}</i>
-                    {sec.title}
-                  </h3>
-                  {sec.blocks.map((block, bIdx) =>
-                    block.kind === "p" ? (
-                      <p key={bIdx}>{renderRichParts(block.paragraph.parts)}</p>
-                    ) : (
-                      <ul key={bIdx}>
-                        {block.items.map((item, iIdx) => (
-                          <li key={iIdx}>
-                            {item.leadBold ? <b>{item.leadBold}</b> : null}
-                            {renderRichParts(item.parts)}
-                          </li>
-                        ))}
-                      </ul>
-                    )
-                  )}
-                </section>
+        <div className={styles.lpIn}>
+          <div className={styles.lpPan} id="pan-privacy">
+            <h2 className={styles.lpTitle} id="lp-t">
+              {data.privacyTitleLead} <em>{data.privacyTitleEm}</em>
+            </h2>
+            <p className={styles.lpMeta}>{data.privacyMeta}</p>
+            <div className={styles.lpGlance}>
+              {data.privacyGlance.map((item) => (
+                <div key={item.label}>
+                  <b>{item.label}</b>
+                  <span>{item.text}</span>
+                </div>
               ))}
+            </div>
+            <div className={styles.lpCols}>
+              <nav className={styles.lpToc} aria-label="Privacy policy sections">
+                <ol>
+                  {data.privacySections.map((sec) => (
+                    <li key={sec.id}>
+                      <button
+                        type="button"
+                        className={activeTocId === sec.id ? styles.tocOn : ""}
+                        onClick={() => scrollToSection(sec.id)}
+                      >
+                        {sec.title}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+              <div className={styles.lpDoc}>
+                {data.privacySections.map((sec) => (
+                  <section key={sec.id} id={sec.id} data-privacy-sec>
+                    <h3>
+                      <i>{sec.number}</i>
+                      {sec.title}
+                    </h3>
+                    {sec.blocks.map((block, bIdx) =>
+                      block.kind === "p" ? (
+                        <p key={bIdx}>{renderRichParts(block.paragraph.parts)}</p>
+                      ) : (
+                        <ul key={bIdx}>
+                          {block.items.map((item, iIdx) => (
+                            <li key={iIdx}>
+                              {item.leadBold ? <b>{item.leadBold}</b> : null}
+                              {renderRichParts(item.parts)}
+                            </li>
+                          ))}
+                        </ul>
+                      )
+                    )}
+                  </section>
+                ))}
+              </div>
             </div>
           </div>
         </div>
