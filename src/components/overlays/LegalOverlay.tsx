@@ -60,7 +60,7 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
     const closeRaf = window.requestAnimationFrame(() => {
       setIsVisible(false);
     });
-    const delay = isReducedMotion ? 0 : 520;
+    const delay = isReducedMotion ? 0 : 590;
     const timer = window.setTimeout(() => {
       setIsRendered(false);
     }, delay);
