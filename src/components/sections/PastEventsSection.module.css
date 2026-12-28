@@ -27,8 +27,17 @@
 }
 
 .header :global(h2.title) {
+  font-size: clamp(2.65rem, 1rem + 5.8vw, 7.6rem);
+  line-height: 0.96;
+  white-space: nowrap;
+  text-wrap: nowrap;
   text-align: center;
   margin-inline: auto;
+}
+
+.header :global(h2.title em) {
+  display: inline;
+  white-space: nowrap;
 }
 
 .subtitle {
