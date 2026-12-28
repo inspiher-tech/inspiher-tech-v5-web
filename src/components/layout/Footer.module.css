@@ -106,10 +106,6 @@
 }
 
 @media (max-aspect-ratio: 6/5) {
-  .footer {
-    padding-bottom: calc(var(--tab, 64px) + 52px + env(safe-area-inset-bottom));
-  }
-
   .fgrid :global(.link) {
     min-height: 48px;
   }
@@ -118,12 +114,6 @@
     display: flex;
     align-items: center;
     min-height: 44px;
-  }
-}
-
-@media (max-width: 1199px) {
-  .footer {
-    padding-bottom: calc(var(--tab, 64px) + 52px + env(safe-area-inset-bottom));
   }
 }
 

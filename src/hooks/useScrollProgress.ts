@@ -32,7 +32,6 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
   useEffect(() => {
     const portraitQuery = window.matchMedia(PORTRAIT_PHONE_QUERY);
     const touchOrMobileQuery = window.matchMedia(TOUCH_OR_MOBILE_QUERY);
-    let lastY = window.scrollY;
     let lastWidth = window.innerWidth;
     let rafId = 0;
     let resizeDebounceTimer: number | null = null;
@@ -86,7 +85,6 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
       const activeSectionId = resolveActiveSection(y);
 
       if (!portraitQuery.matches) {
-        lastY = y;
         if (lastProgressCss !== "0") {
           lastProgressCss = "0";
           document.documentElement.style.setProperty("--scroll-progress", "0");
@@ -121,27 +119,19 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
         );
       }
 
-      const showTabBar = y > viewportHeight * 0.7 && !isMenuOpen;
-      let nextAwayDelta: boolean | null = null;
-      if (Math.abs(y - lastY) > 6) {
-        nextAwayDelta = y > lastY && y > viewportHeight && !isMenuOpen;
-        lastY = y;
-      }
-
       setState((prev) => {
-        const nextAway = nextAwayDelta === null ? prev.isNavAway : nextAwayDelta;
         if (
           prev.scrolledPast20 === scrolledPast20 &&
-          prev.isNavAway === nextAway &&
-          prev.showTabBar === showTabBar &&
+          prev.isNavAway === false &&
+          prev.showTabBar === false &&
           prev.activeSectionId === activeSectionId
         ) {
           return prev;
         }
         return {
           scrolledPast20,
-          isNavAway: nextAway,
-          showTabBar,
+          isNavAway: false,
+          showTabBar: false,
           activeSectionId,
         };
       });
@@ -217,7 +207,7 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
       window.removeEventListener("load", onLoad);
       portraitQuery.removeEventListener("change", onLoad);
     };
-  }, [isMenuOpen]);
+  }, []);
 
   return {
     isNavSolid: isMenuOpen || state.scrolledPast20,
