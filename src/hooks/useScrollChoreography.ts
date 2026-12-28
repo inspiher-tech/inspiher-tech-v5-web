@@ -145,20 +145,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           0.3
         )
         .fromTo(
-          "[data-hero-hcopy], [data-hero-count]",
-          { y: 12, opacity: 0, force3D: true },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.82,
-            stagger: 0.065,
-            ease: "power4.out",
-            force3D: true,
-            clearProps: "transform,opacity",
-          },
-          0.3
-        )
-        .fromTo(
           "[data-hero-intro] > div",
           { y: 10, opacity: 0, force3D: true },
           {
@@ -171,6 +157,23 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           },
           0.32
         );
+
+      if (!window.matchMedia(PORTRAIT_PHONE_QUERY).matches) {
+        intro.fromTo(
+          "[data-hero-hcopy], [data-hero-count]",
+          { y: 12, opacity: 0, force3D: true },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.82,
+            stagger: 0.065,
+            ease: "power4.out",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.3
+        );
+      }
 
       introRef.current = intro;
       if (introStartedRef.current) {
@@ -576,6 +579,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
             },
           }
         );
+
+        return () => {
+          gsap.set("[data-hero-hcopy], [data-hero-count]", {
+            clearProps: "opacity,visibility,transform",
+          });
+        };
       });
 
       mm.add(`(min-aspect-ratio:6/5) and ${DESKTOP_SCRUB_QUERY}`, () => {
