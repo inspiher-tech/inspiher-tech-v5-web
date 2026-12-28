@@ -274,7 +274,7 @@ export function Footer({
         </div>
 
         {/* Monumental architectural stencil wordmark */}
-        <div className="wrap">
+        <div className={styles.megaShell}>
           <div className={styles.megaStage} aria-hidden="true" data-footer-mega>
             <div className={styles.megaGlowEcho}>
               {megaWordmark}
