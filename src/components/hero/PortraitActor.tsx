@@ -301,7 +301,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (!metrics) {
         measureMetrics();
       }
-      const m = metrics;
+      let m = metrics;
       if (!m) return;
 
       const sy = window.scrollY;
@@ -381,6 +381,14 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         lastOpacity = "";
         lastVisibility = "";
         aw = 0;
+      }
+
+      if (m.heroWidth < 10 || m.aboutWidth < 10 || m.roadWidth < 10) {
+        measureMetrics();
+        m = metrics;
+        if (!m || m.heroWidth < 10 || m.aboutWidth < 10 || m.roadWidth < 10) {
+          return;
+        }
       }
 
       const w0 = m.heroWidth;
@@ -864,7 +872,19 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       resizeObserver.observe(roadSection);
     }
 
-    document.fonts?.ready.then(measureMetrics);
+    const onScrollRefresh = () => {
+      if (disposed) return;
+      measureMetrics();
+      place();
+    };
+
+    document.fonts?.ready.then(() => {
+      if (disposed) return;
+      measureMetrics();
+      place();
+    });
+    ScrollTrigger.addEventListener("refresh", onScrollRefresh);
+    window.addEventListener("load", onScrollRefresh, { passive: true });
     wideQuery.addEventListener("change", onWideChange);
     mobileChestQuery.addEventListener("change", onWideChange);
     window.addEventListener("resize", onResize, { passive: true });
@@ -887,6 +907,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (isTouchOrMobile) {
         window.removeEventListener("scroll", onTouchScroll);
       }
+      ScrollTrigger.removeEventListener("refresh", onScrollRefresh);
+      window.removeEventListener("load", onScrollRefresh);
       wideQuery.removeEventListener("change", onWideChange);
       mobileChestQuery.removeEventListener("change", onWideChange);
       window.removeEventListener("resize", onResize);
