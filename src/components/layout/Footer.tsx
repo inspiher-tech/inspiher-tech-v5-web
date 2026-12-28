@@ -231,10 +231,20 @@ export function Footer({
             <div className={styles.editorialGrid} data-footer-editorial>
               <div className={styles.statementCol}>
                 <div className={styles.eyebrowRow}>
-                  <span className={styles.eyebrowBrand}>
-                    {megaWordmark}&#123;Tech&#125;
-                  </span>
-                  <span className={styles.versionPill}>V5.0</span>
+                  <div className={styles.eyebrowLeft}>
+                    <span className={styles.eyebrowBrand}>
+                      {megaWordmark}&#123;Tech&#125;
+                    </span>
+                    <span className={styles.versionPill}>V5.0</span>
+                  </div>
+                  <a
+                    className={styles.mobileTopLink}
+                    href="#home"
+                    aria-label="Back to top"
+                  >
+                    <span>Top</span>
+                    <ArrowUpRightIcon className={styles.mobileTopIcon} />
+                  </a>
                 </div>
                 <p className={styles.statement}>{description}</p>
                 <div className={styles.metaChip}>
@@ -242,7 +252,7 @@ export function Footer({
                   <span>FINALS · {EVENT_FINAL_DATE_LABEL.toUpperCase()} · SLTC PADUKKA</span>
                 </div>
                 {organizerLogoSrc ? (
-                  <div className={`${styles.organizerWrap} ${styles.desktopOnly}`}>
+                  <div className={styles.organizerWrap}>
                     <img
                       src={organizerLogoSrc}
                       alt={organizerLogoAlt ?? "Organizers"}
@@ -254,72 +264,7 @@ export function Footer({
                 ) : null}
               </div>
 
-              {/* Mobile-only bespoke architectural glass Bento closing card */}
-              <div className={styles.mobileBento}>
-                {organizerLogoSrc ? (
-                  <div className={styles.bentoOrgRow}>
-                    <img
-                      src={organizerLogoSrc}
-                      alt={organizerLogoAlt ?? "Organizers"}
-                      className={styles.bentoOrgLogo}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </div>
-                ) : null}
-
-                <div className={styles.bentoLocationRow}>
-                  <div className={styles.bentoLocationText}>
-                    <span className={styles.bentoLabel}>Location</span>
-                    <p className={styles.bentoAddress}>
-                      {addressLines.map((line, index) => (
-                        <span key={line}>
-                          {line}
-                          {index < addressLines.length - 1 ? <br /> : null}
-                        </span>
-                      ))}
-                    </p>
-                  </div>
-                  <a
-                    className={styles.bentoTopBtn}
-                    href="#home"
-                    aria-label="Back to top"
-                    title="Back to top"
-                  >
-                    <ArrowUpRightIcon className={styles.bentoTopIcon} />
-                    <span className={styles.bentoTopText}>Top</span>
-                  </a>
-                </div>
-
-                <a className={styles.bentoEmailRow} href={`mailto:${email}`}>
-                  <div className={styles.bentoEmailMeta}>
-                    <span className={styles.bentoLabel}>Direct Mail</span>
-                    <span className={styles.bentoEmailValue}>{email}</span>
-                  </div>
-                  <span className={styles.bentoEmailArrow} aria-hidden="true">
-                    <ArrowUpRightIcon className={styles.bentoArrowSvg} />
-                  </span>
-                </a>
-
-                <ul className={styles.bentoSocialDock} aria-label="Social links">
-                  {socials.map((item) => (
-                    <li key={item.platform} className={styles.bentoSocialCell}>
-                      <a
-                        href={item.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.bentoSocialLink}
-                        aria-label={item.label}
-                        title={item.label}
-                      >
-                        <SocialGlyph platform={item.platform} />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className={`${styles.connectCol} ${styles.desktopOnly}`}>
+              <div className={styles.connectCol}>
                 <span className={styles.colLabel}>Connect</span>
                 <ul className={styles.socialList} aria-label="Social links">
                   {socials.map((item) => (
@@ -334,13 +279,14 @@ export function Footer({
                       >
                         <SocialGlyph platform={item.platform} />
                         <span className={styles.socialLabel}>{item.label}</span>
+                        <ArrowUpRightIcon className={styles.socialArrow} />
                       </a>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className={`${styles.locationCol} ${styles.desktopOnly}`}>
+              <div className={styles.locationCol}>
                 <span className={styles.colLabel}>Location</span>
                 <p className={styles.address}>
                   {addressLines.map((line, index) => (
@@ -367,6 +313,15 @@ export function Footer({
                   </a>
                 </div>
               </div>
+
+              {/* Mobile-only full-width open editorial mail hairline row */}
+              <a className={styles.mobileMailBand} href={`mailto:${email}`}>
+                <span className={styles.mobileMailMeta}>
+                  <span className={styles.mobileMailLabel}>Contact</span>
+                  <span className={styles.mobileMailAddress}>{email}</span>
+                </span>
+                <ArrowUpRightIcon className={styles.mobileMailArrow} />
+              </a>
             </div>
           </div>
         </div>
