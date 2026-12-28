@@ -175,16 +175,18 @@ export default function HomePage() {
           data={ROADMAP_DATA}
           bustSrc={HERO_DATA.portrait.bustSrc}
         />
-        <PastEventsSection meta={PAST_EVENTS_META} items={pastEvents} />
-        <StatementSection data={STATEMENT_DATA} />
-        <GuidelinesSection data={GUIDELINES_DATA} />
-        <MarqueeSection data={MARQUEE_DATA} />
-        <PartnerSection data={PARTNER_DATA} />
-        <div className="cta-faq-stage" data-cta-stage>
-          <CtaSection data={CTA_DATA} />
-          <FaqSection data={FAQ_DATA} />
+        <div className="page-curtain" data-page-curtain>
+          <PastEventsSection meta={PAST_EVENTS_META} items={pastEvents} />
+          <StatementSection data={STATEMENT_DATA} />
+          <GuidelinesSection data={GUIDELINES_DATA} />
+          <MarqueeSection data={MARQUEE_DATA} />
+          <PartnerSection data={PARTNER_DATA} />
+          <div className="cta-faq-stage" data-cta-stage>
+            <CtaSection data={CTA_DATA} />
+            <FaqSection data={FAQ_DATA} />
+          </div>
+          <ContactSection data={TEAM_AND_CONTACT_DATA} />
         </div>
-        <ContactSection data={TEAM_AND_CONTACT_DATA} />
       </MainShell>
 
       <MobileTabBar

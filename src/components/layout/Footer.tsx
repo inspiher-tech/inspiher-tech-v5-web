@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { DeveloperCredit, SocialLink, SocialPlatform } from "@/config/socials";
 import type { NavLinkItem } from "@/types/site";
 import {
@@ -27,8 +28,6 @@ interface FooterProps {
   developerCredit: DeveloperCredit;
 }
 
-const MARQUEE_REPEATS = [0, 1, 2, 3] as const;
-
 function SocialGlyph({ platform }: { platform: SocialPlatform }) {
   switch (platform) {
     case "facebook":
@@ -40,6 +39,15 @@ function SocialGlyph({ platform }: { platform: SocialPlatform }) {
     case "whatsapp":
       return <WhatsAppIcon />;
   }
+}
+
+function splitCopyright(text: string): { main: string; org: string | null } {
+  const sepIndex = text.indexOf(" · ");
+  if (sepIndex === -1) return { main: text, org: null };
+  return {
+    main: text.slice(0, sepIndex),
+    org: text.slice(sepIndex + 3),
+  };
 }
 
 export function Footer({
@@ -57,109 +65,263 @@ export function Footer({
   developerCredit,
 }: FooterProps) {
   const { isOverlayBlockingContent } = useSiteExperience();
+  const footerRef = useRef<HTMLElement | null>(null);
+  const { main: copyMain, org: copyOrg } = splitCopyright(copyright);
+
+  useEffect(() => {
+    const footerEl = footerRef.current;
+    if (!footerEl) return;
+
+    const setStaticInteractive = () => {
+      footerEl.dataset.curtainMode = "static";
+      footerEl.dataset.curtainState = "interactive";
+      footerEl.style.setProperty("--reveal", "1");
+    };
+
+    const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedQuery.matches) {
+      setStaticInteractive();
+      return;
+    }
+
+    const curtainEl = document.querySelector<HTMLElement>("[data-page-curtain]");
+    if (!curtainEl) {
+      setStaticInteractive();
+      return;
+    }
+
+    let rafId = 0;
+    let lastWinWidth = window.innerWidth;
+    let lastWinHeight = window.innerHeight;
+    let lastFooterHeight = footerEl.offsetHeight;
+    let isStickyMode = true;
+
+    const evaluateMode = () => {
+      if (reducedQuery.matches) {
+        isStickyMode = false;
+        setStaticInteractive();
+        return;
+      }
+      const fitsViewport = footerEl.offsetHeight <= window.innerHeight - 56;
+      isStickyMode = fitsViewport;
+      if (!fitsViewport) {
+        setStaticInteractive();
+      } else {
+        footerEl.dataset.curtainMode = "sticky";
+      }
+    };
+
+    const syncReveal = () => {
+      rafId = 0;
+      if (!isStickyMode) return;
+
+      const curtainRect = curtainEl.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const fh = Math.max(footerEl.offsetHeight, 1);
+
+      if (curtainRect.top > 0) {
+        if (footerEl.dataset.curtainState !== "dormant") {
+          footerEl.dataset.curtainState = "dormant";
+        }
+        footerEl.style.setProperty("--reveal", "0");
+        return;
+      }
+
+      const exposed = vh - curtainRect.bottom;
+      const progress = Math.max(0, Math.min(1, exposed / fh));
+      footerEl.style.setProperty("--reveal", progress.toFixed(4));
+
+      const nextState =
+        progress >= 0.08 ? "interactive" : exposed > -80 ? "revealing" : "armed";
+      if (footerEl.dataset.curtainState !== nextState) {
+        footerEl.dataset.curtainState = nextState;
+      }
+    };
+
+    const scheduleSync = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(syncReveal);
+    };
+
+    const onScroll = () => {
+      scheduleSync();
+    };
+
+    const onResize = () => {
+      const nextWidth = window.innerWidth;
+      const nextHeight = window.innerHeight;
+      const widthChanged = Math.abs(nextWidth - lastWinWidth) >= 2;
+      const heightChangedBig = Math.abs(nextHeight - lastWinHeight) >= 120;
+      if (!widthChanged && !heightChangedBig) {
+        scheduleSync();
+        return;
+      }
+      lastWinWidth = nextWidth;
+      lastWinHeight = nextHeight;
+      evaluateMode();
+      syncReveal();
+    };
+
+    const onReducedChange = () => {
+      evaluateMode();
+      syncReveal();
+    };
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        const nextWidth = window.innerWidth;
+        const nextFooterHeight = footerEl.offsetHeight;
+        if (
+          Math.abs(nextWidth - lastWinWidth) >= 2 ||
+          Math.abs(nextFooterHeight - lastFooterHeight) >= 12
+        ) {
+          lastWinWidth = nextWidth;
+          lastFooterHeight = nextFooterHeight;
+          evaluateMode();
+          syncReveal();
+        }
+      });
+      resizeObserver.observe(footerEl);
+    }
+
+    evaluateMode();
+    syncReveal();
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    reducedQuery.addEventListener("change", onReducedChange);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      reducedQuery.removeEventListener("change", onReducedChange);
+      resizeObserver?.disconnect();
+    };
+  }, []);
 
   return (
-    <footer className={styles.footer} inert={isOverlayBlockingContent}>
+    <footer
+      ref={footerRef}
+      className={styles.footer}
+      inert={isOverlayBlockingContent}
+      data-curtain-footer
+      data-curtain-mode="sticky"
+      data-curtain-state="dormant"
+    >
       <i className={styles.fline} aria-hidden="true" data-footer-line />
-      <div className="wrap">
-        <div className={styles.fgrid} data-footer-grid>
-          <div className={styles.brandZone}>
-            <img
-              className={styles.logo}
-              src={logoSrc}
-              alt={logoAlt}
-              loading="lazy"
-              decoding="async"
-            />
-            <p className={styles.desc}>{description}</p>
-            <p className={styles.disclaimer}>{disclaimer}</p>
-            <ul className={styles.socialRow} aria-label="Social links">
-              {socials.map((item) => (
-                <li key={item.platform}>
-                  <a
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.socialBtn}
-                    aria-label={item.label}
-                    title={item.label}
-                  >
-                    <SocialGlyph platform={item.platform} />
-                    <span className={styles.srOnly}>{item.label}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+      <div className={styles.ambientGrid} aria-hidden="true" />
+      <div className={styles.ambientGlow} aria-hidden="true" />
 
-          <div className={styles.venueZone}>
-            <p className={styles.address}>
-              {addressLines.map((line, index) => (
-                <span key={line}>
-                  {line}
-                  {index < addressLines.length - 1 ? <br /> : null}
-                </span>
-              ))}
-            </p>
-            <a className={styles.emailLink} href={`mailto:${email}`}>
-              {email}
-            </a>
-            <a className={styles.backTop} href="#home">
-              <span>Back to top</span>
-              <ArrowUpRightIcon className={styles.backTopIcon} />
-            </a>
-          </div>
-        </div>
-      </div>
+      <div className={styles.footerInner}>
+        <div className="wrap">
+          <div className={styles.fgrid} data-footer-grid>
+            <div className={styles.brandZone}>
+              <img
+                className={styles.logo}
+                src={logoSrc}
+                alt={logoAlt}
+                loading="lazy"
+                decoding="async"
+              />
+              <p className={styles.desc}>{description}</p>
+              <p className={styles.disclaimer}>{disclaimer}</p>
+            </div>
 
-      {/* Continuous GPU-only horizontal stencil marquee */}
-      <div className={styles.megaWrap} aria-hidden="true" data-footer-mega>
-        <div className={styles.megaTrack} data-footer-marquee-track>
-          <div className={styles.megaGroup}>
-            {MARQUEE_REPEATS.map((idx) => (
-              <span key={`a-${idx}`} className={styles.megaItem}>
-                <span className={styles.megaLead}>{megaWordmark}</span>
-                <span className={styles.megaAccent}>&#123;Tech&#125;</span>
-                <span className={styles.megaDot}>·</span>
-              </span>
-            ))}
-          </div>
-          <div className={`${styles.megaGroup} ${styles.megaGroupDuplicate}`}>
-            {MARQUEE_REPEATS.map((idx) => (
-              <span key={`b-${idx}`} className={styles.megaItem}>
-                <span className={styles.megaLead}>{megaWordmark}</span>
-                <span className={styles.megaAccent}>&#123;Tech&#125;</span>
-                <span className={styles.megaDot}>·</span>
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
+            <div className={styles.socialZone}>
+              <div className={styles.socialPill}>
+                <ul className={styles.socialRow} aria-label="Social links">
+                  {socials.map((item) => (
+                    <li key={item.platform}>
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.socialBtn}
+                        aria-label={item.label}
+                        title={item.label}
+                      >
+                        <SocialGlyph platform={item.platform} />
+                        <span className={styles.srOnly}>{item.label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
 
-      {/* Balanced 3-zone bottom bar */}
-      <div className="wrap">
-        <div className={styles.legal} data-footer-legal>
-          <span className={styles.copy}>{copyright}</span>
-          <b className={styles.motto}>{motto}</b>
-          <div className={styles.legalRight}>
-            <nav className={styles.lnks} aria-label="Legal">
-              {legalLinks.map((item) => (
-                <a key={item.href} href={item.href}>
-                  {item.label}
+            <div className={styles.venueZone}>
+              <p className={styles.address}>
+                {addressLines.map((line, index) => (
+                  <span key={line}>
+                    {line}
+                    {index < addressLines.length - 1 ? <br /> : null}
+                  </span>
+                ))}
+              </p>
+              <div className={styles.venueLinks}>
+                <a className={styles.emailLink} href={`mailto:${email}`}>
+                  {email}
                 </a>
-              ))}
-            </nav>
-            <span className={styles.sep} aria-hidden="true">
-              ·
+                <a className={styles.backTop} href="#home">
+                  <span>Back to top</span>
+                  <ArrowUpRightIcon className={styles.backTopIcon} />
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Monumental architectural stencil wordmark */}
+        <div className="wrap">
+          <div className={styles.megaStage} aria-hidden="true" data-footer-mega>
+            <div className={styles.megaGlowEcho}>
+              {megaWordmark}
+              <span>&#123;Tech&#125;</span>
+            </div>
+            <div className={styles.megaWordmark}>
+              <span className={styles.megaLead}>{megaWordmark}</span>
+              <span className={styles.megaAccent}>&#123;Tech&#125;</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Single-line desktop / balanced zero-orphan mobile bottom bar */}
+        <div className="wrap">
+          <div className={styles.legal} data-footer-legal>
+            <span className={styles.copy}>
+              <span className={styles.copyMain}>{copyMain}</span>
+              {copyOrg ? (
+                <>
+                  <span className={styles.copySep} aria-hidden="true">
+                    {" · "}
+                  </span>
+                  <span className={styles.copyOrg}>{copyOrg}</span>
+                </>
+              ) : null}
             </span>
-            <a
-              href={developerCredit.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.devCredit}
-            >
-              {developerCredit.label}
-            </a>
+            <b className={styles.motto}>{motto}</b>
+            <div className={styles.legalRight}>
+              <nav className={styles.lnks} aria-label="Legal">
+                {legalLinks.map((item) => (
+                  <a key={item.href} href={item.href}>
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+              <span className={styles.sep} aria-hidden="true">
+                ·
+              </span>
+              <a
+                href={developerCredit.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.devCredit}
+              >
+                {developerCredit.label}
+              </a>
+            </div>
           </div>
         </div>
       </div>
