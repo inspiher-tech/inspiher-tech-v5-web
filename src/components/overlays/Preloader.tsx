@@ -9,7 +9,7 @@ interface PreloaderProps {
   logoSrc: string;
 }
 
-const STRIP_EXIT_DELAYS = [0, 95, 35, 140, 60, 165, 25, 115, 75, 150] as const;
+const STRIP_EXIT_DELAYS = [18, 124, 52, 166, 84, 142, 6, 108, 64, 154] as const;
 const WORDMARK_CHARS = Array.from("INSPIHER{TECH}");
 
 type PreloaderPhase = "loading" | "exiting" | "removed";
@@ -18,7 +18,6 @@ export function Preloader({ logoSrc }: PreloaderProps) {
   void logoSrc;
   const { onPreloaderStart } = useSiteExperience();
   const [phase, setPhase] = useState<PreloaderPhase>("loading");
-  const [percent, setPercent] = useState(0);
   const [scale, setScale] = useState(0);
   const completedRef = useRef(false);
 
@@ -28,30 +27,30 @@ export function Preloader({ logoSrc }: PreloaderProps) {
     const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY).matches;
     let cancelled = false;
     let rafId = 0;
+    let finishRafId = 0;
     let startIntroTimer: number | null = null;
     let removeTimer: number | null = null;
     let readyTimeoutId: number | null = null;
+    let minDurationTimerId: number | null = null;
     let failsafeTimerId: number | null = null;
 
     const leavePre = () => {
       if (cancelled || completedRef.current) return;
       completedRef.current = true;
-      setPercent(100);
       setScale(1);
       setPhase("exiting");
 
-      // Fire Hero intro right as the horizontal shutter strips slice open
       startIntroTimer = window.setTimeout(() => {
         if (!cancelled) {
           onPreloaderStart();
         }
-      }, 110);
+      }, 100);
 
       removeTimer = window.setTimeout(() => {
         if (!cancelled) {
           setPhase("removed");
         }
-      }, 620);
+      }, 520);
     };
 
     if (reducedMotion) {
@@ -68,7 +67,18 @@ export function Preloader({ logoSrc }: PreloaderProps) {
     }
 
     const startTime = performance.now();
-    let ready = false;
+    let barFinishing = false;
+
+    const sweep = () => {
+      if (cancelled || completedRef.current || barFinishing) return;
+      const t = Math.min(1, (performance.now() - startTime) / 520);
+      const eased = 1 - Math.pow(1 - t, 2.2);
+      setScale(eased * 0.8);
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(sweep);
+      }
+    };
+    rafId = window.requestAnimationFrame(sweep);
 
     const loadPromise = new Promise<void>((resolve) => {
       if (document.readyState === "complete") {
@@ -78,46 +88,58 @@ export function Preloader({ logoSrc }: PreloaderProps) {
       }
     });
 
-    const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
+    const fontsPromise = document.fonts
+      ? Promise.all([
+        document.fonts.load('400 40px "Silkscreen"').catch(() => undefined),
+        document.fonts.ready,
+      ])
+      : Promise.resolve();
 
-    Promise.race([
-      Promise.all([fontsReady, loadPromise]),
+    const minDurationPromise = new Promise<void>((resolve) => {
+      minDurationTimerId = window.setTimeout(resolve, 740);
+    });
+
+    const readyRace = Promise.race([
+      Promise.all([fontsPromise, loadPromise]),
       new Promise<void>((resolve) => {
         readyTimeoutId = window.setTimeout(resolve, 2200);
       }),
-    ]).then(() => {
-      ready = true;
-    });
+    ]);
 
-    // Hard failsafe guarantees the shutter always clears
     failsafeTimerId = window.setTimeout(() => {
-      ready = true;
       leavePre();
     }, 4500);
 
-    const tick = () => {
+    Promise.all([readyRace, minDurationPromise]).then(() => {
       if (cancelled || completedRef.current) return;
-      const elapsedRatio = Math.min(1, (performance.now() - startTime) / 1050);
-      const progress = ready ? elapsedRatio : Math.min(elapsedRatio, 0.92);
-      setScale(progress);
-      setPercent(Math.round(progress * 100));
-
-      if (ready && elapsedRatio >= 1) {
-        leavePre();
-        return;
+      barFinishing = true;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
       }
 
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
+      const finishStart = performance.now();
+      const finishBar = () => {
+        if (cancelled || completedRef.current) return;
+        const t = Math.min(1, (performance.now() - finishStart) / 90);
+        setScale(0.8 + t * 0.2);
+        if (t < 1) {
+          finishRafId = window.requestAnimationFrame(finishBar);
+        } else {
+          leavePre();
+        }
+      };
+      finishRafId = window.requestAnimationFrame(finishBar);
+    });
 
     return () => {
       cancelled = true;
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (finishRafId) window.cancelAnimationFrame(finishRafId);
       if (startIntroTimer !== null) window.clearTimeout(startIntroTimer);
       if (removeTimer !== null) window.clearTimeout(removeTimer);
       if (readyTimeoutId !== null) window.clearTimeout(readyTimeoutId);
+      if (minDurationTimerId !== null) window.clearTimeout(minDurationTimerId);
       if (failsafeTimerId !== null) window.clearTimeout(failsafeTimerId);
     };
   }, [onPreloaderStart]);
@@ -136,7 +158,7 @@ export function Preloader({ logoSrc }: PreloaderProps) {
             style={
               {
                 top: `${index * 10}%`,
-                height: "10.4%",
+                height: "10.3%",
                 "--dir": index % 2 === 0 ? -1 : 1,
                 "--exit-delay": `${exitDelay}ms`,
               } as CSSProperties
@@ -145,34 +167,22 @@ export function Preloader({ logoSrc }: PreloaderProps) {
         ))}
       </div>
 
-      <div className={styles.preGrid} />
-
-      <div className={styles.center}>
-        <div className={styles.wordmark}>
-          {WORDMARK_CHARS.map((ch, index) => (
-            <span
-              key={index}
-              className={styles.char}
-              data-first={index === 0 ? "1" : undefined}
-              data-accent={index >= 8 ? "1" : undefined}
-              data-char={ch}
-              style={{ "--char-delay": `${40 + index * 32}ms` } as CSSProperties}
-            >
-              {ch}
-            </span>
-          ))}
-        </div>
-
-        <div className={styles.metaRow}>
-          <span className={styles.versionPill}>V5.0</span>
-          <span className={styles.metaTag}>AGENTIC AI · SLTC</span>
-          <span className={styles.metaPct}>{String(percent).padStart(2, "0")}%</span>
-        </div>
+      <div className={styles.wordmark}>
+        {WORDMARK_CHARS.map((ch, index) => (
+          <span
+            key={index}
+            className={styles.char}
+            data-first={index === 0 ? "1" : undefined}
+            data-accent={index >= 8 ? "1" : undefined}
+            data-char={ch}
+            style={{ "--char-delay": `${40 + index * 38}ms` } as CSSProperties}
+          >
+            {ch}
+          </span>
+        ))}
       </div>
 
-      <div className={styles.barWrap}>
-        <span className={styles.barFill} style={{ transform: `scaleX(${scale})` }} />
-      </div>
+      <div className={styles.bar} style={{ transform: `scaleX(${scale})` }} />
     </div>
   );
 }
