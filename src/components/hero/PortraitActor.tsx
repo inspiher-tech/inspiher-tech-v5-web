@@ -722,23 +722,32 @@ export function PortraitActor({ assets }: PortraitActorProps) {
           return;
         }
 
-        uniforms.reveal.value = 0;
-        uniforms.blink.value = 1;
+        uniforms.reveal.value = 1;
+        uniforms.blink.value = 0;
 
         const runReveal = () => {
           if (disposed) return;
-          gsap
-            .timeline()
-            .to(uniforms.reveal, {
-              value: 1,
-              duration: 2,
-              ease: "power2.inOut",
-            })
-            .to(uniforms.blink, { value: 0, duration: 0.6 }, "-=.2")
-            .call(() => {
-              blink().delay(0.7);
-              scheduleBlink();
-            });
+          gsap.fromTo(
+            canvas,
+            {
+              opacity: 0,
+              filter: "brightness(1.75) contrast(0.72)",
+            },
+            {
+              opacity: 1,
+              filter: "brightness(1) contrast(1)",
+              duration: 0.44,
+              delay: 0.06,
+              ease: "power2.out",
+              clearProps: "filter,opacity",
+            }
+          );
+          gsap.delayedCall(0.85, () => {
+            if (!disposed && !document.hidden && seen) {
+              blink();
+            }
+          });
+          scheduleBlink();
         };
 
         if (isReadyRef.current) {
