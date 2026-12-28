@@ -103,9 +103,10 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   useStackedCards();
   useSpotlight();
 
-  // Sync html.journey class on media changes
+  // Sync html.journey class directly from matchMedia to prevent initial hydration flicker
   useEffect(() => {
-    document.documentElement.classList.toggle("journey", isWideJourney);
+    const matchesWide = window.matchMedia(WIDE_JOURNEY_QUERY).matches;
+    document.documentElement.classList.toggle("journey", matchesWide);
     refreshTriggers();
   }, [isWideJourney, refreshTriggers]);
 

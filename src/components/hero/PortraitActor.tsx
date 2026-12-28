@@ -277,6 +277,10 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     const fit = (w: number, h: number) => {
       if (!w) return;
+      if (mesh && (mesh.scale.x < 2 || mesh.scale.y < 2)) {
+        aw = 0;
+        ah = 0;
+      }
       if (w === aw && h === ah) {
         if (needsPaint) paintNow();
         return;
@@ -741,32 +745,54 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         mesh = new THREE.Mesh(geometry, material);
         mesh.userData.y = 0;
         scene.add(mesh);
+        // Reset cached size so fit() always sizes and positions the newly created mesh.
+        aw = 0;
+        ah = 0;
 
+        root.classList.toggle("journey", wideQuery.matches);
         root.classList.add("gl");
-        measureMetrics();
-        place();
-        measureMetrics();
-        place();
-
-        // Verify that the face actually drew before hiding the static image
         uniforms.reveal.value = 1;
         uniforms.blink.value = 0;
-        renderer.render(scene, cam);
+        measureMetrics();
+        place();
+        measureMetrics();
+        place();
+
+        // Ensure the WebGL buffer is sized to the hero portrait before pixel verification,
+        // even if section docks are still settling from initial layout.
+        if ((aw === 0 || ah === 0) && metrics && metrics.heroWidth >= 10 && metrics.heroHeight >= 10) {
+          fit(metrics.heroWidth, metrics.heroHeight);
+        } else {
+          paintNow();
+        }
+
+        // Verify that the face actually drew before hiding the static image
         const gl = renderer.getContext();
         const px = new Uint8Array(4);
-        gl.readPixels(
-          gl.drawingBufferWidth >> 1,
-          Math.round(gl.drawingBufferHeight * 0.62),
-          1,
-          1,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          px
-        );
-        if (
-          (px[3] ?? 0) < 200 ||
-          (px[0] ?? 0) + (px[1] ?? 0) + (px[2] ?? 0) < 60
-        ) {
+        const sampleX = gl.drawingBufferWidth >> 1;
+        const sampleRatios = [0.44, 0.5, 0.56, 0.62];
+        let drewPortrait = false;
+        if (gl.drawingBufferWidth >= 10 && gl.drawingBufferHeight >= 10) {
+          for (const ratio of sampleRatios) {
+            gl.readPixels(
+              sampleX,
+              Math.round(gl.drawingBufferHeight * ratio),
+              1,
+              1,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              px
+            );
+            if (
+              (px[3] ?? 0) >= 200 &&
+              (px[0] ?? 0) + (px[1] ?? 0) + (px[2] ?? 0) >= 60
+            ) {
+              drewPortrait = true;
+              break;
+            }
+          }
+        }
+        if (!drewPortrait) {
           root.classList.remove("gl");
           restorePictureFallback();
           return;

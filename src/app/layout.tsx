@@ -91,7 +91,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              'document.documentElement.classList.add("js");if("scrollRestoration"in history){history.scrollRestoration="manual";}window.scrollTo(0,0);',
+              'document.documentElement.classList.add("js");if(window.matchMedia("(min-width:1000px) and (min-aspect-ratio:6/5) and (min-height:520px)").matches){document.documentElement.classList.add("journey");}if("scrollRestoration"in history){history.scrollRestoration="manual";}window.scrollTo(0,0);',
           }}
         />
       </head>
