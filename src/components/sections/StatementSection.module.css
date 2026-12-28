@@ -31,7 +31,7 @@
 
 @media (max-aspect-ratio: 6/5) and (max-width: 768px) {
   .statement {
-    padding-block: clamp(64px, 9.5svh, 104px) clamp(76px, 11svh, 116px);
+    padding-block: clamp(64px, 9.5svh, 100px);
   }
 
   .statement p {
