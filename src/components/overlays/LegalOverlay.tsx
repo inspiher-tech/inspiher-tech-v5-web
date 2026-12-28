@@ -33,6 +33,7 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const scrollRafRef = useRef<number>(0);
   const activeTocIdRef = useRef("p1");
@@ -48,34 +49,18 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
 
   useEffect(() => {
     if (isOpen) {
-      let openRaf = 0;
       const mountRaf = window.requestAnimationFrame(() => {
         setIsRendered(true);
-        if (sheetRef.current) {
-          sheetRef.current.scrollTop = 0;
-        }
-        activeTocIdRef.current = "p1";
-        setActiveTocId("p1");
-
-        // Double rAF ensures closed transform paints before animating open
-        openRaf = window.requestAnimationFrame(() => {
-          setIsVisible(true);
-          closeBtnRef.current?.focus({ preventScroll: true });
-        });
       });
-
       return () => {
         window.cancelAnimationFrame(mountRaf);
-        if (openRaf) {
-          window.cancelAnimationFrame(openRaf);
-        }
       };
     }
 
     const closeRaf = window.requestAnimationFrame(() => {
       setIsVisible(false);
     });
-    const delay = isReducedMotion ? 0 : 420;
+    const delay = isReducedMotion ? 0 : 520;
     const timer = window.setTimeout(() => {
       setIsRendered(false);
     }, delay);
@@ -84,7 +69,29 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
       window.cancelAnimationFrame(closeRaf);
       window.clearTimeout(timer);
     };
-  }, [isOpen, activeLegalTab, isReducedMotion]);
+  }, [isOpen, isReducedMotion]);
+
+  useEffect(() => {
+    if (!isOpen || !isRendered) return;
+
+    if (scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+    }
+    activeTocIdRef.current = "p1";
+
+    // Flush off-bottom closed transform before toggling .on in the next frame
+    void sheetRef.current?.getBoundingClientRect();
+
+    const rafId = window.requestAnimationFrame(() => {
+      setActiveTocId("p1");
+      setIsVisible(true);
+      closeBtnRef.current?.focus({ preventScroll: true });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [isOpen, isRendered]);
 
   useEffect(() => {
     return () => {
@@ -105,17 +112,17 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
 
   const scrollToSection = useCallback(
     (sectionId: string) => {
-      const sheet = sheetRef.current;
-      if (!sheet) return;
-      const target = sheet.querySelector<HTMLElement>(`#${sectionId}`);
+      const scroller = scrollBodyRef.current;
+      if (!scroller) return;
+      const target = scroller.querySelector<HTMLElement>(`#${sectionId}`);
       if (!target) return;
-      const headerH = 84;
+      const headerH = 24;
       const targetTop =
         target.getBoundingClientRect().top -
-        sheet.getBoundingClientRect().top +
-        sheet.scrollTop -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop -
         headerH;
-      sheet.scrollTo({
+      scroller.scrollTo({
         top: Math.max(0, targetTop),
         behavior: isReducedMotion ? "auto" : "smooth",
       });
@@ -127,14 +134,14 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
     if (scrollRafRef.current) return;
     scrollRafRef.current = window.requestAnimationFrame(() => {
       scrollRafRef.current = 0;
-      const sheet = sheetRef.current;
-      if (!sheet) return;
+      const scroller = scrollBodyRef.current;
+      if (!scroller) return;
 
-      const sheetTop = sheet.getBoundingClientRect().top;
-      const threshold = sheetTop + Math.min(220, sheet.clientHeight * 0.34);
+      const scrollerTop = scroller.getBoundingClientRect().top;
+      const threshold = scrollerTop + Math.min(200, scroller.clientHeight * 0.34);
 
       let currentId = "p1";
-      const sections = sheet.querySelectorAll<HTMLElement>("[data-privacy-sec]");
+      const sections = scroller.querySelectorAll<HTMLElement>("[data-privacy-sec]");
       sections.forEach((section) => {
         if (section.getBoundingClientRect().top <= threshold) {
           currentId = section.id;
@@ -169,26 +176,34 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
         data-lenis-prevent=""
         data-lenis-prevent-wheel=""
         data-lenis-prevent-touch=""
-        onScroll={handleScroll}
       >
-        <div className={styles.sheetHandle} aria-hidden="true" />
+        <div className={styles.lpTopBar}>
+          <div className={styles.sheetHandle} aria-hidden="true" />
+          <header className={styles.lpHead}>
+            <div className={styles.lpTabs}>
+              <span className={styles.lpBadge}>Privacy policy</span>
+            </div>
+            <button
+              ref={closeBtnRef}
+              type="button"
+              className={styles.lpX}
+              aria-label="Close"
+              onClick={() => closeLegal()}
+            >
+              <CloseIcon />
+            </button>
+          </header>
+        </div>
 
-        <header className={styles.lpHead}>
-          <div className={styles.lpTabs}>
-            <span className={styles.lpBadge}>Privacy policy</span>
-          </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className={styles.lpX}
-            aria-label="Close"
-            onClick={() => closeLegal()}
-          >
-            <CloseIcon />
-          </button>
-        </header>
-
-        <div className={styles.lpIn}>
+        <div
+          ref={scrollBodyRef}
+          className={styles.lpScrollBody}
+          data-lenis-prevent=""
+          data-lenis-prevent-wheel=""
+          data-lenis-prevent-touch=""
+          onScroll={handleScroll}
+        >
+          <div className={styles.lpIn}>
           <div className={styles.lpPan} id="pan-privacy">
             <h2 className={styles.lpTitle} id="lp-t">
               {data.privacyTitleLead} <em>{data.privacyTitleEm}</em>
@@ -242,6 +257,7 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
                   </section>
                 ))}
               </div>
+            </div>
             </div>
           </div>
         </div>

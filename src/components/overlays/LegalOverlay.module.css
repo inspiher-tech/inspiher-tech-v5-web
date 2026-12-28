@@ -15,8 +15,8 @@
   visibility: hidden;
   pointer-events: none;
   transition:
-    opacity 0.36s cubic-bezier(0.32, 0.72, 0, 1),
-    visibility 0s 0.38s;
+    opacity 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s 0.46s;
 }
 
 .legalpage[hidden] {
@@ -28,25 +28,20 @@
   visibility: visible;
   pointer-events: auto;
   transition:
-    opacity 0.38s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1),
     visibility 0s 0s;
 }
 
-/* Dedicated scrollable Apple dark-glass sheet */
+/* Rounded bottom-up shell: overflow hidden keeps corners clean and separates header from scrollport */
 .lpSheet {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  height: calc(100dvh - 16px);
-  max-height: calc(100dvh - 16px);
+  height: calc(100dvh - 14px);
+  max-height: calc(100dvh - 14px);
   border-radius: 26px 26px 0 0;
-  overflow-y: auto;
-  overflow-x: clip;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(182, 109, 255, 0.34) transparent;
+  overflow: hidden;
   background:
     radial-gradient(72% 48% at 88% 0%, rgba(114, 38, 255, 0.16), transparent 68%),
     #070210;
@@ -55,42 +50,27 @@
   box-shadow:
     0 -24px 80px rgba(0, 0, 0, 0.75),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  opacity: 0;
-  transform: translate3d(0, 44px, 0) scale(0.975);
-  transform-origin: 50% 100%;
-  will-change: transform, opacity;
-  transition:
-    transform 0.38s cubic-bezier(0.32, 0.72, 0, 1),
-    opacity 0.28s ease;
-}
-
-.lpSheet::-webkit-scrollbar {
-  width: 8px;
-}
-
-.lpSheet::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.lpSheet::-webkit-scrollbar-thumb {
-  background: rgba(182, 109, 255, 0.32);
-  border-radius: 999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.lpSheet::-webkit-scrollbar-thumb:hover {
-  background: rgba(216, 180, 254, 0.5);
-  border: 2px solid transparent;
-  background-clip: padding-box;
+  opacity: 1;
+  transform: translate3d(0, 104%, 0);
+  will-change: transform;
+  transition: transform 0.44s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .on .lpSheet {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-  transition:
-    transform 0.52s cubic-bezier(0.32, 0.72, 0, 1),
-    opacity 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Fixed non-scrolling top bar inside rounded shell */
+.lpTopBar {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+  background: rgba(7, 2, 16, 0.94);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(216, 180, 254, 0.12);
 }
 
 .sheetHandle {
@@ -101,20 +81,63 @@
   margin: 10px auto 2px;
 }
 
-/* Sticky frosted sheet header */
 .lpHead {
-  position: sticky;
-  top: 0;
-  z-index: 12;
   display: flex;
   justify-content: space-between;
   align-items: center;
   min-height: 60px;
   padding: 12px clamp(18px, 3.6vw, 44px);
-  background: rgba(7, 2, 16, 0.82);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border-bottom: 1px solid rgba(216, 180, 254, 0.1);
+}
+
+/* Dedicated inner scroll container with sleek arrow-free scrollbar */
+.lpScrollBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .lpScrollBody {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(182, 109, 255, 0.38) transparent;
+  }
+}
+
+.lpScrollBody::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.lpScrollBody::-webkit-scrollbar-button,
+.lpScrollBody::-webkit-scrollbar-button:single-button,
+.lpScrollBody::-webkit-scrollbar-button:vertical:decrement,
+.lpScrollBody::-webkit-scrollbar-button:vertical:increment {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.lpScrollBody::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 10px;
+}
+
+.lpScrollBody::-webkit-scrollbar-thumb {
+  background: rgba(182, 109, 255, 0.38);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+.lpScrollBody::-webkit-scrollbar-thumb:hover {
+  background: rgba(216, 180, 254, 0.62);
+  border: 3px solid transparent;
+  background-clip: content-box;
 }
 
 .lpTabs {
@@ -243,21 +266,19 @@
 
 @media (min-width: 900px) {
   .legalpage {
-    align-items: center;
-    padding: 24px;
+    align-items: flex-end;
+    padding: 28px 24px 0;
   }
 
   .lpSheet {
     max-width: 1120px;
-    height: min(92dvh, 920px);
-    max-height: calc(100dvh - 48px);
-    border-radius: 28px;
-    border-bottom: 1px solid rgba(216, 180, 254, 0.16);
+    height: min(92dvh, 900px);
+    max-height: calc(100dvh - 28px);
+    border-radius: 28px 28px 0 0;
+    border-bottom: 0;
     box-shadow:
-      0 36px 120px rgba(0, 0, 0, 0.85),
+      0 -28px 110px rgba(0, 0, 0, 0.85),
       inset 0 1px 0 rgba(255, 255, 255, 0.09);
-    transform: translate3d(0, 28px, 0) scale(0.96);
-    transform-origin: 50% 45%;
   }
 
   .sheetHandle {
@@ -271,7 +292,7 @@
   .lpToc {
     display: block;
     position: sticky;
-    top: 96px;
+    top: 28px;
     align-self: start;
   }
 
@@ -309,7 +330,7 @@
 .lpDoc section {
   padding: clamp(22px, 3vw, 34px) 0;
   border-bottom: 1px solid rgba(216, 180, 254, 0.1);
-  scroll-margin-top: 92px;
+  scroll-margin-top: 24px;
 }
 
 .lpDoc section:first-child {
