@@ -59,36 +59,117 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     const pointerCleanups: Array<() => void> = [];
 
     const ctx = gsap.context(() => {
-      const intro = gsap
-        .timeline({
-          paused: true,
-          defaults: { ease: "expo.out", duration: isTouchOrMobile ? 0.85 : 1.25 },
-        })
-        .from("[data-main-nav]", { y: -30, opacity: 0, clearProps: "all" }, 0.1)
-        .from(
+      const intro = gsap.timeline({ paused: true });
+
+      intro
+        .fromTo(
           "[data-hero-giant] i:not([data-giant-br])",
-          { yPercent: 55, opacity: 0, stagger: 0.05, duration: isTouchOrMobile ? 0.9 : 1.4 },
-          0.1
+          {
+            x: (index: number) =>
+              (index % 2 === 0 ? -1 : 1) * (20 + (index % 3) * 14),
+            opacity: 0,
+            force3D: true,
+          },
+          {
+            x: 0,
+            opacity: 1,
+            duration: 0.36,
+            stagger: 0.016,
+            ease: "steps(5)",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.04
         )
-        .from(
+        .fromTo(
+          "[data-anchor='hero'] picture",
+          {
+            opacity: 0,
+            filter: "brightness(1.75) contrast(0.72)",
+          },
+          {
+            opacity: 1,
+            filter: "brightness(1) contrast(1)",
+            duration: 0.44,
+            ease: "power2.out",
+            clearProps: "filter,opacity",
+          },
+          0.08
+        )
+        .fromTo(
           "[data-hero-echo]",
-          { xPercent: (index: number) => (index ? -9 : 9), opacity: 0, duration: isTouchOrMobile ? 1 : 1.8 },
-          0.35
+          {
+            xPercent: (index: number) => (index ? 8 : -8),
+            opacity: 0,
+            force3D: true,
+          },
+          {
+            xPercent: 0,
+            opacity: 1,
+            duration: 0.52,
+            ease: "power3.out",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.14
         )
-        .from(
+        .fromTo(
           "[data-hero-kicker] i:not([data-kicker-lead-line])",
           { scaleX: 0, transformOrigin: "0 50%" },
-          0.5
+          { scaleX: 1, duration: 0.48, ease: "power3.out", clearProps: "transform" },
+          0.18
         )
-        .from(
+        .fromTo(
           "[data-hero-kicker] b, [data-hero-kicker] small",
-          { opacity: 0, y: 14, stagger: 0.08 },
-          0.55
+          { opacity: 0, y: 8, force3D: true },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.56,
+            stagger: 0.055,
+            ease: "power4.out",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.22
         )
-        .from(
-          "[data-hero-hcopy] > *, [data-hero-count] > *, [data-hero-intro] > div",
-          { y: 24, opacity: 0, stagger: 0.05, clearProps: "all" },
-          0.65
+        .fromTo(
+          "[data-main-nav]",
+          { opacity: 0 },
+          {
+            opacity: 1,
+            duration: 0.72,
+            ease: "power4.out",
+            clearProps: "opacity",
+          },
+          0.3
+        )
+        .fromTo(
+          "[data-hero-hcopy], [data-hero-count]",
+          { y: 12, opacity: 0, force3D: true },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.82,
+            stagger: 0.065,
+            ease: "power4.out",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.3
+        )
+        .fromTo(
+          "[data-hero-intro] > div",
+          { y: 10, opacity: 0, force3D: true },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.76,
+            ease: "power4.out",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.32
         );
 
       introRef.current = intro;
@@ -521,22 +602,36 @@ export function useScrollChoreography(): ScrollChoreographyControls {
 
       mm.add(PORTRAIT_PHONE_QUERY, () => {
         if (!intro.progress()) {
-          if (isTouchOrMobile) {
-            intro.from(
-              "[data-anchor='hero']",
-              { y: 16, opacity: 0, duration: 0.7, force3D: true, clearProps: "transform,opacity" },
-              0.28
-            );
-          }
           intro
-            .from(
-              "[data-hero-console]",
-              { y: isTouchOrMobile ? 28 : 90, opacity: 0, duration: isTouchOrMobile ? 0.7 : 1.2, force3D: true, clearProps: "transform,opacity" },
-              0.52
+            .fromTo(
+              "[data-hero-tick], [data-hero-mloop] p",
+              {
+                x: (index: number) => (index % 2 === 0 ? -24 : 24),
+                opacity: 0,
+                force3D: true,
+              },
+              {
+                x: 0,
+                opacity: 1,
+                duration: 0.36,
+                stagger: 0.03,
+                ease: "steps(5)",
+                force3D: true,
+                clearProps: "transform,opacity",
+              },
+              0.06
             )
-            .from(
-              "[data-hero-tick], [data-hero-mloop]",
-              { y: isTouchOrMobile ? 12 : 0, opacity: 0, duration: isTouchOrMobile ? 0.65 : 1.4, force3D: true, clearProps: "transform,opacity" },
+            .fromTo(
+              "[data-hero-console]",
+              { y: 14, opacity: 0, force3D: true },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.78,
+                ease: "power4.out",
+                force3D: true,
+                clearProps: "transform,opacity",
+              },
               0.32
             );
         }

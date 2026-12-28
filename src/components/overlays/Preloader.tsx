@@ -44,7 +44,7 @@ export function Preloader({ logoSrc }: PreloaderProps) {
         if (!cancelled) {
           onPreloaderStart();
         }
-      }, 100);
+      }, 40);
 
       removeTimer = window.setTimeout(() => {
         if (!cancelled) {
