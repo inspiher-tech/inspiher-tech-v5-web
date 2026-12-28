@@ -236,6 +236,25 @@
   }
 }
 
+.organizerWrap {
+  margin-top: clamp(14px, 2svh, 18px);
+  display: flex;
+  justify-content: center;
+}
+
+.organizerLogo {
+  display: block;
+  height: clamp(21px, 5.2vw, 26px);
+  width: auto;
+  max-width: min(260px, 82vw);
+  opacity: 0.78;
+  transition: opacity 0.24s ease;
+}
+
+.organizerLogo:hover {
+  opacity: 0.96;
+}
+
 .colLabel {
   display: block;
   margin-bottom: clamp(12px, 1.9svh, 16px);
@@ -466,6 +485,14 @@
     font-size: 0.58rem;
   }
 
+  .organizerWrap {
+    margin-top: 10px;
+  }
+
+  .organizerLogo {
+    height: 20px;
+  }
+
   .connectCol {
     margin-top: 0;
   }
@@ -581,6 +608,17 @@
     font-size: 0.72rem;
     letter-spacing: 0.14em;
     color: rgba(216, 198, 255, 0.72);
+  }
+
+  .organizerWrap {
+    margin-top: 22px;
+    justify-content: flex-start;
+  }
+
+  .organizerLogo {
+    height: 27px;
+    max-width: 280px;
+    opacity: 0.8;
   }
 
   .colLabel {

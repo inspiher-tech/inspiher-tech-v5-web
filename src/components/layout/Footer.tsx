@@ -27,6 +27,8 @@ interface FooterProps {
   legalLinks: readonly NavLinkItem[];
   motto: string;
   developerCredit: DeveloperCredit;
+  organizerLogoSrc?: string;
+  organizerLogoAlt?: string;
 }
 
 function SocialGlyph({ platform }: { platform: SocialPlatform }) {
@@ -64,6 +66,8 @@ export function Footer({
   legalLinks,
   motto,
   developerCredit,
+  organizerLogoSrc,
+  organizerLogoAlt,
 }: FooterProps) {
   void logoSrc;
   void logoAlt;
@@ -237,6 +241,17 @@ export function Footer({
                   <i className={styles.metaDot} aria-hidden="true" />
                   <span>FINALS · {EVENT_FINAL_DATE_LABEL.toUpperCase()} · SLTC PADUKKA</span>
                 </div>
+                {organizerLogoSrc ? (
+                  <div className={styles.organizerWrap}>
+                    <img
+                      src={organizerLogoSrc}
+                      alt={organizerLogoAlt ?? "Organizers"}
+                      className={styles.organizerLogo}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                ) : null}
               </div>
 
               <div className={styles.connectCol}>

@@ -224,6 +224,8 @@ export default function HomePage() {
         legalLinks={SITE_CONFIG.legalLinks}
         motto={SITE_CONFIG.motto}
         developerCredit={DEVELOPER_CREDIT}
+        organizerLogoSrc={HERO_DATA.organizerLogoSrc}
+        organizerLogoAlt={HERO_DATA.organizerLogoAlt}
       />
       <LegalOverlay data={LEGAL_DATA} />
       <RegistrationModal />
