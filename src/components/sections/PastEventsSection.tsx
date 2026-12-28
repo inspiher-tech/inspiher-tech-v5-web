@@ -8,9 +8,8 @@ import {
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "@/components/layout/Icons";
 import type { PastEventsMeta, ResolvedPastEventItem } from "@/data/pastEvents";
-import { SectionHeadRow } from "./SectionHeadRow";
+import { TitleWords } from "./TitleWords";
 import styles from "./PastEventsSection.module.css";
 
 interface PastEventsSectionProps {
@@ -24,6 +23,9 @@ type DesktopSlotPosition =
   | "next"
   | "hidden-left"
   | "hidden-right";
+
+const AUTO_SCROLL_INTERVAL_MS = 3600;
+const RESUME_AFTER_INTERACTION_MS = 3500;
 
 function getRelativePosition(
   index: number,
@@ -49,15 +51,20 @@ function PastEventVisual({
 }) {
   if (item.hasImage && item.resolvedSrc && !failed) {
     return (
-      <img
-        className={styles.cardMedia}
-        src={item.resolvedSrc}
-        alt={item.alt}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        onError={onError}
-      />
+      <>
+        <img
+          className={styles.cardMedia}
+          src={item.resolvedSrc}
+          alt={item.alt}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={onError}
+        />
+        <figcaption className={styles.editionPill}>
+          {item.edition}
+        </figcaption>
+      </>
     );
   }
 
@@ -66,9 +73,7 @@ function PastEventVisual({
       <span className={styles.watermark} aria-hidden="true">
         {item.shortEdition}
       </span>
-      <span className={styles.slotMeta}>
-        {item.edition} · {item.year}
-      </span>
+      <span className={styles.editionLabel}>{item.edition}</span>
     </div>
   );
 }
@@ -76,12 +81,32 @@ function PastEventVisual({
 export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
   const total = items.length;
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
   const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const isInViewRef = useRef(false);
   const mobileTrackRef = useRef<HTMLDivElement | null>(null);
   const mobileSlideRefs = useRef<Array<HTMLDivElement | null>>([]);
   const dragStartXRef = useRef<number | null>(null);
   const dragDeltaXRef = useRef(0);
   const scrollRafRef = useRef(0);
+  const resumeTimerRef = useRef<number | null>(null);
+
+  const clearResumeTimer = useCallback(() => {
+    if (resumeTimerRef.current !== null) {
+      window.clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = null;
+    }
+  }, []);
+
+  const pauseTemporarily = useCallback(() => {
+    clearResumeTimer();
+    setIsPaused(true);
+    resumeTimerRef.current = window.setTimeout(() => {
+      resumeTimerRef.current = null;
+      setIsPaused(false);
+    }, RESUME_AFTER_INTERACTION_MS);
+  }, [clearResumeTimer]);
 
   const markFailed = useCallback((id: string) => {
     setFailedIds((prev) => {
@@ -92,30 +117,41 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     });
   }, []);
 
+  const scrollMobileTo = useCallback((index: number) => {
+    const track = mobileTrackRef.current;
+    const slide = mobileSlideRefs.current[index];
+    if (!track || !slide || window.innerWidth >= 1024) return;
+    const targetLeft =
+      slide.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2;
+    track.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }, []);
+
   const goTo = useCallback(
-    (nextIndex: number) => {
+    (nextIndex: number, userTriggered = false) => {
       if (total === 0) return;
       const wrapped = ((nextIndex % total) + total) % total;
       setActiveIndex(wrapped);
-
-      const track = mobileTrackRef.current;
-      const slide = mobileSlideRefs.current[wrapped];
-      if (track && slide && window.innerWidth < 1024) {
-        const targetLeft =
-          slide.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2;
-        track.scrollTo({
-          left: Math.max(0, targetLeft),
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "auto"
-            : "smooth",
-        });
+      scrollMobileTo(wrapped);
+      if (userTriggered) {
+        pauseTemporarily();
       }
     },
-    [total]
+    [total, scrollMobileTo, pauseTemporarily]
   );
 
-  const goPrev = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
-  const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
+  const goPrev = useCallback(
+    () => goTo(activeIndex - 1, true),
+    [activeIndex, goTo]
+  );
+  const goNext = useCallback(
+    () => goTo(activeIndex + 1, true),
+    [activeIndex, goTo]
+  );
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
@@ -135,8 +171,10 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
       if (event.button !== 0 && event.pointerType === "mouse") return;
       dragStartXRef.current = event.clientX;
       dragDeltaXRef.current = 0;
+      clearResumeTimer();
+      setIsPaused(true);
     },
-    []
+    [clearResumeTimer]
   );
 
   const handlePointerMove = useCallback(
@@ -155,9 +193,50 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     if (Math.abs(dx) > 48) {
       if (dx < 0) goNext();
       else goPrev();
+    } else {
+      pauseTemporarily();
     }
-  }, [goNext, goPrev]);
+  }, [goNext, goPrev, pauseTemporarily]);
 
+  // Track section visibility so auto-scroll only runs while in view
+  useEffect(() => {
+    const sec = sectionRef.current;
+    if (!sec) return;
+    if (typeof IntersectionObserver === "undefined") {
+      isInViewRef.current = true;
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        isInViewRef.current = entry.isIntersecting;
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(sec);
+    return () => observer.disconnect();
+  }, []);
+
+  // Gentle auto-scroll interval (pauses on hover, touch, focus, hidden tab, or reduced motion)
+  useEffect(() => {
+    if (total <= 1 || isPaused) return;
+    const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedQuery.matches) return;
+
+    const timer = window.setInterval(() => {
+      if (!isInViewRef.current || document.hidden || reducedQuery.matches) return;
+      setActiveIndex((prev) => {
+        const next = (prev + 1) % total;
+        scrollMobileTo(next);
+        return next;
+      });
+    }, AUTO_SCROLL_INTERVAL_MS);
+
+    return () => window.clearInterval(timer);
+  }, [total, isPaused, scrollMobileTo]);
+
+  // Track mobile native scroll-snap active slide passively
   useEffect(() => {
     const track = mobileTrackRef.current;
     if (!track) return;
@@ -195,25 +274,25 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     };
   }, []);
 
+  useEffect(() => () => clearResumeTimer(), [clearResumeTimer]);
+
   if (total === 0) return null;
 
   return (
     <section
+      ref={sectionRef}
       className={`sec ${styles.section}`}
       id={meta.id}
       aria-label="Past events"
     >
-      <div className="eyebrow wrap">
-        <b>{meta.badge}</b>
-        <i />
-        <span>{meta.eyebrowMeta}</span>
-      </div>
-      <div className="wrap content">
-        <SectionHeadRow
-          titleLead={meta.titleLead}
-          titleEm={meta.titleEm}
-          lead={meta.subtitle}
-        />
+      <div className="wrap">
+        <header className={styles.header}>
+          <span className={styles.badgePill}>{meta.badge}</span>
+          <TitleWords lead={meta.titleLead} em={meta.titleEm} />
+          <p className={`lead ${styles.subtitle}`} data-rise>
+            {meta.subtitle}
+          </p>
+        </header>
       </div>
 
       <div
@@ -223,20 +302,28 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
         aria-label="Past InspiHER{Tech} events"
         tabIndex={0}
         onKeyDown={handleKeyDown}
+        onMouseEnter={() => {
+          clearResumeTimer();
+          setIsPaused(true);
+        }}
+        onMouseLeave={() => {
+          clearResumeTimer();
+          setIsPaused(false);
+        }}
+        onFocus={() => {
+          clearResumeTimer();
+          setIsPaused(true);
+        }}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) {
+            clearResumeTimer();
+            setIsPaused(false);
+          }
+        }}
         data-past-events-carousel
       >
-        {/* Desktop 3-card interactive stage */}
+        {/* Desktop 3-card centered stage (no arrows) */}
         <div className={styles.desktopStageWrap}>
-          <button
-            type="button"
-            className={`${styles.arrowBtn} ${styles.arrowPrev}`}
-            onClick={goPrev}
-            aria-label="Previous past event"
-            data-past-events-prev
-          >
-            <ChevronLeftIcon />
-          </button>
-
           <div
             className={styles.desktopViewport}
             onPointerDown={handlePointerDown}
@@ -247,7 +334,6 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
             {items.map((item, idx) => {
               const pos = getRelativePosition(idx, activeIndex, total);
               const isSide = pos === "prev" || pos === "next";
-              const isCenter = pos === "center";
               return (
                 <div
                   key={item.id}
@@ -255,54 +341,30 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
                   data-pos={pos}
                   data-slide-index={idx}
                   aria-hidden={pos === "hidden-left" || pos === "hidden-right"}
-                  onClick={isSide ? () => goTo(idx) : undefined}
+                  onClick={isSide ? () => goTo(idx, true) : undefined}
                 >
-                  <figure
-                    className={styles.card}
-                    tabIndex={isCenter || isSide ? 0 : -1}
-                    onKeyDown={
-                      isSide
-                        ? (e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              goTo(idx);
-                            }
-                          }
-                        : undefined
-                    }
-                  >
+                  <figure className={styles.card}>
                     <PastEventVisual
                       item={item}
                       failed={failedIds.has(item.id)}
                       onError={() => markFailed(item.id)}
                     />
-                    <figcaption className={styles.badge}>
-                      <span className={styles.badgeEdition}>
-                        {item.edition} · {item.year}
-                      </span>
-                      <span className={styles.badgeCaption}>{item.caption}</span>
-                    </figcaption>
                   </figure>
                 </div>
               );
             })}
           </div>
-
-          <button
-            type="button"
-            className={`${styles.arrowBtn} ${styles.arrowNext}`}
-            onClick={goNext}
-            aria-label="Next past event"
-            data-past-events-next
-          >
-            <ChevronRightIcon />
-          </button>
         </div>
 
         {/* Mobile & Tablet native scroll-snap track */}
         <div
           ref={mobileTrackRef}
           className={styles.mobileTrack}
+          onTouchStart={() => {
+            clearResumeTimer();
+            setIsPaused(true);
+          }}
+          onTouchEnd={pauseTemporarily}
           data-past-events-mobile-track
         >
           {items.map((item, idx) => (
@@ -321,12 +383,6 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
                   failed={failedIds.has(item.id)}
                   onError={() => markFailed(item.id)}
                 />
-                <figcaption className={styles.badge}>
-                  <span className={styles.badgeEdition}>
-                    {item.edition} · {item.year}
-                  </span>
-                  <span className={styles.badgeCaption}>{item.caption}</span>
-                </figcaption>
               </figure>
             </div>
           ))}
@@ -339,9 +395,9 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
               key={item.id}
               type="button"
               className={styles.indicator}
-              aria-label={`Go to slide ${idx + 1}: ${item.edition} ${item.caption}`}
+              aria-label={`Go to slide ${idx + 1}: ${item.edition}`}
               aria-current={idx === activeIndex ? "true" : undefined}
-              onClick={() => goTo(idx)}
+              onClick={() => goTo(idx, true)}
               data-past-events-dot={idx}
             />
           ))}
