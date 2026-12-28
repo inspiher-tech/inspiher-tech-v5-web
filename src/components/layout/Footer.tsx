@@ -1,16 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { DeveloperCredit, SocialLink, SocialPlatform } from "@/config/socials";
+import type { DeveloperCredit, SocialLink } from "@/config/socials";
 import { EVENT_FINAL_DATE_LABEL } from "@/data/eventConfig";
 import type { NavLinkItem } from "@/types/site";
-import {
-  ArrowUpRightIcon,
-  FacebookIcon,
-  InstagramIcon,
-  LinkedInIcon,
-  WhatsAppIcon,
-} from "./Icons";
+import { ArrowUpRightIcon } from "./Icons";
 import { useSiteExperience } from "./SiteExperienceProvider";
 import styles from "./Footer.module.css";
 
@@ -29,19 +23,6 @@ interface FooterProps {
   developerCredit: DeveloperCredit;
   organizerLogoSrc?: string;
   organizerLogoAlt?: string;
-}
-
-function SocialGlyph({ platform }: { platform: SocialPlatform }) {
-  switch (platform) {
-    case "facebook":
-      return <FacebookIcon />;
-    case "instagram":
-      return <InstagramIcon />;
-    case "linkedin":
-      return <LinkedInIcon />;
-    case "whatsapp":
-      return <WhatsAppIcon />;
-  }
 }
 
 function splitCopyright(text: string): { main: string; org: string | null } {
@@ -74,7 +55,7 @@ export function Footer({
   void disclaimer;
   void motto;
 
-  const { isOverlayBlockingContent, openRegistration } = useSiteExperience();
+  const { isOverlayBlockingContent } = useSiteExperience();
   const footerRef = useRef<HTMLElement | null>(null);
   const { main: copyMain, org: copyOrg } = splitCopyright(copyright);
 
@@ -225,138 +206,76 @@ export function Footer({
       <div className={styles.subtleGrid} aria-hidden="true" />
 
       <div className={styles.footerInner}>
-        {/* Calm Swiss-editorial grid centered above the wordmark */}
-        <div className={styles.editorialStage}>
+        {/* Calm, minimal editorial band unified across mobile and desktop */}
+        <div className={styles.upperStage}>
           <div className="wrap">
-            <div className={styles.editorialGrid} data-footer-editorial>
-              {/* Mobile-only cinematic closing headline + interactive Register CTA */}
-              <div className={styles.mobileFinale}>
-                <div className={styles.finaleTopRow}>
-                  <span className={styles.finaleMeta}>
-                    <i className={styles.metaDot} aria-hidden="true" />
-                    <span>{EVENT_FINAL_DATE_LABEL.toUpperCase()} · SLTC</span>
-                  </span>
-                  <a
-                    className={styles.mobileTopLink}
-                    href="#home"
-                    aria-label="Back to top"
-                  >
-                    <span>Top</span>
-                    <ArrowUpRightIcon className={styles.mobileTopIcon} />
-                  </a>
-                </div>
-                <p className={styles.finaleHeadline}>
-                  <span>Build beyond</span>
-                  <span className={styles.finaleHeadlineAccent}>the prompt.</span>
-                </p>
-                <div className={styles.finaleActionRow}>
-                  <button
-                    type="button"
-                    className={styles.finaleCta}
-                    onClick={() => openRegistration()}
-                  >
-                    <span>Register Now</span>
-                    <ArrowUpRightIcon className={styles.finaleCtaIcon} />
-                  </button>
-                  <div className={styles.finaleBadgeGroup}>
-                    <span className={styles.eyebrowBrand}>
-                      {megaWordmark}&#123;Tech&#125;
-                    </span>
-                    <span className={styles.versionPill}>V5.0</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className={styles.statementCol}>
-                <div className={styles.eyebrowRow}>
-                  <div className={styles.eyebrowLeft}>
-                    <span className={styles.eyebrowBrand}>
-                      {megaWordmark}&#123;Tech&#125;
-                    </span>
-                    <span className={styles.versionPill}>V5.0</span>
-                  </div>
-                </div>
+            <div className={styles.upperGrid} data-footer-editorial>
+              <div className={styles.leadCol}>
                 <p className={styles.statement}>{description}</p>
-                <div className={styles.metaChip}>
-                  <i className={styles.metaDot} aria-hidden="true" />
-                  <span>FINALS · {EVENT_FINAL_DATE_LABEL.toUpperCase()} · SLTC PADUKKA</span>
-                </div>
+                <a className={styles.emailLink} href={`mailto:${email}`}>
+                  {email}
+                </a>
                 {organizerLogoSrc ? (
-                  <div className={styles.organizerWrap}>
-                    <img
-                      src={organizerLogoSrc}
-                      alt={organizerLogoAlt ?? "Organizers"}
-                      className={styles.organizerLogo}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </div>
+                  <img
+                    src={organizerLogoSrc}
+                    alt={organizerLogoAlt ?? "Organizers"}
+                    className={styles.organizerLogo}
+                    loading="lazy"
+                    decoding="async"
+                  />
                 ) : null}
               </div>
 
-              <div className={styles.connectCol}>
-                <span className={styles.colLabel}>Connect</span>
-                <ul className={styles.socialList} aria-label="Social links">
-                  {socials.map((item) => (
-                    <li key={item.platform}>
-                      <a
-                        href={item.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.socialLink}
-                        aria-label={item.label}
-                        title={item.label}
-                      >
-                        <SocialGlyph platform={item.platform} />
-                        <span className={styles.socialLabel}>{item.label}</span>
-                        <ArrowUpRightIcon className={styles.socialArrow} />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <div className={styles.metaCols}>
+                <div className={styles.connectCol}>
+                  <span className={styles.colLabel}>Connect</span>
+                  <ul className={styles.linkList} aria-label="Social links">
+                    {socials.map((item) => (
+                      <li key={item.platform}>
+                        <a
+                          href={item.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.metaLink}
+                          aria-label={item.label}
+                          title={item.label}
+                        >
+                          <span>{item.label}</span>
+                          <ArrowUpRightIcon className={styles.linkArrow} />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-              <div className={styles.locationCol}>
-                <span className={styles.colLabel}>Location</span>
-                <p className={styles.address}>
-                  {addressLines.map((line, index) => (
-                    <span key={line}>
-                      {line}
-                      {index < addressLines.length - 1 ? <br /> : null}
-                    </span>
-                  ))}
-                </p>
-                <div className={styles.locActions}>
-                  <a className={styles.emailLink} href={`mailto:${email}`}>
-                    {email}
-                  </a>
+                <div className={styles.locationCol}>
+                  <span className={styles.colLabel}>Location</span>
+                  <p className={styles.address}>
+                    {addressLines.map((line, index) => (
+                      <span key={line}>
+                        {line}
+                        {index < addressLines.length - 1 ? <br /> : null}
+                      </span>
+                    ))}
+                  </p>
+                  <span className={styles.dateMeta}>
+                    Finals · {EVENT_FINAL_DATE_LABEL}
+                  </span>
                   <a
-                    className={styles.backTopPill}
+                    className={`${styles.metaLink} ${styles.topLink}`}
                     href="#home"
                     aria-label="Back to top"
                   >
-                    <span className={styles.backTopFull}>Back to top</span>
-                    <span className={styles.backTopShort} aria-hidden="true">
-                      Top
-                    </span>
-                    <ArrowUpRightIcon className={styles.backTopIcon} />
+                    <span>Back to top</span>
+                    <ArrowUpRightIcon className={styles.linkArrow} />
                   </a>
                 </div>
               </div>
-
-              {/* Mobile-only full-width open editorial mail hairline row */}
-              <a className={styles.mobileMailBand} href={`mailto:${email}`}>
-                <span className={styles.mobileMailMeta}>
-                  <span className={styles.mobileMailLabel}>Contact</span>
-                  <span className={styles.mobileMailAddress}>{email}</span>
-                </span>
-                <ArrowUpRightIcon className={styles.mobileMailArrow} />
-              </a>
             </div>
           </div>
         </div>
 
-        {/* Lower enlarged wordmark marquee & crisp bottom bar */}
+        {/* Monumental bottom wordmark marquee & quiet legal bar */}
         <div className={styles.bottomStage}>
           <div className={styles.megaViewport} aria-hidden="true" data-footer-mega>
             <div className={styles.megaTrack}>
