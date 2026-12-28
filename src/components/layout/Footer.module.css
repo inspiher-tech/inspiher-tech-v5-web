@@ -2,7 +2,9 @@
   position: relative;
   overflow: hidden;
   border-top: 1px solid var(--line);
-  padding: clamp(56px, 7vw, 120px) 0 calc(30px + env(safe-area-inset-bottom));
+  padding: clamp(56px, 7vw, 112px) 0 calc(28px + env(safe-area-inset-bottom));
+  background: radial-gradient(60% 45% at 50% 0%, rgba(114, 38, 255, 0.12), transparent 72%),
+    var(--ink0);
 }
 
 .fline {
@@ -16,104 +18,238 @@
   opacity: 0.8;
 }
 
+/* Balanced 2-zone upper footer grid */
 .fgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 32px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(28px, 4.5vw, 48px);
   font-size: var(--t-small);
   color: var(--mute);
 }
 
-.fgrid nav {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 20px;
-  align-content: start;
-}
-
-.fgrid a {
-  min-height: 32px;
-  transition: color 0.25s, translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.fgrid a:hover {
-  color: var(--soft);
-}
-
-@media (hover: hover) {
-  .fgrid nav a:hover {
-    translate: 4px 0;
+@media (min-width: 800px) {
+  .fgrid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, auto);
+    justify-content: space-between;
+    align-items: start;
+    gap: clamp(36px, 5vw, 72px);
   }
 }
 
+.brandZone,
+.venueZone {
+  min-width: 0;
+}
+
+.venueZone {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .logo {
-  height: 54px;
+  height: clamp(44px, 4vw, 54px);
   width: auto;
   margin-bottom: 16px;
 }
 
+.desc {
+  max-width: 40ch;
+  color: rgba(235, 224, 252, 0.84);
+  line-height: 1.55;
+}
+
+.disclaimer {
+  margin-top: 10px;
+  font-size: 0.78rem;
+  color: var(--mute);
+  opacity: 0.78;
+}
+
+.address {
+  color: rgba(235, 224, 252, 0.84);
+  line-height: 1.6;
+}
+
+.emailLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-top: 4px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: rgba(216, 180, 254, 0.28);
+  text-underline-offset: 4px;
+  transition: color 0.25s ease, text-decoration-color 0.25s ease;
+}
+
+.emailLink:hover,
+.emailLink:focus-visible {
+  color: var(--orchid);
+  text-decoration-color: var(--orchid);
+}
+
+.backTop {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding-bottom: 2px;
+  font: 600 0.84rem / 1 var(--body);
+  letter-spacing: 0.02em;
+  color: var(--soft);
+  border-bottom: 1px solid rgba(216, 180, 254, 0.34);
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+
+.backTopIcon {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.backTop:hover,
+.backTop:focus-visible {
+  color: var(--orchid);
+  border-color: var(--orchid);
+}
+
+.backTop:hover .backTopIcon,
+.backTop:focus-visible .backTopIcon {
+  transform: translate3d(2px, -3px, 0);
+}
+
+/* Fluid Giant Stencil Wordmark */
+.megaWrap {
+  overflow: hidden;
+  margin: clamp(40px, 6vw, 88px) 0 clamp(18px, 2.4vw, 28px);
+}
+
 .mega {
-  font: 400 calc(min(100vw - var(--pad) * 2, var(--max)) / 6.51) / 1 var(--display);
+  font: 400 clamp(3.2rem, calc(min(100vw - var(--pad) * 2, var(--max)) / 6.65), 14rem) / 0.96 var(--display);
   text-align: center;
   white-space: nowrap;
-  margin: clamp(40px, 6vw, 100px) 0 24px;
-  background: linear-gradient(180deg, var(--lavender), var(--royal) 60%, transparent);
+  background: linear-gradient(180deg, var(--lavender), var(--royal) 62%, transparent);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  user-select: none;
 }
 
+/* Bottom Bar */
 .legal {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px;
-  font: var(--t-label) / 1.8 var(--mono);
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px 20px;
+  font: clamp(0.66rem, 0.62rem + 0.14vw, 0.76rem) / 1.65 var(--mono);
   color: var(--mute);
   border-top: 1px solid var(--line);
-  padding-top: 22px;
+  padding-top: 20px;
 }
 
-.legal b {
-  color: var(--orchid);
-  font-weight: 400;
+@media (min-width: 960px) {
+  .legal {
+    flex-direction: row;
+    justify-content: space-between;
+    text-align: left;
+  }
+}
+
+.copy {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.legalMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+}
+
+@media (min-width: 960px) {
+  .legalMeta {
+    justify-content: flex-end;
+  }
 }
 
 .lnks {
-  display: flex;
-  gap: 6px 22px;
-  flex-wrap: wrap;
+  display: inline-flex;
+  align-items: center;
 }
 
 .lnks a {
-  min-height: 32px;
   display: inline-flex;
   align-items: center;
+  min-height: 36px;
   color: var(--lilac);
-  transition: color 0.25s;
+  text-decoration: underline;
+  text-decoration-color: rgba(216, 180, 254, 0.25);
+  text-underline-offset: 4px;
+  transition: color 0.25s ease, text-decoration-color 0.25s ease;
 }
 
-.lnks a:hover {
+.lnks a:hover,
+.lnks a:focus-visible {
   color: var(--soft);
+  text-decoration-color: var(--soft);
 }
 
-@media (pointer: coarse) {
-  .fgrid a {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
+.motto {
+  color: var(--orchid);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sep {
+  opacity: 0.4;
+}
+
+@media (max-width: 520px) {
+  .sep {
+    display: none;
+  }
+
+  .legalMeta {
+    flex-direction: column;
+    gap: 6px;
   }
 }
 
-@media (max-aspect-ratio: 6/5) {
-  .fgrid :global(.link) {
-    min-height: 48px;
-  }
-
-  .fgrid nav a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-  }
+.devCredit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--soft);
+  text-decoration: underline;
+  text-decoration-color: rgba(240, 66, 255, 0.42);
+  text-underline-offset: 4px;
+  transition: color 0.25s ease, text-decoration-color 0.25s ease;
 }
 
+.devCredit:hover,
+.devCredit:focus-visible {
+  color: var(--orchid);
+  text-decoration-color: var(--orchid);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backTopIcon,
+  .emailLink,
+  .lnks a,
+  .devCredit {
+    transition: none;
+    transform: none;
+  }
+}

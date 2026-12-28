@@ -195,8 +195,8 @@ export default function HomePage() {
         logoAlt={SITE_CONFIG.logoAlt}
         description={SITE_CONFIG.footerDescription}
         disclaimer={SITE_CONFIG.footerDisclaimer}
-        navLinks={SITE_CONFIG.navLinks}
         addressLines={SITE_CONFIG.footerAddressLines}
+        email={SITE_CONFIG.footerEmail}
         megaWordmark={SITE_CONFIG.megaWordmark}
         copyright={SITE_CONFIG.copyright}
         legalLinks={SITE_CONFIG.legalLinks}
