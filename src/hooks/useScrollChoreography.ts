@@ -177,8 +177,8 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         intro.play();
       }
 
-      const revealY = isTouchOrMobile ? 20 : 56;
-      const revealDuration = isTouchOrMobile ? 0.55 : 1;
+      const revealY = isTouchOrMobile ? 14 : 22;
+      const revealDuration = isTouchOrMobile ? 0.56 : 0.78;
       const revealStart = isTouchOrMobile ? "top 95%" : "top 91%";
 
       // Headings: word-by-word upward mask reveal (lightweight once: true)
@@ -186,11 +186,13 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         const spans = heading.querySelectorAll<HTMLElement>(".w > span");
         if (spans.length === 0) return;
         gsap.from(spans, {
-          yPercent: isTouchOrMobile ? 60 : 105,
-          duration: isTouchOrMobile ? 0.55 : 1.1,
-          ease: isTouchOrMobile ? "power3.out" : "expo.out",
-          stagger: isTouchOrMobile ? 0.04 : 0.07,
-          clearProps: "transform",
+          yPercent: isTouchOrMobile ? 48 : 82,
+          opacity: 0,
+          duration: isTouchOrMobile ? 0.58 : 0.85,
+          ease: "power4.out",
+          stagger: isTouchOrMobile ? 0.035 : 0.055,
+          force3D: true,
+          clearProps: "transform,opacity",
           scrollTrigger: {
             trigger: heading,
             start: isTouchOrMobile ? "top 94%" : "top 87%",
@@ -206,7 +208,8 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           y: revealY,
           opacity: 0,
           duration: revealDuration,
-          ease: "power3.out",
+          ease: "power4.out",
+          force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: { trigger: el, start: revealStart, once: true },
         });
@@ -231,16 +234,16 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         });
       });
 
-      // Stats items entrance (no scale jump on mobile/touch)
+      // Stats items entrance (restrained architectural settle)
       const statsRow = document.querySelector<HTMLElement>("[data-stats]");
       if (statsRow) {
         gsap.from("[data-stats] li", {
-          y: isTouchOrMobile ? 20 : 50,
-          ...(isTouchOrMobile ? {} : { scale: 0.92 }),
+          y: isTouchOrMobile ? 14 : 20,
           opacity: 0,
-          stagger: isTouchOrMobile ? 0.06 : 0.1,
-          duration: isTouchOrMobile ? 0.55 : 0.9,
-          ease: "power3.out",
+          stagger: 0.06,
+          duration: isTouchOrMobile ? 0.52 : 0.75,
+          ease: "power4.out",
+          force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: {
             trigger: statsRow,
@@ -257,11 +260,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           ".label, h3, [data-partner-row]"
         );
         gsap.from(parts, {
-          y: isTouchOrMobile ? 20 : 34,
+          y: isTouchOrMobile ? 14 : 20,
           opacity: 0,
-          duration: isTouchOrMobile ? 0.55 : 1,
-          ease: "power3.out",
-          stagger: isTouchOrMobile ? 0.06 : 0.12,
+          duration: isTouchOrMobile ? 0.56 : 0.78,
+          ease: "power4.out",
+          stagger: isTouchOrMobile ? 0.05 : 0.08,
+          force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: {
             trigger: partnerCard,
@@ -747,9 +751,11 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         }
 
         gsap.from("[data-hero-org] img", {
-          y: isTouchOrMobile ? 14 : 24,
+          y: isTouchOrMobile ? 10 : 14,
           opacity: 0,
-          duration: isTouchOrMobile ? 0.55 : 0.9,
+          duration: isTouchOrMobile ? 0.52 : 0.72,
+          ease: "power4.out",
+          force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: {
             trigger: "[data-hero-org]",
@@ -786,12 +792,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         if (dragonEl) {
           gsap.fromTo(
             dragonEl,
-            { y: 18, opacity: 0, force3D: true },
+            { y: 14, opacity: 0, force3D: true },
             {
               y: 0,
               opacity: 1,
-              duration: 0.65,
-              ease: "power3.out",
+              duration: 0.56,
+              ease: "power4.out",
               force3D: true,
               clearProps: "transform,opacity",
               scrollTrigger: {
@@ -807,12 +813,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         if (ctaFocal) {
           gsap.fromTo(
             ctaFocal,
-            { y: 22, opacity: 0, force3D: true },
+            { y: 14, opacity: 0, force3D: true },
             {
               y: 0,
               opacity: 1,
-              duration: 0.65,
-              ease: "power3.out",
+              duration: 0.56,
+              ease: "power4.out",
               force3D: true,
               clearProps: "transform,opacity",
               scrollTrigger: {
@@ -848,12 +854,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         if (soloAnchor) {
           gsap.fromTo(
             soloAnchor,
-            { y: 18, opacity: 0, force3D: true },
+            { y: 14, opacity: 0, force3D: true },
             {
               y: 0,
               opacity: 1,
-              duration: 0.65,
-              ease: "power3.out",
+              duration: 0.56,
+              ease: "power4.out",
               force3D: true,
               clearProps: "transform,opacity",
               scrollTrigger: {
@@ -868,12 +874,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         document.querySelectorAll<HTMLElement>(".ico").forEach((iconEl) => {
           gsap.fromTo(
             iconEl,
-            { scale: 0.84, opacity: 0, force3D: true },
+            { scale: 0.9, opacity: 0, force3D: true },
             {
               scale: 1,
               opacity: 1,
-              duration: 0.55,
-              ease: "power3.out",
+              duration: 0.56,
+              ease: "power4.out",
               force3D: true,
               clearProps: "transform,opacity",
               scrollTrigger: {
