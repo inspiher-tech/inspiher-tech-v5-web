@@ -314,7 +314,6 @@ export function Footer({
         {/* Lower enlarged wordmark marquee & crisp bottom bar */}
         <div className={styles.bottomStage}>
           <div className={styles.megaViewport} aria-hidden="true" data-footer-mega>
-            <div className={styles.megaAmbient} />
             <div className={styles.megaTrack}>
               <div className={styles.megaGroup}>
                 <span className={styles.megaWordmark}>
