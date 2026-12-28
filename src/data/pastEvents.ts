@@ -35,7 +35,8 @@ export interface ResolvedPastEventItem extends PastEventItem {
 
 export interface PastEventsMeta {
   readonly id: string;
-  readonly eyebrow: string;
+  readonly badge: string;
+  readonly eyebrowMeta: string;
   readonly titleLead: string;
   readonly titleEm: string;
   readonly subtitle: string;
@@ -43,10 +44,11 @@ export interface PastEventsMeta {
 
 export const PAST_EVENTS_META: PastEventsMeta = {
   id: "past-events",
-  eyebrow: "Our Legacy",
+  badge: "Legacy",
+  eyebrowMeta: "PREVIOUS EDITIONS",
   titleLead: "Past",
-  titleEm: "Events",
-  subtitle: "Moments from previous InspiHER{Tech} competitions",
+  titleEm: "events.",
+  subtitle: "Moments from previous InspiHER{Tech} competitions.",
 };
 
 export const PAST_EVENTS_ITEMS: readonly PastEventItem[] = [

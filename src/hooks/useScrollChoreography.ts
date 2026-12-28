@@ -231,17 +231,14 @@ export function useScrollChoreography(): ScrollChoreographyControls {
             },
           });
         }
-        if (megaEl) {
+        if (megaEl && !isTouchOrMobile) {
           gsap.fromTo(
             megaEl,
-            { y: isTouchOrMobile ? 16 : 22, opacity: 0, force3D: true },
+            { clipPath: "inset(0 0 100% 0)" },
             {
-              y: 0,
-              opacity: 1,
-              duration: isTouchOrMobile ? 0.65 : 0.95,
+              clipPath: "inset(0 0 -4% 0)",
+              duration: 1.3,
               ease: "power3.out",
-              force3D: true,
-              clearProps: "transform,opacity",
               scrollTrigger: { trigger: megaEl, start: "top 98%", once: true },
             }
           );
@@ -392,6 +389,10 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               },
             }
           );
+        }
+
+        if (footerEl && megaEl) {
+          drift(megaEl, { yPercent: 34 }, { yPercent: 0 }, footerEl);
         }
 
         document.querySelectorAll<HTMLElement>(".bgword").forEach((word) => {

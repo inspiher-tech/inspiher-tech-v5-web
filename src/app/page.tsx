@@ -20,7 +20,6 @@ import { PartnerSection } from "@/components/sections/PartnerSection";
 import { PastEventsSection } from "@/components/sections/PastEventsSection";
 import { RoadmapSection } from "@/components/sections/RoadmapSection";
 import { StatementSection } from "@/components/sections/StatementSection";
-import { DEVELOPER_CREDIT, SOCIAL_LINKS } from "@/config/socials";
 import { ABOUT_DATA } from "@/data/about";
 import { CTA_DATA, MARQUEE_DATA, PARTNER_DATA } from "@/data/community";
 import {
@@ -196,14 +195,12 @@ export default function HomePage() {
         logoAlt={SITE_CONFIG.logoAlt}
         description={SITE_CONFIG.footerDescription}
         disclaimer={SITE_CONFIG.footerDisclaimer}
-        socials={SOCIAL_LINKS}
+        navLinks={SITE_CONFIG.navLinks}
         addressLines={SITE_CONFIG.footerAddressLines}
-        email={SITE_CONFIG.footerEmail}
         megaWordmark={SITE_CONFIG.megaWordmark}
         copyright={SITE_CONFIG.copyright}
         legalLinks={SITE_CONFIG.legalLinks}
         motto={SITE_CONFIG.motto}
-        developerCredit={DEVELOPER_CREDIT}
       />
       <LegalOverlay data={LEGAL_DATA} />
       <RegistrationModal />
