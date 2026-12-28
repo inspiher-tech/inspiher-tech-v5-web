@@ -74,7 +74,7 @@ export function Footer({
   void disclaimer;
   void motto;
 
-  const { isOverlayBlockingContent } = useSiteExperience();
+  const { isOverlayBlockingContent, openRegistration } = useSiteExperience();
   const footerRef = useRef<HTMLElement | null>(null);
   const { main: copyMain, org: copyOrg } = splitCopyright(copyright);
 
@@ -229,14 +229,13 @@ export function Footer({
         <div className={styles.editorialStage}>
           <div className="wrap">
             <div className={styles.editorialGrid} data-footer-editorial>
-              <div className={styles.statementCol}>
-                <div className={styles.eyebrowRow}>
-                  <div className={styles.eyebrowLeft}>
-                    <span className={styles.eyebrowBrand}>
-                      {megaWordmark}&#123;Tech&#125;
-                    </span>
-                    <span className={styles.versionPill}>V5.0</span>
-                  </div>
+              {/* Mobile-only cinematic closing headline + interactive Register CTA */}
+              <div className={styles.mobileFinale}>
+                <div className={styles.finaleTopRow}>
+                  <span className={styles.finaleMeta}>
+                    <i className={styles.metaDot} aria-hidden="true" />
+                    <span>{EVENT_FINAL_DATE_LABEL.toUpperCase()} · SLTC</span>
+                  </span>
                   <a
                     className={styles.mobileTopLink}
                     href="#home"
@@ -245,6 +244,37 @@ export function Footer({
                     <span>Top</span>
                     <ArrowUpRightIcon className={styles.mobileTopIcon} />
                   </a>
+                </div>
+                <p className={styles.finaleHeadline}>
+                  <span>Build beyond</span>
+                  <span className={styles.finaleHeadlineAccent}>the prompt.</span>
+                </p>
+                <div className={styles.finaleActionRow}>
+                  <button
+                    type="button"
+                    className={styles.finaleCta}
+                    onClick={() => openRegistration()}
+                  >
+                    <span>Register Now</span>
+                    <ArrowUpRightIcon className={styles.finaleCtaIcon} />
+                  </button>
+                  <div className={styles.finaleBadgeGroup}>
+                    <span className={styles.eyebrowBrand}>
+                      {megaWordmark}&#123;Tech&#125;
+                    </span>
+                    <span className={styles.versionPill}>V5.0</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.statementCol}>
+                <div className={styles.eyebrowRow}>
+                  <div className={styles.eyebrowLeft}>
+                    <span className={styles.eyebrowBrand}>
+                      {megaWordmark}&#123;Tech&#125;
+                    </span>
+                    <span className={styles.versionPill}>V5.0</span>
+                  </div>
                 </div>
                 <p className={styles.statement}>{description}</p>
                 <div className={styles.metaChip}>
