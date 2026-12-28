@@ -216,6 +216,7 @@ export function Footer({
     >
       <i className={styles.fline} aria-hidden="true" />
       <div className={styles.ambientDome} aria-hidden="true" />
+      <div className={styles.subtleGrid} aria-hidden="true" />
 
       <div className={styles.footerInner}>
         {/* Calm Swiss-editorial grid centered above the wordmark */}
@@ -227,6 +228,10 @@ export function Footer({
                   {megaWordmark}&#123;Tech&#125; · V5.0
                 </span>
                 <p className={styles.statement}>{description}</p>
+                <div className={styles.metaChip}>
+                  <i className={styles.metaDot} aria-hidden="true" />
+                  <span>FINALS · 13 FEB 2027 · SLTC PADUKKA</span>
+                </div>
               </div>
 
               <div className={styles.connectCol}>
@@ -239,14 +244,18 @@ export function Footer({
                         target="_blank"
                         rel="noopener noreferrer"
                         className={styles.socialLink}
+                        aria-label={item.label}
+                        title={item.label}
                       >
                         <SocialGlyph platform={item.platform} />
-                        <span>{item.label}</span>
+                        <span className={styles.socialLabel}>{item.label}</span>
                       </a>
                     </li>
                   ))}
                 </ul>
               </div>
+
+              <div className={styles.mobileDivider} aria-hidden="true" />
 
               <div className={styles.locationCol}>
                 <span className={styles.colLabel}>Location</span>
@@ -258,13 +267,22 @@ export function Footer({
                     </span>
                   ))}
                 </p>
-                <a className={styles.emailLink} href={`mailto:${email}`}>
-                  {email}
-                </a>
-                <a className={styles.backTopPill} href="#home">
-                  <span>Back to top</span>
-                  <ArrowUpRightIcon className={styles.backTopIcon} />
-                </a>
+                <div className={styles.locActions}>
+                  <a className={styles.emailLink} href={`mailto:${email}`}>
+                    {email}
+                  </a>
+                  <a
+                    className={styles.backTopPill}
+                    href="#home"
+                    aria-label="Back to top"
+                  >
+                    <span className={styles.backTopFull}>Back to top</span>
+                    <span className={styles.backTopShort} aria-hidden="true">
+                      Top
+                    </span>
+                    <ArrowUpRightIcon className={styles.backTopIcon} />
+                  </a>
+                </div>
               </div>
             </div>
           </div>

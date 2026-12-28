@@ -45,6 +45,11 @@ export const LEGAL_DATA: LegalData = {
                 text: "insphiersltc@gmail.com",
                 href: "mailto:insphiersltc@gmail.com",
               },
+              { text: " or " },
+              {
+                text: "ieeestudentbranch@sltc.ac.lk",
+                href: "mailto:ieeestudentbranch@sltc.ac.lk",
+              },
               { text: "." },
             ],
           },
@@ -353,6 +358,11 @@ export const LEGAL_DATA: LegalData = {
                 text: "insphiersltc@gmail.com",
                 href: "mailto:insphiersltc@gmail.com?subject=Data%20request%20-%20InspiHER%20Tech%20V5.0",
               },
+              { text: " or " },
+              {
+                text: "ieeestudentbranch@sltc.ac.lk",
+                href: "mailto:ieeestudentbranch@sltc.ac.lk?subject=Data%20request%20-%20InspiHER%20Tech%20V5.0",
+              },
               {
                 text: " with your request and the name you registered with. Registration details cannot be edited online, so check them before you submit. If you spot a factual error, such as a typo in a name, email or mobile number, email us from the address you registered with before registration closes and we will correct it (see section 9). We reply within the time the law sets. If you are not satisfied with our answer, you can appeal to the ",
               },
@@ -466,6 +476,11 @@ export const LEGAL_DATA: LegalData = {
               {
                 text: "insphiersltc@gmail.com",
                 href: "mailto:insphiersltc@gmail.com",
+              },
+              { text: " or " },
+              {
+                text: "ieeestudentbranch@sltc.ac.lk",
+                href: "mailto:ieeestudentbranch@sltc.ac.lk",
               },
               { text: "." },
             ],

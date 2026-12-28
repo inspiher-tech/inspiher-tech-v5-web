@@ -19,7 +19,7 @@ export const TEAM_AND_CONTACT_DATA: TeamAndContactData = {
       index: 1,
       icon: "mail",
       label: "Email us",
-      emails: ["wie@sltc.edu.lk"],
+      emails: ["insphiersltc@gmail.com", "ieeestudentbranch@sltc.ac.lk"],
     },
     {
       index: 2,
@@ -33,7 +33,7 @@ export const TEAM_AND_CONTACT_DATA: TeamAndContactData = {
   teamMembers: [
     {
       role: "CHAIRPERSON",
-      organization: "IEEE WIE SBC OF SLTC",
+      organization: "IEEE WIE SB AG OF SLTC",
       assignee: "Kavindhya Rajasekara",
       phone: "+94 76 807 0354",
       email: "cit-24-01-0508@sltc.ac.lk",
@@ -41,7 +41,7 @@ export const TEAM_AND_CONTACT_DATA: TeamAndContactData = {
       avatarAlt: "Kavindhya Rajasekara portrait",
     },
     {
-      role: "PROJECT CO-CHAIRPERSON",
+      role: "PROJECT CHAIRPERSON",
       organization: "INSPIHER{TECH} V5.0",
       assignee: "Poojani Onethra",
       phone: "+94 74 033 5733",
