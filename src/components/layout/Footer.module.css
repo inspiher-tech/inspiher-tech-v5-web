@@ -108,6 +108,8 @@
 .statementCol {
   grid-column: 1 / -1;
   min-width: 0;
+  transform: translate3d(0, calc((1 - var(--reveal, 1)) * 18px), 0);
+  will-change: transform;
 }
 
 .connectCol,
@@ -116,6 +118,15 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  will-change: transform;
+}
+
+.connectCol {
+  transform: translate3d(0, calc((1 - var(--reveal, 1)) * 26px), 0);
+}
+
+.locationCol {
+  transform: translate3d(0, calc((1 - var(--reveal, 1)) * 34px), 0);
 }
 
 .eyebrow {
@@ -124,22 +135,16 @@
   font: 500 0.7rem / 1 var(--mono);
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(216, 180, 254, 0.62);
+  color: rgba(216, 180, 254, 0.68);
 }
 
 .statement {
-  max-width: 28ch;
-  font: 400 clamp(1.04rem, 0.9rem + 0.85vw, 1.72rem) / 1.34 var(--body);
-  letter-spacing: -0.015em;
+  max-width: 24ch;
+  font: 700 clamp(1.65rem, 1.1rem + 1.55vw, 2.7rem) / 1.04 var(--head);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
   color: var(--soft);
-  text-wrap: pretty;
-}
-
-.disclaimer {
-  margin-top: clamp(8px, 1.4svh, 14px);
-  font-size: 0.76rem;
-  line-height: 1.45;
-  color: rgba(191, 174, 214, 0.56);
+  text-wrap: balance;
 }
 
 .colLabel {
@@ -160,15 +165,28 @@
 }
 
 .socialLink {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   min-height: 36px;
-  font-size: 0.8rem;
-  line-height: 1.25;
+  font: 400 0.8rem / 1.25 var(--body);
   white-space: nowrap;
-  color: rgba(235, 224, 252, 0.82);
-  transition: color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  color: rgba(235, 224, 252, 0.84);
+  transition: color 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.socialLink::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 0;
+  bottom: 6px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--lilac), rgba(245, 236, 255, 0.4));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .socialLink svg {
@@ -176,6 +194,7 @@
   height: 15px;
   flex: none;
   opacity: 0.84;
+  transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .socialLink:hover,
@@ -184,36 +203,57 @@
   transform: translate3d(4px, 0, 0);
 }
 
+.socialLink:hover::after,
+.socialLink:focus-visible::after {
+  transform: scaleX(1);
+}
+
 .socialLink:hover svg,
 .socialLink:focus-visible svg {
   opacity: 1;
+  transform: scale(1.14);
 }
 
 /* Location column */
 .address {
-  font-size: 0.82rem;
-  line-height: 1.52;
+  font: 400 0.82rem / 1.52 var(--body);
   color: rgba(235, 224, 252, 0.82);
 }
 
 .emailLink {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 34px;
   margin-top: 6px;
-  font-size: clamp(0.72rem, 3.1vw, 0.86rem);
+  font: 400 clamp(0.72rem, 3.1vw, 0.86rem) / 1.3 var(--body);
   white-space: nowrap;
   color: var(--lilac);
-  text-decoration: underline;
-  text-decoration-color: rgba(216, 180, 254, 0.24);
-  text-underline-offset: 4px;
-  transition: color 0.22s ease, text-decoration-color 0.22s ease;
+  transition: color 0.24s ease;
+}
+
+.emailLink::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(1);
+  transform-origin: 0 50%;
+  opacity: 0.32;
+  transition: opacity 0.24s ease;
 }
 
 .emailLink:hover,
 .emailLink:focus-visible {
   color: #ffffff;
-  text-decoration-color: #ffffff;
+}
+
+.emailLink:hover::after,
+.emailLink:focus-visible::after {
+  opacity: 1;
 }
 
 .backTopPill {
@@ -257,7 +297,7 @@
 
 .backTopPill:hover .backTopIcon,
 .backTopPill:focus-visible .backTopIcon {
-  transform: translate3d(2px, -2px, 0);
+  transform: translate3d(3px, -3px, 0);
 }
 
 @media (min-width: 900px) {
@@ -274,6 +314,10 @@
     gap: 10px;
     font-size: 0.94rem;
     min-height: 38px;
+  }
+
+  .socialLink::after {
+    left: 25px;
   }
 
   .address {
@@ -306,15 +350,15 @@
 }
 
 .megaShell {
-  width: min(100% - clamp(16px, 2.4vw, 40px) * 2, 1800px);
+  width: min(100% - clamp(10px, 1.8vw, 28px) * 2, 1860px);
   margin-inline: auto;
 }
 
 .megaStage {
   container-type: inline-size;
   width: 100%;
-  display: flex;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   margin-bottom: clamp(8px, 1.6svh, 20px);
   user-select: none;
   pointer-events: none;
@@ -322,22 +366,58 @@
   will-change: transform;
 }
 
-.megaWordmark {
+.megaWordmark,
+.megaSheen {
+  grid-area: 1 / 1;
   display: inline-block;
   white-space: nowrap;
   padding-inline: 0.03em;
-  font: 400 clamp(1.75rem, 8.95cqi, 13rem) / 0.92 var(--display);
-  letter-spacing: 0.008em;
+  text-transform: uppercase;
+  font: 400 clamp(1.55rem, 8.1cqi, 14.5rem) / 0.9 var(--display);
+  letter-spacing: 0.012em;
+}
+
+.megaWordmark {
   background: linear-gradient(
     180deg,
-    rgba(245, 236, 255, 0.95) 0%,
-    rgba(216, 180, 254, 0.78) 38%,
-    rgba(139, 61, 255, 0.36) 76%,
-    rgba(74, 26, 122, 0.06) 100%
+    var(--soft) 8%,
+    var(--lilac) 34%,
+    var(--bright) 62%,
+    var(--electric) 88%,
+    rgba(91, 33, 182, 0.3) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.megaSheen {
+  background: linear-gradient(
+    112deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.34) 49%,
+    rgba(216, 180, 254, 0.24) 53%,
+    transparent 64%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: wordmarkSheen 7.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.footer:hover .megaSheen {
+  animation-play-state: paused;
+}
+
+@keyframes wordmarkSheen {
+  0% {
+    background-position: 160% 0;
+  }
+  58%,
+  100% {
+    background-position: -100% 0;
+  }
 }
 
 /* Minimal uppercase bottom bar */
@@ -481,9 +561,17 @@
   }
 
   .footerInner,
+  .statementCol,
+  .connectCol,
+  .locationCol,
   .megaStage {
     transform: none !important;
     will-change: auto;
+  }
+
+  .megaSheen {
+    display: none !important;
+    animation: none !important;
   }
 
   .footerInner {
@@ -495,7 +583,10 @@
   }
 
   .socialLink,
+  .socialLink::after,
+  .socialLink svg,
   .emailLink,
+  .emailLink::after,
   .backTopPill,
   .backTopIcon,
   .lnks a,

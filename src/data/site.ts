@@ -35,7 +35,7 @@ export const SITE_CONFIG: SiteConfig = {
     "Sri Lanka Technological Campus",
     "Padukka, Sri Lanka",
   ],
-  footerEmail: "inspiher.tech@sltc.edu.lk",
+  footerEmail: "insphiersltc@gmail.com",
   megaWordmark: "InspiHER",
   copyright: "© 2026 InspiHER{Tech} V5.0 · IEEE WIE Student Branch Affinity Group of SLTC",
   legalLinks: [

@@ -66,6 +66,7 @@ export function Footer({
 }: FooterProps) {
   void logoSrc;
   void logoAlt;
+  void disclaimer;
 
   const { isOverlayBlockingContent } = useSiteExperience();
   const footerRef = useRef<HTMLElement | null>(null);
@@ -226,7 +227,6 @@ export function Footer({
                   {megaWordmark}&#123;Tech&#125; · V5.0
                 </span>
                 <p className={styles.statement}>{description}</p>
-                <p className={styles.disclaimer}>{disclaimer}</p>
               </div>
 
               <div className={styles.connectCol}>
@@ -275,6 +275,9 @@ export function Footer({
           <div className={styles.megaShell}>
             <div className={styles.megaStage} aria-hidden="true" data-footer-mega>
               <span className={styles.megaWordmark}>
+                {megaWordmark}&#123;Tech&#125;
+              </span>
+              <span className={styles.megaSheen}>
                 {megaWordmark}&#123;Tech&#125;
               </span>
             </div>

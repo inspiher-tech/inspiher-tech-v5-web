@@ -42,8 +42,8 @@ export const LEGAL_DATA: LegalData = {
                 text: ", Padukka, Sri Lanka, the organizer of InspiHER{Tech} V5.0. In this policy “we” means that organizing team. You can reach us at ",
               },
               {
-                text: "inspiher.tech@sltc.edu.lk",
-                href: "mailto:inspiher.tech@sltc.edu.lk",
+                text: "insphiersltc@gmail.com",
+                href: "mailto:insphiersltc@gmail.com",
               },
               { text: "." },
             ],
@@ -350,8 +350,8 @@ export const LEGAL_DATA: LegalData = {
             parts: [
               { text: "Email " },
               {
-                text: "inspiher.tech@sltc.edu.lk",
-                href: "mailto:inspiher.tech@sltc.edu.lk?subject=Data%20request%20-%20InspiHER%20Tech%20V5.0",
+                text: "insphiersltc@gmail.com",
+                href: "mailto:insphiersltc@gmail.com?subject=Data%20request%20-%20InspiHER%20Tech%20V5.0",
               },
               {
                 text: " with your request and the name you registered with. Registration details cannot be edited online, so check them before you submit. If you spot a factual error, such as a typo in a name, email or mobile number, email us from the address you registered with before registration closes and we will correct it (see section 9). We reply within the time the law sets. If you are not satisfied with our answer, you can appeal to the ",
@@ -464,8 +464,8 @@ export const LEGAL_DATA: LegalData = {
                 text: "If we change this policy in a way that matters, we will update the date above and tell registered participants by email. Questions or requests: ",
               },
               {
-                text: "inspiher.tech@sltc.edu.lk",
-                href: "mailto:inspiher.tech@sltc.edu.lk",
+                text: "insphiersltc@gmail.com",
+                href: "mailto:insphiersltc@gmail.com",
               },
               { text: "." },
             ],
