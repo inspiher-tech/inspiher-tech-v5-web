@@ -41,6 +41,14 @@ function SocialGlyph({ platform }: { platform: SocialPlatform }) {
   }
 }
 
+const MOBILE_EXPLORE_LINKS = [
+  { label: "About", href: "#about" },
+  { label: "Roadmap", href: "#roadmap" },
+  { label: "Guidelines", href: "#guideline" },
+  { label: "FAQ", href: "#faq" },
+  { label: "Contact", href: "#contact" },
+] as const;
+
 function splitCopyright(text: string): { main: string; org: string | null } {
   const sepIndex = text.indexOf(" · ");
   if (sepIndex === -1) return { main: text, org: null };
@@ -236,6 +244,17 @@ export function Footer({
                   <i className={styles.metaDot} aria-hidden="true" />
                   <span>FINALS · 13 FEB 2027 · SLTC PADUKKA</span>
                 </div>
+              </div>
+
+              <div className={styles.exploreCol}>
+                <span className={styles.colLabel}>Explore</span>
+                <nav className={styles.exploreList} aria-label="Footer navigation">
+                  {MOBILE_EXPLORE_LINKS.map((item) => (
+                    <a key={item.href} href={item.href} className={styles.exploreLink}>
+                      {item.label}
+                    </a>
+                  ))}
+                </nav>
               </div>
 
               <div className={styles.connectCol}>
