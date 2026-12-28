@@ -64,6 +64,9 @@ export function Footer({
   motto,
   developerCredit,
 }: FooterProps) {
+  void logoSrc;
+  void logoAlt;
+
   const { isOverlayBlockingContent } = useSiteExperience();
   const footerRef = useRef<HTMLElement | null>(null);
   const { main: copyMain, org: copyOrg } = splitCopyright(copyright);
@@ -102,7 +105,6 @@ export function Footer({
         setStaticInteractive();
         return;
       }
-      // Footer spans full viewport (100dvh) and manages navbar clearance internally
       const fitsViewport = footerEl.offsetHeight <= window.innerHeight + 4;
       isStickyMode = fitsViewport;
       if (!fitsViewport) {
@@ -211,54 +213,43 @@ export function Footer({
       data-curtain-mode="sticky"
       data-curtain-state="dormant"
     >
-      <i className={styles.fline} aria-hidden="true" data-footer-line />
-      <div className={styles.ambientGrid} aria-hidden="true" />
-      <div className={styles.ambientMosaic} aria-hidden="true" />
-      <div className={styles.ambientGlow} aria-hidden="true" />
+      <i className={styles.fline} aria-hidden="true" />
+      <div className={styles.ambientDome} aria-hidden="true" />
 
       <div className={styles.footerInner}>
-        {/* Zone 1: Quiet top bar directly below fixed navbar */}
-        <div className="wrap">
-          <div className={styles.topBar} data-footer-top>
-            <img
-              className={styles.logo}
-              src={logoSrc}
-              alt={logoAlt}
-              loading="lazy"
-              decoding="async"
-            />
-            <div className={styles.socialPill}>
-              <ul className={styles.socialRow} aria-label="Social links">
-                {socials.map((item) => (
-                  <li key={item.platform}>
-                    <a
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.socialBtn}
-                      aria-label={item.label}
-                      title={item.label}
-                    >
-                      <SocialGlyph platform={item.platform} />
-                      <span className={styles.srOnly}>{item.label}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Zone 2: Lower architectural stage anchored at bottom */}
-        <div className={styles.lowerStage}>
+        {/* Calm Swiss-editorial grid centered above the wordmark */}
+        <div className={styles.editorialStage}>
           <div className="wrap">
-            <div className={styles.metaBar} data-footer-grid>
-              <div className={styles.brandCopy}>
-                <p className={styles.desc}>{description}</p>
+            <div className={styles.editorialGrid} data-footer-editorial>
+              <div className={styles.statementCol}>
+                <span className={styles.eyebrow}>
+                  {megaWordmark}&#123;Tech&#125; · V5.0
+                </span>
+                <p className={styles.statement}>{description}</p>
                 <p className={styles.disclaimer}>{disclaimer}</p>
               </div>
 
-              <div className={styles.venueCol}>
+              <div className={styles.connectCol}>
+                <span className={styles.colLabel}>Connect</span>
+                <ul className={styles.socialList} aria-label="Social links">
+                  {socials.map((item) => (
+                    <li key={item.platform}>
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.socialLink}
+                      >
+                        <SocialGlyph platform={item.platform} />
+                        <span>{item.label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className={styles.locationCol}>
+                <span className={styles.colLabel}>Location</span>
                 <p className={styles.address}>
                   {addressLines.map((line, index) => (
                     <span key={line}>
@@ -267,34 +258,28 @@ export function Footer({
                     </span>
                   ))}
                 </p>
-                <div className={styles.venueLinks}>
-                  <a className={styles.emailLink} href={`mailto:${email}`}>
-                    {email}
-                  </a>
-                  <a className={styles.backTop} href="#home">
-                    <span>Back to top</span>
-                    <ArrowUpRightIcon className={styles.backTopIcon} />
-                  </a>
-                </div>
+                <a className={styles.emailLink} href={`mailto:${email}`}>
+                  {email}
+                </a>
+                <a className={styles.backTopPill} href="#home">
+                  <span>Back to top</span>
+                  <ArrowUpRightIcon className={styles.backTopIcon} />
+                </a>
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Monumental full-bleed stencil wordmark */}
+        {/* Lower razor-sharp wordmark & minimal uppercase bottom bar */}
+        <div className={styles.bottomStage}>
           <div className={styles.megaShell}>
             <div className={styles.megaStage} aria-hidden="true" data-footer-mega>
-              <div className={styles.megaGlowEcho}>
-                {megaWordmark}
-                <span>&#123;Tech&#125;</span>
-              </div>
-              <div className={styles.megaWordmark}>
-                <span className={styles.megaLead}>{megaWordmark}</span>
-                <span className={styles.megaAccent}>&#123;Tech&#125;</span>
-              </div>
+              <span className={styles.megaWordmark}>
+                {megaWordmark}&#123;Tech&#125;
+              </span>
             </div>
           </div>
 
-          {/* Razor-sharp uppercase bottom bar */}
           <div className="wrap">
             <div className={styles.legal} data-footer-legal>
               <span className={styles.copy}>
