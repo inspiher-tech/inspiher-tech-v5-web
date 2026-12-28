@@ -102,7 +102,8 @@ export function Footer({
         setStaticInteractive();
         return;
       }
-      const fitsViewport = footerEl.offsetHeight <= window.innerHeight - 56;
+      // Footer spans full viewport (100dvh) and manages navbar clearance internally
+      const fitsViewport = footerEl.offsetHeight <= window.innerHeight + 4;
       isStickyMode = fitsViewport;
       if (!fitsViewport) {
         setStaticInteractive();
@@ -212,115 +213,122 @@ export function Footer({
     >
       <i className={styles.fline} aria-hidden="true" data-footer-line />
       <div className={styles.ambientGrid} aria-hidden="true" />
+      <div className={styles.ambientMosaic} aria-hidden="true" />
       <div className={styles.ambientGlow} aria-hidden="true" />
 
       <div className={styles.footerInner}>
+        {/* Zone 1: Quiet top bar directly below fixed navbar */}
         <div className="wrap">
-          <div className={styles.fgrid} data-footer-grid>
-            <div className={styles.brandZone}>
-              <img
-                className={styles.logo}
-                src={logoSrc}
-                alt={logoAlt}
-                loading="lazy"
-                decoding="async"
-              />
-              <p className={styles.desc}>{description}</p>
-              <p className={styles.disclaimer}>{disclaimer}</p>
+          <div className={styles.topBar} data-footer-top>
+            <img
+              className={styles.logo}
+              src={logoSrc}
+              alt={logoAlt}
+              loading="lazy"
+              decoding="async"
+            />
+            <div className={styles.socialPill}>
+              <ul className={styles.socialRow} aria-label="Social links">
+                {socials.map((item) => (
+                  <li key={item.platform}>
+                    <a
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.socialBtn}
+                      aria-label={item.label}
+                      title={item.label}
+                    >
+                      <SocialGlyph platform={item.platform} />
+                      <span className={styles.srOnly}>{item.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </div>
+          </div>
+        </div>
 
-            <div className={styles.socialZone}>
-              <div className={styles.socialPill}>
-                <ul className={styles.socialRow} aria-label="Social links">
-                  {socials.map((item) => (
-                    <li key={item.platform}>
-                      <a
-                        href={item.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.socialBtn}
-                        aria-label={item.label}
-                        title={item.label}
-                      >
-                        <SocialGlyph platform={item.platform} />
-                        <span className={styles.srOnly}>{item.label}</span>
-                      </a>
-                    </li>
+        {/* Zone 2: Lower architectural stage anchored at bottom */}
+        <div className={styles.lowerStage}>
+          <div className="wrap">
+            <div className={styles.metaBar} data-footer-grid>
+              <div className={styles.brandCopy}>
+                <p className={styles.desc}>{description}</p>
+                <p className={styles.disclaimer}>{disclaimer}</p>
+              </div>
+
+              <div className={styles.venueCol}>
+                <p className={styles.address}>
+                  {addressLines.map((line, index) => (
+                    <span key={line}>
+                      {line}
+                      {index < addressLines.length - 1 ? <br /> : null}
+                    </span>
                   ))}
-                </ul>
-              </div>
-            </div>
-
-            <div className={styles.venueZone}>
-              <p className={styles.address}>
-                {addressLines.map((line, index) => (
-                  <span key={line}>
-                    {line}
-                    {index < addressLines.length - 1 ? <br /> : null}
-                  </span>
-                ))}
-              </p>
-              <div className={styles.venueLinks}>
-                <a className={styles.emailLink} href={`mailto:${email}`}>
-                  {email}
-                </a>
-                <a className={styles.backTop} href="#home">
-                  <span>Back to top</span>
-                  <ArrowUpRightIcon className={styles.backTopIcon} />
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Monumental architectural stencil wordmark */}
-        <div className={styles.megaShell}>
-          <div className={styles.megaStage} aria-hidden="true" data-footer-mega>
-            <div className={styles.megaGlowEcho}>
-              {megaWordmark}
-              <span>&#123;Tech&#125;</span>
-            </div>
-            <div className={styles.megaWordmark}>
-              <span className={styles.megaLead}>{megaWordmark}</span>
-              <span className={styles.megaAccent}>&#123;Tech&#125;</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Single-line desktop / balanced zero-orphan mobile bottom bar */}
-        <div className="wrap">
-          <div className={styles.legal} data-footer-legal>
-            <span className={styles.copy}>
-              <span className={styles.copyMain}>{copyMain}</span>
-              {copyOrg ? (
-                <>
-                  <span className={styles.copySep} aria-hidden="true">
-                    {" · "}
-                  </span>
-                  <span className={styles.copyOrg}>{copyOrg}</span>
-                </>
-              ) : null}
-            </span>
-            <b className={styles.motto}>{motto}</b>
-            <div className={styles.legalRight}>
-              <nav className={styles.lnks} aria-label="Legal">
-                {legalLinks.map((item) => (
-                  <a key={item.href} href={item.href}>
-                    {item.label}
+                </p>
+                <div className={styles.venueLinks}>
+                  <a className={styles.emailLink} href={`mailto:${email}`}>
+                    {email}
                   </a>
-                ))}
-              </nav>
-              <span className={styles.sep} aria-hidden="true">
-                ·
+                  <a className={styles.backTop} href="#home">
+                    <span>Back to top</span>
+                    <ArrowUpRightIcon className={styles.backTopIcon} />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Monumental full-bleed stencil wordmark */}
+          <div className={styles.megaShell}>
+            <div className={styles.megaStage} aria-hidden="true" data-footer-mega>
+              <div className={styles.megaGlowEcho}>
+                {megaWordmark}
+                <span>&#123;Tech&#125;</span>
+              </div>
+              <div className={styles.megaWordmark}>
+                <span className={styles.megaLead}>{megaWordmark}</span>
+                <span className={styles.megaAccent}>&#123;Tech&#125;</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Razor-sharp uppercase bottom bar */}
+          <div className="wrap">
+            <div className={styles.legal} data-footer-legal>
+              <span className={styles.copy}>
+                <span className={styles.copyMain}>{copyMain}</span>
+                {copyOrg ? (
+                  <>
+                    <span className={styles.copySep} aria-hidden="true">
+                      {" · "}
+                    </span>
+                    <span className={styles.copyOrg}>{copyOrg}</span>
+                  </>
+                ) : null}
               </span>
-              <a
-                href={developerCredit.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.devCredit}
-              >
-                {developerCredit.label}
-              </a>
+              <b className={styles.motto}>{motto}</b>
+              <div className={styles.legalRight}>
+                <nav className={styles.lnks} aria-label="Legal">
+                  {legalLinks.map((item) => (
+                    <a key={item.href} href={item.href}>
+                      {item.label}
+                    </a>
+                  ))}
+                </nav>
+                <span className={styles.sep} aria-hidden="true">
+                  ·
+                </span>
+                <a
+                  href={developerCredit.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.devCredit}
+                >
+                  {developerCredit.label}
+                </a>
+              </div>
             </div>
           </div>
         </div>
