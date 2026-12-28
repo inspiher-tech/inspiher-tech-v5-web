@@ -38,7 +38,7 @@ export const HERO_DATA: HeroData = {
     href: "#roadmap",
   },
   organizedByLabel: "PROUDLY ORGANIZED BY",
-  organizerLogoSrc: "/images/organizers-sltc-wie.png",
+  organizerLogoSrc: "/images/organizers-sltc-wie.webp",
   organizerLogoAlt: "SLTC IEEE WIE and IEEE Student Branch",
   countdownTitle: "Countdown to Finals",
   countdownTargetIso: EVENT_FINAL_TARGET_ISO,
