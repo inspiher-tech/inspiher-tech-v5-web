@@ -77,7 +77,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   const [menuOpenState, setMenuOpenState] = useState(false);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(false);
   const [activeLegalTab, setActiveLegalTab] = useState<LegalTabId | null>(null);
-  const [lastLegalTab, setLastLegalTab] = useState<LegalTabId>("privacy");
+  const [lastLegalTab, setLastLegalTab] = useState<LegalTabId>("credits");
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const activeLegalTabRef = useRef<LegalTabId | null>(null);
   const isRegistrationOpenRef = useRef(false);
@@ -184,7 +184,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       return;
     }
     setActiveLegalTab(null);
-    if (push && /^#privacy$/.test(window.location.hash)) {
+    if (push && /^#(credits|privacy)$/.test(window.location.hash)) {
       window.history.back();
     }
     const prev = previousFocusRef.current;
@@ -207,11 +207,11 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (hash === "#privacy") {
+      if (hash === "#credits" || hash === "#privacy") {
         event.preventDefault();
         event.stopImmediatePropagation();
         setMenuOpenState(false);
-        openLegal("privacy");
+        openLegal(hash.slice(1) as LegalTabId);
         return;
       }
 
@@ -228,8 +228,9 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
     };
 
     const onPopState = () => {
-      if (window.location.hash === "#privacy") {
-        openLegal("privacy", false);
+      const match = window.location.hash.match(/^#(credits|privacy)$/);
+      if (match) {
+        openLegal(match[1] as LegalTabId, false);
       } else {
         closeLegal(false);
       }
@@ -239,8 +240,12 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
     window.addEventListener("popstate", onPopState);
 
     let initialTimer: number | null = null;
-    if (window.location.hash === "#privacy") {
-      initialTimer = window.setTimeout(() => openLegal("privacy", false), 600);
+    const initialMatch = window.location.hash.match(/^#(credits|privacy)$/);
+    if (initialMatch) {
+      initialTimer = window.setTimeout(
+        () => openLegal(initialMatch[1] as LegalTabId, false),
+        600
+      );
     }
 
     return () => {

@@ -49,7 +49,7 @@ const RAW_MILESTONES: readonly MilestoneConfig[] = [
     stageLabel: "Registrations",
     outcomeTitle: "Register Your Team",
     description:
-      "Teams of 3 female STEM/IT undergraduates from the same university compete. Workshops are open to all STEM/IT undergraduates.",
+      "Form teams of 3 female STEM/IT undergraduates from the same university for the competition. Workshops are open to male and female STEM/IT undergraduates.",
   },
   {
     id: "agentxplore-1",
@@ -63,7 +63,7 @@ const RAW_MILESTONES: readonly MilestoneConfig[] = [
     stageLabel: "AgentXplore · Session 1",
     outcomeTitle: "Explore AI Agent Foundations",
     description:
-      "Online workshop introducing AI agent foundations, architectures, and sustainability use cases.",
+      "Guided online workshop introducing how intelligent AI agents operate, core architectures, and practical sustainability applications.",
   },
   {
     id: "agentxplore-2",
@@ -77,7 +77,7 @@ const RAW_MILESTONES: readonly MilestoneConfig[] = [
     stageLabel: "AgentXplore · Session 2",
     outcomeTitle: "Build & Test Custom Agents",
     description:
-      "Hands-on session on agent customisation, tool integration, and testing workflows before Phase 1.",
+      "Hands-on session deepening agent customisation, tool integration, and testing workflows ahead of Phase 1.",
   },
   {
     id: "phase-1-agent-forge",
@@ -91,7 +91,7 @@ const RAW_MILESTONES: readonly MilestoneConfig[] = [
     stageLabel: "Phase 1 · Agent Forge",
     outcomeTitle: "Submit Your Preliminary AI Agent",
     description:
-      "Build and submit a working beginner AI agent for a real-world challenge. Submission and shortlisting details follow registration.",
+      "Build and submit a functional beginner-level AI agent solving a real-world problem. Submission and shortlisting details will be shared with registered teams.",
   },
   {
     id: "agentxplore-3",
@@ -105,7 +105,7 @@ const RAW_MILESTONES: readonly MilestoneConfig[] = [
     stageLabel: "AgentXplore · Session 3",
     outcomeTitle: "Prepare for the Phase 2 Quiz",
     description:
-      "Interactive quiz-prep webinar and Q&A covering core Agentic AI concepts ahead of Phase 2.",
+      "Interactive quiz-prep webinar and Q&A reinforcing key Agentic AI concepts ahead of the Phase 2 online quiz.",
   },
   {
     id: "phase-2-agentpulse",
@@ -119,7 +119,7 @@ const RAW_MILESTONES: readonly MilestoneConfig[] = [
     stageLabel: "Phase 2 · AgentPulse",
     outcomeTitle: "Compete in the Online Quiz",
     description:
-      "Timed online quiz testing algorithmic thinking, logical reasoning, math aptitude, and AI decision-making.",
+      "Timed online quiz evaluating algorithmic thinking, logical reasoning, mathematical aptitude, and AI-driven decision-making.",
   },
   {
     id: "phase-3-agentrix",
@@ -134,7 +134,7 @@ const RAW_MILESTONES: readonly MilestoneConfig[] = [
     stageLabel: "Phase 3 · Agentrix",
     outcomeTitle: "Hackathon & Closing Ceremony",
     description:
-      "Finalists build and pitch Agentic AI for Sustainability solutions for LKR 60,000, 45,000, and 30,000 prizes. Bring laptops and chargers.",
+      "Finalists build and pitch Agentic AI for Sustainability solutions for LKR 60,000, LKR 45,000, and LKR 30,000 prizes. Bring laptops and chargers.",
   },
 ];
 

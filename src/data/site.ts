@@ -34,12 +34,14 @@ export const SITE_CONFIG: SiteConfig = {
   footerAddressLines: [
     "Sri Lanka Technological Campus",
     "Padukka, Sri Lanka",
+    "inspiher.tech@sltc.edu.lk",
   ],
   footerEmail: "inspiher.tech@sltc.edu.lk",
   megaWordmark: "InspiHER",
   copyright: "© 2026 InspiHER{Tech} V5.0 · IEEE WIE Student Branch Affinity Group of SLTC",
   legalLinks: [
     { label: "Privacy policy", href: "#privacy" },
+    { label: "Credits", href: "#credits" },
   ],
 };
 

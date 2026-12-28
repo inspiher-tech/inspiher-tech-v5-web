@@ -1,6 +1,40 @@
 import type { LegalData } from "@/types/site";
 
 export const LEGAL_DATA: LegalData = {
+  creditsTitleLead: "Made by people.",
+  creditsTitleEm: "Voiced by AI.",
+  creditsSectionLabel: "Credits",
+  creditsEntries: [
+    {
+      term: "Design, 3D motion & development",
+      detail: "Methum Mandinu",
+    },
+    {
+      term: "Event content & character image selection",
+      detail: "Sadewmina Prabashwara",
+    },
+    {
+      term: "Event",
+      detail:
+        "InspiHER{Tech} V5.0, an Agentic AI coding competition by the IEEE WIE Student Branch Affinity Group of SLTC",
+    },
+    {
+      term: "Character & voice",
+      detail:
+        "The character image and her welcome voice are AI-generated. The lip movement is an animated effect, not a recording of a person.",
+    },
+    {
+      term: "Type",
+      detail: "Bebas Neue, Space Grotesk, Space Mono and Shock Surgent",
+    },
+    {
+      term: "Built with",
+      detail: "GSAP, Three.js and Lenis",
+    },
+  ],
+  creditsFooterPrefix: "Read how we handle your data in the ",
+  creditsFooterLinkLabel: "privacy policy",
+  creditsFooterSuffix: ".",
   privacyTitleLead: "Your data,",
   privacyTitleEm: "handled with care.",
   privacyMeta:

@@ -5,7 +5,7 @@ import { CloseIcon } from "@/components/layout/Icons";
 import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useKeydown } from "@/hooks/useKeydown";
-import type { LegalData, PrivacyRichPart } from "@/types/site";
+import type { LegalData, LegalTabId, PrivacyRichPart } from "@/types/site";
 import styles from "./LegalOverlay.module.css";
 
 interface LegalOverlayProps {
@@ -29,15 +29,24 @@ function renderRichParts(parts: readonly PrivacyRichPart[]) {
 }
 
 export function LegalOverlay({ data }: LegalOverlayProps) {
-  const { activeLegalTab, closeLegal, isReducedMotion } = useSiteExperience();
+  const {
+    activeLegalTab,
+    lastLegalTab,
+    openLegal,
+    closeLegal,
+    isReducedMotion,
+  } = useSiteExperience();
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const creditsTabRef = useRef<HTMLButtonElement | null>(null);
+  const privacyTabRef = useRef<HTMLButtonElement | null>(null);
 
   const [entered, setEntered] = useState(false);
   const [activeTocId, setActiveTocId] = useState("p1");
 
   const isOpen = activeLegalTab !== null;
+  const renderedTab = activeLegalTab ?? lastLegalTab;
   const isVisible = isOpen && entered;
   const isHidden = !isOpen && !entered;
 
@@ -63,6 +72,24 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
     return () => window.clearTimeout(timer);
   }, [isOpen, activeLegalTab, isReducedMotion]);
 
+  const handleTabKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
+        return;
+      }
+      if (document.activeElement?.getAttribute("role") !== "tab") {
+        return;
+      }
+      const nextTab: LegalTabId =
+        renderedTab === "credits" ? "privacy" : "credits";
+      openLegal(nextTab);
+      const nextBtn =
+        nextTab === "credits" ? creditsTabRef.current : privacyTabRef.current;
+      nextBtn?.focus();
+    },
+    [openLegal, renderedTab]
+  );
+
   const scrollToSection = useCallback(
     (sectionId: string) => {
       const dialog = dialogRef.current;
@@ -78,6 +105,7 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
   );
 
   const handleScroll = useCallback(() => {
+    if (renderedTab !== "privacy") return;
     const dialog = dialogRef.current;
     if (!dialog) return;
 
@@ -89,7 +117,7 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
       }
     });
     setActiveTocId(currentId);
-  }, []);
+  }, [renderedTab]);
 
   return (
     <div
@@ -101,21 +129,36 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
       aria-labelledby="lp-t"
       hidden={isHidden}
       tabIndex={-1}
+      onKeyDown={handleTabKeyDown}
       onScroll={handleScroll}
     >
       <div className={styles.lpIn}>
         <header className={styles.lpHead}>
-          <div className={styles.lpTabs}>
-            <span
-              style={{
-                font: "600 0.78rem / 1 var(--mono)",
-                letterSpacing: "0.14em",
-                textTransform: "uppercase",
-                color: "var(--orchid)",
-              }}
+          <div className={styles.lpTabs} role="tablist" aria-label="Legal">
+            <button
+              ref={creditsTabRef}
+              type="button"
+              role="tab"
+              id="tab-credits"
+              aria-controls="pan-credits"
+              aria-selected={renderedTab === "credits"}
+              tabIndex={renderedTab === "credits" ? 0 : -1}
+              onClick={() => openLegal("credits")}
+            >
+              Credits
+            </button>
+            <button
+              ref={privacyTabRef}
+              type="button"
+              role="tab"
+              id="tab-privacy"
+              aria-controls="pan-privacy"
+              aria-selected={renderedTab === "privacy"}
+              tabIndex={renderedTab === "privacy" ? 0 : -1}
+              onClick={() => openLegal("privacy")}
             >
               Privacy policy
-            </span>
+            </button>
           </div>
           <button
             ref={closeBtnRef}
@@ -128,8 +171,48 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
           </button>
         </header>
 
-        <div className={styles.lpPan} id="pan-privacy">
+        <div
+          className={styles.lpPan}
+          id="pan-credits"
+          role="tabpanel"
+          aria-labelledby="tab-credits"
+          hidden={renderedTab !== "credits"}
+        >
           <h2 className={styles.lpTitle} id="lp-t">
+            {data.creditsTitleLead} <em>{data.creditsTitleEm}</em>
+          </h2>
+          <section className={styles.lpSec}>
+            <h3>{data.creditsSectionLabel}</h3>
+            <dl className={styles.lpList}>
+              {data.creditsEntries.map((entry) => (
+                <div key={entry.term}>
+                  <dt>{entry.term}</dt>
+                  <dd>{entry.detail}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <p className={styles.lpFoot}>
+            {data.creditsFooterPrefix}
+            <button
+              type="button"
+              className={styles.lpLink}
+              onClick={() => openLegal("privacy")}
+            >
+              {data.creditsFooterLinkLabel}
+            </button>
+            {data.creditsFooterSuffix}
+          </p>
+        </div>
+
+        <div
+          className={styles.lpPan}
+          id="pan-privacy"
+          role="tabpanel"
+          aria-labelledby="tab-privacy"
+          hidden={renderedTab !== "privacy"}
+        >
+          <h2 className={styles.lpTitle}>
             {data.privacyTitleLead} <em>{data.privacyTitleEm}</em>
           </h2>
           <p className={styles.lpMeta}>{data.privacyMeta}</p>

@@ -8,6 +8,6 @@ export const ROADMAP_DATA: RoadmapData = {
   dockBgWord: "2027",
   titleLead: "Learn together.",
   titleEm: "Build what matters.",
-  lead: "From registration and three AgentXplore workshops to three Agentic AI competition phases ending at SLTC.",
+  lead: "From registration and three guided InspiHER{AgentXplore} sessions to three Agentic AI competition phases ending in the physical hackathon at SLTC.",
   steps: EVENT_MILESTONES,
 };

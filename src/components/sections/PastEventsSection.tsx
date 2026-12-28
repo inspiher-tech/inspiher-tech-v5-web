@@ -10,6 +10,7 @@ import {
 } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/layout/Icons";
 import type { PastEventsMeta, ResolvedPastEventItem } from "@/data/pastEvents";
+import { SectionHeadRow } from "./SectionHeadRow";
 import styles from "./PastEventsSection.module.css";
 
 interface PastEventsSectionProps {
@@ -66,7 +67,7 @@ function PastEventVisual({
         {item.shortEdition}
       </span>
       <span className={styles.slotMeta}>
-        Archive Slot · {item.year}
+        {item.edition} · {item.year}
       </span>
     </div>
   );
@@ -198,21 +199,21 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
 
   return (
     <section
-      className={styles.section}
+      className={`sec ${styles.section}`}
       id={meta.id}
-      aria-labelledby="past-events-heading"
+      aria-label="Past events"
     >
-      <div className="wrap">
-        <header className={styles.header}>
-          <span className={styles.eyebrow}>
-            <span className={styles.eyebrowDot} aria-hidden="true" />
-            {meta.eyebrow}
-          </span>
-          <h2 id="past-events-heading" className={styles.heading}>
-            {meta.titleLead} <em>{meta.titleEm}</em>
-          </h2>
-          <p className={styles.subtitle}>{meta.subtitle}</p>
-        </header>
+      <div className="eyebrow wrap">
+        <b>{meta.badge}</b>
+        <i />
+        <span>{meta.eyebrowMeta}</span>
+      </div>
+      <div className="wrap content">
+        <SectionHeadRow
+          titleLead={meta.titleLead}
+          titleEm={meta.titleEm}
+          lead={meta.subtitle}
+        />
       </div>
 
       <div
@@ -258,7 +259,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
                 >
                   <figure
                     className={styles.card}
-                    tabIndex={isCenter ? 0 : isSide ? 0 : -1}
+                    tabIndex={isCenter || isSide ? 0 : -1}
                     onKeyDown={
                       isSide
                         ? (e) => {
@@ -331,7 +332,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
           ))}
         </div>
 
-        {/* Indicator bars */}
+        {/* Minimal pill progress indicators */}
         <div className={styles.indicators} role="group" aria-label="Slide controls">
           {items.map((item, idx) => (
             <button
@@ -349,4 +350,3 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     </section>
   );
 }
-

@@ -254,7 +254,12 @@ export interface TeamAndContactData {
   readonly teamMembers: readonly TeamMember[];
 }
 
-export type LegalTabId = "privacy";
+export type LegalTabId = "credits" | "privacy";
+
+export interface CreditEntry {
+  readonly term: string;
+  readonly detail: string;
+}
 
 export interface PrivacyGlanceItem {
   readonly label: string;
@@ -287,6 +292,13 @@ export interface PrivacySection {
 }
 
 export interface LegalData {
+  readonly creditsTitleLead: string;
+  readonly creditsTitleEm: string;
+  readonly creditsSectionLabel: string;
+  readonly creditsEntries: readonly CreditEntry[];
+  readonly creditsFooterPrefix: string;
+  readonly creditsFooterLinkLabel: string;
+  readonly creditsFooterSuffix: string;
   readonly privacyTitleLead: string;
   readonly privacyTitleEm: string;
   readonly privacyMeta: string;

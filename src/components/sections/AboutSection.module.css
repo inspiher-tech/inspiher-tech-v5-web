@@ -93,7 +93,7 @@
     min-width: 0;
     border: 1px solid var(--line);
     border-radius: clamp(14px, 2vw, 18px);
-    padding: clamp(12px, 2vw, 22px) clamp(8px, 1.8vw, 20px);
+    padding: clamp(14px, 2.2vw, 24px) clamp(12px, 2vw, 22px);
     background: linear-gradient(160deg, rgba(114, 38, 255, 0.3), rgba(27, 10, 46, 0.7));
     transition: transform 0.16s ease, border-color 0.16s ease;
   }
@@ -107,9 +107,9 @@
   .stats span {
     display: block;
     margin-top: clamp(6px, 1vw, 10px);
-    font-size: clamp(0.6rem, 1.5vw, 0.76rem);
-    line-height: 1.35;
-    letter-spacing: clamp(0.03em, 0.06em, 0.08em);
+    font-size: clamp(0.65rem, 1.4vw, 0.78rem);
+    line-height: 1.4;
+    letter-spacing: 0.08em;
     overflow-wrap: break-word;
   }
 
@@ -196,7 +196,7 @@
 
 @media (max-aspect-ratio: 6/5) and (max-width: 359px) {
   .stats span {
-    font-size: 0.58rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.02em;
   }
 }
