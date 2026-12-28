@@ -4,7 +4,7 @@ export const SITE_CONFIG: SiteConfig = {
   title: "InspiHER{Tech} V5.0 — Code the unwritten",
   tagline: "An Agentic AI coding competition for female undergraduates, organized by IEEE WIE SLTC.",
   motto: "HEARTEN · EMPOWER · REINFORCE",
-  logoSrc: "/images/inspiher-logo.png",
+  logoSrc: "/images/inspiher-logo.webp",
   logoAlt: "InspiHER{Tech}",
   skipLabel: "Skip to content",
   skipHref: "#about",
