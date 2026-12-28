@@ -53,6 +53,17 @@ export function Preloader({ logoSrc, preloadAssets = [] }: PreloaderProps) {
   useEffect(() => {
     if (completedRef.current) return;
 
+    // Always start refreshes and preloader reveals from the hero at the top.
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    if (window.location.hash && window.location.hash !== "#privacy") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+
     const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY).matches;
     let cancelled = false;
     let rafId = 0;
@@ -66,6 +77,9 @@ export function Preloader({ logoSrc, preloadAssets = [] }: PreloaderProps) {
     const leavePre = () => {
       if (cancelled || completedRef.current) return;
       completedRef.current = true;
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
       setScale(1);
       setPhase("exiting");
 

@@ -91,9 +91,11 @@
   }
 }
 
-@media (max-aspect-ratio: 6/5) {
+@media (max-width: 899px) {
   .guide {
+    position: relative;
     display: block;
+    isolation: isolate;
   }
 
   .beast {
@@ -107,32 +109,43 @@
     max-width: none;
     height: calc(100vh - var(--nav));
     height: calc(100svh - var(--nav));
-    margin: 0 calc(var(--pad) * -1);
+    margin: 0 calc(var(--pad) * -1) calc(-1 * (100vh - var(--nav)));
+    margin-bottom: calc(-1 * (100svh - var(--nav)));
     -webkit-mask: none;
     mask: none;
     pointer-events: none;
+    overflow: hidden;
   }
 
   .dragon {
-    width: 100%;
-    max-width: 640px;
-    height: 94%;
+    width: min(94vw, 460px);
+    max-width: none;
+    height: auto;
+    max-height: 78svh;
     object-fit: contain;
+    opacity: 0.46;
+    -webkit-mask: radial-gradient(closest-side, #000 54%, rgba(0, 0, 0, 0.6) 78%, transparent 98%);
+    mask: radial-gradient(closest-side, #000 54%, rgba(0, 0, 0, 0.6) 78%, transparent 98%);
   }
 
-  .guide > div:last-child {
+  .guidelineCol {
     position: relative;
     z-index: 1;
-    margin-top: -40svh;
-    text-shadow: 0 1px 14px var(--ink0), 0 0 3px var(--ink0);
+    padding-top: clamp(18px, 4svh, 36px);
+    text-shadow: 0 2px 18px rgba(6, 1, 15, 0.96), 0 0 8px rgba(6, 1, 15, 0.9);
   }
 
-  .guide > div:last-child:before {
+  .guidelineCol::before {
     content: "";
     position: absolute;
     z-index: -1;
-    inset: -90px calc(var(--pad) * -1) 0;
-    background: linear-gradient(transparent, rgba(15, 5, 28, 0.6) 200px);
+    inset: 0 calc(var(--pad) * -1) 0;
+    background: linear-gradient(
+      180deg,
+      rgba(8, 2, 18, 0.08) 0%,
+      rgba(8, 2, 18, 0.22) 40%,
+      rgba(8, 2, 18, 0.34) 100%
+    );
     pointer-events: none;
   }
 
@@ -146,36 +159,9 @@
   }
 }
 
-@media (max-width: 768px), (pointer: coarse) {
-  .beast {
-    position: relative;
-    top: auto;
-    height: 320px;
-    max-height: 320px;
-    margin: 0 auto 20px;
-    pointer-events: auto;
-  }
-
-  .dragon {
-    height: 320px;
-    max-height: 320px;
-    width: auto;
-    max-width: 100%;
-    aspect-ratio: 696 / 994;
-  }
-
-  .guide > div:last-child {
-    margin-top: 0;
-  }
-
-  .guide > div:last-child:before {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .dragon {
-    opacity: 0.4;
+    opacity: 0.46;
   }
 }
 
