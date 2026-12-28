@@ -67,6 +67,7 @@ export function Footer({
   void logoSrc;
   void logoAlt;
   void disclaimer;
+  void motto;
 
   const { isOverlayBlockingContent } = useSiteExperience();
   const footerRef = useRef<HTMLElement | null>(null);
@@ -288,16 +289,31 @@ export function Footer({
           </div>
         </div>
 
-        {/* Lower razor-sharp wordmark & minimal uppercase bottom bar */}
+        {/* Lower enlarged wordmark marquee & crisp bottom bar */}
         <div className={styles.bottomStage}>
-          <div className={styles.megaShell}>
-            <div className={styles.megaStage} aria-hidden="true" data-footer-mega>
-              <span className={styles.megaWordmark}>
-                {megaWordmark}&#123;Tech&#125;
-              </span>
-              <span className={styles.megaSheen}>
-                {megaWordmark}&#123;Tech&#125;
-              </span>
+          <div className={styles.megaViewport} aria-hidden="true" data-footer-mega>
+            <div className={styles.megaAmbient} />
+            <div className={styles.megaTrack}>
+              <div className={styles.megaGroup}>
+                <span className={styles.megaWordmark}>
+                  {megaWordmark}&#123;Tech&#125;
+                </span>
+                <span className={styles.megaDot}>·</span>
+                <span className={styles.megaWordmark}>
+                  {megaWordmark}&#123;Tech&#125;
+                </span>
+                <span className={styles.megaDot}>·</span>
+              </div>
+              <div className={styles.megaGroup} data-mega-clone>
+                <span className={styles.megaWordmark}>
+                  {megaWordmark}&#123;Tech&#125;
+                </span>
+                <span className={styles.megaDot}>·</span>
+                <span className={styles.megaWordmark}>
+                  {megaWordmark}&#123;Tech&#125;
+                </span>
+                <span className={styles.megaDot}>·</span>
+              </div>
             </div>
           </div>
 
@@ -314,7 +330,6 @@ export function Footer({
                   </>
                 ) : null}
               </span>
-              <b className={styles.motto}>{motto}</b>
               <div className={styles.legalRight}>
                 <nav className={styles.lnks} aria-label="Legal">
                   {legalLinks.map((item) => (
