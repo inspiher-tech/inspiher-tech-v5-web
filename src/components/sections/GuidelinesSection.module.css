@@ -1,7 +1,15 @@
+.guideSection {
+  overflow: clip;
+}
+
 .guide {
   display: grid;
   gap: clamp(32px, 6vw, 110px);
   align-items: start;
+}
+
+.beastTrack {
+  display: contents;
 }
 
 .beast {
@@ -96,21 +104,30 @@
     position: relative;
     display: block;
     isolation: isolate;
+    overflow: clip;
+  }
+
+  .beastTrack {
+    display: block;
+    position: absolute;
+    /* Stop the sticky track before the end of Guidelines so the dragon unlocks
+       and scrolls away cleanly with the section instead of entering the next one. */
+    inset: 0 calc(var(--pad) * -1) clamp(88px, 14svh, 150px);
+    z-index: 0;
+    pointer-events: none;
   }
 
   .beast {
     position: sticky;
-    top: var(--nav);
+    top: calc(var(--nav) + clamp(16px, 4svh, 44px));
     z-index: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: auto;
+    width: 100%;
     max-width: none;
-    height: calc(100vh - var(--nav));
-    height: calc(100svh - var(--nav));
-    margin: 0 calc(var(--pad) * -1) calc(-1 * (100vh - var(--nav)));
-    margin-bottom: calc(-1 * (100svh - var(--nav)));
+    height: min(64svh, 520px);
+    margin: 0 auto;
     -webkit-mask: none;
     mask: none;
     pointer-events: none;
@@ -118,10 +135,10 @@
   }
 
   .dragon {
-    width: min(94vw, 460px);
+    width: min(92vw, 440px);
     max-width: none;
     height: auto;
-    max-height: 78svh;
+    max-height: 100%;
     object-fit: contain;
     opacity: 0.46;
     -webkit-mask: radial-gradient(closest-side, #000 54%, rgba(0, 0, 0, 0.6) 78%, transparent 98%);
