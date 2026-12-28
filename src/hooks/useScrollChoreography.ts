@@ -756,31 +756,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           );
         });
 
-        const statementP = document.querySelector<HTMLElement>("[data-statement-p]");
-        if (statementP) {
-          const wordSpans = statementP.querySelectorAll<HTMLElement>(
-            "[data-statement-word]"
-          );
-          if (wordSpans.length > 0) {
-            gsap.fromTo(
-              wordSpans,
-              { opacity: 0.16 },
-              {
-                opacity: 1,
-                duration: 0.45,
-                stagger: 0.032,
-                ease: "power2.out",
-                clearProps: "opacity",
-                scrollTrigger: {
-                  trigger: statementP,
-                  start: "top 86%",
-                  once: true,
-                },
-              }
-            );
-          }
-        }
-
         const dragonEl = document.querySelector<HTMLElement>("[data-guide-dragon]");
         if (dragonEl) {
           gsap.fromTo(
