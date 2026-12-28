@@ -34,7 +34,7 @@ export function RoadmapSection({ data, bustSrc }: RoadmapSectionProps) {
           </div>
 
           <TitleWords lead={data.titleLead} em={data.titleEm} />
-          <p className="lead" data-rise>
+          <p className={`lead ${styles.roadmapLead}`} data-rise>
             {data.lead}
           </p>
 

@@ -3,6 +3,11 @@
   overflow-x: clip;
 }
 
+.roadmapLead {
+  max-width: min(100%, 66ch);
+  text-wrap: balance;
+}
+
 .sessions {
   list-style: none;
   display: flex;
