@@ -242,7 +242,7 @@ export function Footer({
                   <span>FINALS · {EVENT_FINAL_DATE_LABEL.toUpperCase()} · SLTC PADUKKA</span>
                 </div>
                 {organizerLogoSrc ? (
-                  <div className={styles.organizerWrap}>
+                  <div className={`${styles.organizerWrap} ${styles.desktopOnly}`}>
                     <img
                       src={organizerLogoSrc}
                       alt={organizerLogoAlt ?? "Organizers"}
@@ -254,7 +254,72 @@ export function Footer({
                 ) : null}
               </div>
 
-              <div className={styles.connectCol}>
+              {/* Mobile-only bespoke architectural glass Bento closing card */}
+              <div className={styles.mobileBento}>
+                {organizerLogoSrc ? (
+                  <div className={styles.bentoOrgRow}>
+                    <img
+                      src={organizerLogoSrc}
+                      alt={organizerLogoAlt ?? "Organizers"}
+                      className={styles.bentoOrgLogo}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                ) : null}
+
+                <div className={styles.bentoLocationRow}>
+                  <div className={styles.bentoLocationText}>
+                    <span className={styles.bentoLabel}>Location</span>
+                    <p className={styles.bentoAddress}>
+                      {addressLines.map((line, index) => (
+                        <span key={line}>
+                          {line}
+                          {index < addressLines.length - 1 ? <br /> : null}
+                        </span>
+                      ))}
+                    </p>
+                  </div>
+                  <a
+                    className={styles.bentoTopBtn}
+                    href="#home"
+                    aria-label="Back to top"
+                    title="Back to top"
+                  >
+                    <ArrowUpRightIcon className={styles.bentoTopIcon} />
+                    <span className={styles.bentoTopText}>Top</span>
+                  </a>
+                </div>
+
+                <a className={styles.bentoEmailRow} href={`mailto:${email}`}>
+                  <div className={styles.bentoEmailMeta}>
+                    <span className={styles.bentoLabel}>Direct Mail</span>
+                    <span className={styles.bentoEmailValue}>{email}</span>
+                  </div>
+                  <span className={styles.bentoEmailArrow} aria-hidden="true">
+                    <ArrowUpRightIcon className={styles.bentoArrowSvg} />
+                  </span>
+                </a>
+
+                <ul className={styles.bentoSocialDock} aria-label="Social links">
+                  {socials.map((item) => (
+                    <li key={item.platform} className={styles.bentoSocialCell}>
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.bentoSocialLink}
+                        aria-label={item.label}
+                        title={item.label}
+                      >
+                        <SocialGlyph platform={item.platform} />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className={`${styles.connectCol} ${styles.desktopOnly}`}>
                 <span className={styles.colLabel}>Connect</span>
                 <ul className={styles.socialList} aria-label="Social links">
                   {socials.map((item) => (
@@ -275,9 +340,7 @@ export function Footer({
                 </ul>
               </div>
 
-              <div className={styles.mobileDivider} aria-hidden="true" />
-
-              <div className={styles.locationCol}>
+              <div className={`${styles.locationCol} ${styles.desktopOnly}`}>
                 <span className={styles.colLabel}>Location</span>
                 <p className={styles.address}>
                   {addressLines.map((line, index) => (

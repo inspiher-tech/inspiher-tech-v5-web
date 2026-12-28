@@ -134,7 +134,7 @@
 .editorialGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(26px, 4.2svh, 42px);
+  gap: clamp(18px, 3svh, 28px);
   align-items: start;
 }
 
@@ -253,6 +253,273 @@
 
 .organizerLogo:hover {
   opacity: 0.96;
+}
+
+/* Desktop/Mobile visibility split */
+.desktopOnly {
+  display: none;
+}
+
+/* Bespoke Mobile Architectural Glass Bento Closing Card (< 900px) */
+.mobileBento {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(226, 206, 255, 0.14);
+  background:
+    radial-gradient(
+      90% 60% at 50% 0%,
+      rgba(168, 92, 255, 0.14) 0%,
+      rgba(104, 42, 224, 0.04) 55%,
+      transparent 100%
+    ),
+    rgba(14, 5, 29, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 24px 48px -28px rgba(0, 0, 0, 0.8);
+}
+
+.mobileBento::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(240, 222, 255, 0.42),
+    transparent
+  );
+}
+
+.bentoOrgRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 18px;
+  border-bottom: 1px solid rgba(226, 206, 255, 0.1);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.bentoOrgLogo {
+  display: block;
+  height: clamp(20px, 5.2vw, 24px);
+  width: auto;
+  max-width: 100%;
+  opacity: 0.86;
+}
+
+.bentoLocationRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(226, 206, 255, 0.1);
+}
+
+.bentoLocationText {
+  min-width: 0;
+  text-align: left;
+}
+
+.bentoLabel {
+  display: block;
+  margin-bottom: 5px;
+  font: 400 0.56rem / 1 var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(208, 186, 244, 0.58);
+}
+
+.bentoAddress {
+  font: 500 clamp(0.84rem, 3.6vw, 0.94rem) / 1.42 var(--body);
+  letter-spacing: -0.012em;
+  color: rgba(246, 239, 255, 0.94);
+}
+
+.bentoTopBtn {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  border: 1px solid rgba(226, 206, 255, 0.2);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(138, 66, 255, 0.12) 100%
+  );
+  color: #f6efff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    color 0.22s ease;
+}
+
+.bentoTopIcon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bentoTopText {
+  font: 400 0.5rem / 1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.bentoTopBtn:hover,
+.bentoTopBtn:active,
+.bentoTopBtn:focus-visible {
+  color: #ffffff;
+  border-color: rgba(232, 210, 255, 0.48);
+  background-color: rgba(168, 92, 255, 0.22);
+  transform: translate3d(0, -1px, 0);
+}
+
+.bentoTopBtn:hover .bentoTopIcon,
+.bentoTopBtn:active .bentoTopIcon,
+.bentoTopBtn:focus-visible .bentoTopIcon {
+  transform: translate3d(1.5px, -1.5px, 0);
+}
+
+.bentoEmailRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid rgba(226, 206, 255, 0.1);
+  color: #efe5ff;
+  transition: background-color 0.22s ease, color 0.22s ease;
+}
+
+.bentoEmailMeta {
+  min-width: 0;
+  text-align: left;
+}
+
+.bentoEmailMeta .bentoLabel {
+  margin-bottom: 4px;
+}
+
+.bentoEmailValue {
+  display: block;
+  font: 500 clamp(0.8rem, 3.6vw, 0.92rem) / 1.25 var(--body);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f4ecff;
+}
+
+.bentoEmailArrow {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 206, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(232, 214, 255, 0.9);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease;
+}
+
+.bentoArrowSvg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bentoEmailRow:hover,
+.bentoEmailRow:active,
+.bentoEmailRow:focus-visible {
+  background-color: rgba(168, 92, 255, 0.09);
+  color: #ffffff;
+}
+
+.bentoEmailRow:hover .bentoEmailArrow,
+.bentoEmailRow:active .bentoEmailArrow,
+.bentoEmailRow:focus-visible .bentoEmailArrow {
+  border-color: rgba(232, 210, 255, 0.45);
+  background-color: rgba(255, 255, 255, 0.1);
+  transform: translate3d(2px, -2px, 0);
+}
+
+.bentoSocialDock {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.bentoSocialCell {
+  min-width: 0;
+}
+
+.bentoSocialCell + .bentoSocialCell {
+  border-left: 1px solid rgba(226, 206, 255, 0.1);
+}
+
+.bentoSocialLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  color: rgba(242, 232, 255, 0.88);
+  transition:
+    background-color 0.22s ease,
+    color 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bentoSocialLink svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bentoSocialLink:hover,
+.bentoSocialLink:active,
+.bentoSocialLink:focus-visible {
+  background-color: rgba(168, 92, 255, 0.14);
+  color: #ffffff;
+}
+
+.bentoSocialLink:hover svg,
+.bentoSocialLink:active svg,
+.bentoSocialLink:focus-visible svg {
+  transform: scale(1.14);
 }
 
 .colLabel {
@@ -467,7 +734,7 @@
   }
 
   .editorialGrid {
-    gap: 20px;
+    gap: 14px;
   }
 
   .eyebrowRow {
@@ -491,6 +758,50 @@
 
   .organizerLogo {
     height: 20px;
+  }
+
+  .mobileBento {
+    border-radius: 19px;
+  }
+
+  .bentoOrgRow {
+    padding: 11px 16px;
+  }
+
+  .bentoOrgLogo {
+    height: 19px;
+  }
+
+  .bentoLocationRow {
+    padding: 12px 16px;
+  }
+
+  .bentoAddress {
+    font-size: 0.84rem;
+    line-height: 1.38;
+  }
+
+  .bentoTopBtn {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+  }
+
+  .bentoEmailRow {
+    padding: 11px 16px;
+  }
+
+  .bentoEmailValue {
+    font-size: 0.82rem;
+  }
+
+  .bentoSocialLink {
+    height: 42px;
+  }
+
+  .bentoSocialLink svg {
+    width: 17px;
+    height: 17px;
   }
 
   .connectCol {
@@ -532,6 +843,14 @@
 
 /* Desktop Swiss-editorial 3-column layout */
 @media (min-width: 900px) {
+  .desktopOnly {
+    display: flex;
+  }
+
+  .mobileBento {
+    display: none;
+  }
+
   .footer {
     min-height: 100vh;
     min-height: 100dvh;
