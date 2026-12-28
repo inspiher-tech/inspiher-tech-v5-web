@@ -29,6 +29,16 @@
   display: inline;
 }
 
+@media (max-width: 768px) {
+  .statement {
+    display: none;
+  }
+
+  .statement + :global(.sec) {
+    padding-top: var(--sec);
+  }
+}
+
 @media (max-aspect-ratio: 6/5) and (max-width: 768px) {
   .statement {
     padding-block: clamp(64px, 9.5svh, 100px);

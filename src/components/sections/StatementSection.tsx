@@ -57,8 +57,9 @@ export function StatementSection({ data }: StatementSectionProps) {
     if (!sectionEl || !pEl) return;
 
     const mobileQuery = window.matchMedia(TOUCH_OR_MOBILE_QUERY);
+    const hiddenMobileQuery = window.matchMedia("(max-width: 768px)");
     const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY).matches;
-    if (!mobileQuery.matches || reducedMotion) {
+    if (!mobileQuery.matches || hiddenMobileQuery.matches || reducedMotion) {
       delete pEl.dataset.scrollReveal;
       pEl.style.removeProperty("--p");
       return;
