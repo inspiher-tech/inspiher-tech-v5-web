@@ -38,6 +38,7 @@ function splitStatementTokens(
 }
 
 export function StatementSection({ data }: StatementSectionProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
   const paragraphRef = useRef<HTMLParagraphElement | null>(null);
   const fullLabel = `${data.leadText} ${data.highlightText}`.trim();
 
@@ -48,57 +49,145 @@ export function StatementSection({ data }: StatementSectionProps) {
     "hl",
     lead.nextIndex
   );
+  const totalWords = highlight.nextIndex;
 
   useEffect(() => {
+    const sectionEl = sectionRef.current;
     const pEl = paragraphRef.current;
-    if (!pEl) return;
+    if (!sectionEl || !pEl) return;
 
     const mobileQuery = window.matchMedia(TOUCH_OR_MOBILE_QUERY);
     const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY).matches;
     if (!mobileQuery.matches || reducedMotion) {
-      delete pEl.dataset.mobileReveal;
+      delete pEl.dataset.scrollReveal;
+      pEl.style.removeProperty("--p");
       return;
     }
 
-    if (pEl.getBoundingClientRect().top < window.innerHeight * 0.65) {
-      pEl.dataset.mobileReveal = "visible";
-      return;
+    pEl.dataset.scrollReveal = "active";
+
+    let docTop = 0;
+    let height = 0;
+    let vh = window.innerHeight;
+    let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
+    let lastPainted = -1;
+    let rafId = 0;
+    let resizeTimer = 0;
+    let listeningScroll = false;
+    let disposed = false;
+
+    const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+    const paint = () => {
+      rafId = 0;
+      const startY = docTop - vh * 0.88;
+      const endY = docTop + height - vh * 0.56;
+      const span = Math.max(120, endY - startY);
+      const progress = clamp01((window.scrollY - startY) / span);
+      const rounded = Math.round(progress * 10000) / 10000;
+      if (rounded !== lastPainted) {
+        lastPainted = rounded;
+        pEl.style.setProperty("--p", String(rounded));
+      }
+    };
+
+    const schedulePaint = () => {
+      if (rafId !== 0 || disposed) return;
+      rafId = window.requestAnimationFrame(paint);
+    };
+
+    const measure = () => {
+      if (disposed) return;
+      const rect = pEl.getBoundingClientRect();
+      docTop = rect.top + window.scrollY;
+      height = rect.height;
+      vh = window.innerHeight;
+      lastW = window.innerWidth;
+      lastH = window.innerHeight;
+      schedulePaint();
+    };
+
+    const attachScroll = () => {
+      if (listeningScroll) return;
+      listeningScroll = true;
+      window.addEventListener("scroll", schedulePaint, { passive: true });
+    };
+
+    const detachScroll = () => {
+      if (!listeningScroll) return;
+      listeningScroll = false;
+      window.removeEventListener("scroll", schedulePaint);
+    };
+
+    const onResize = () => {
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      const widthDelta = Math.abs(nextW - lastW);
+      const heightDelta = Math.abs(nextH - lastH);
+      if (widthDelta < 2 && heightDelta < 120) return;
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(measure, 120);
+    };
+
+    measure();
+    window.addEventListener("resize", onResize, { passive: true });
+
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    if (fonts && typeof fonts.ready?.then === "function") {
+      fonts.ready.then(() => {
+        if (!disposed) measure();
+      });
     }
 
-    pEl.dataset.mobileReveal = "pending";
-
-    if (typeof IntersectionObserver === "undefined") {
-      pEl.dataset.mobileReveal = "visible";
-      return;
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          if (entry.isIntersecting) {
+            attachScroll();
+            schedulePaint();
+          } else {
+            detachScroll();
+            schedulePaint();
+          }
+        },
+        { rootMargin: "220px 0px" }
+      );
+      observer.observe(sectionEl);
+    } else {
+      attachScroll();
     }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        if (
-          entry.isIntersecting ||
-          entry.boundingClientRect.top < window.innerHeight * 0.65
-        ) {
-          pEl.dataset.mobileReveal = "visible";
-          observer.disconnect();
-        }
-      },
-      { threshold: [0.25, 0.45], rootMargin: "0px 0px -84px 0px" }
-    );
-    observer.observe(pEl);
 
     return () => {
-      observer.disconnect();
-      delete pEl.dataset.mobileReveal;
+      disposed = true;
+      observer?.disconnect();
+      detachScroll();
+      window.removeEventListener("resize", onResize);
+      window.clearTimeout(resizeTimer);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      delete pEl.dataset.scrollReveal;
+      pEl.style.removeProperty("--p");
     };
   }, []);
 
   return (
-    <section className={styles.statement} aria-label={data.ariaLabel}>
+    <section
+      ref={sectionRef}
+      className={styles.statement}
+      aria-label={data.ariaLabel}
+    >
       <div className="wrap">
-        <p ref={paragraphRef} aria-label={fullLabel} data-statement-p>
-          {lead.nodes} {highlight.nodes}
+        <p
+          ref={paragraphRef}
+          aria-label={fullLabel}
+          style={{ "--wc": totalWords } as CSSProperties}
+          data-statement-p
+        >
+          {lead.nodes}{" "}
+          <span className={styles.hlLine}>{highlight.nodes}</span>
         </p>
       </div>
     </section>

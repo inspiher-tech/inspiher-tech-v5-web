@@ -25,53 +25,62 @@
   color: var(--orchid);
 }
 
+.hlLine {
+  display: inline;
+}
+
 @media (max-aspect-ratio: 6/5) and (max-width: 768px) {
   .statement {
-    padding-block: clamp(56px, 8svh, 88px) clamp(64px, 9svh, 96px);
+    padding-block: clamp(64px, 9.5svh, 104px) clamp(76px, 11svh, 116px);
   }
 
   .statement p {
-    font-size: clamp(2.35rem, 11vw, 4.6rem);
-    line-height: 1.04;
+    font-size: clamp(1.85rem, 8.2vw, 3.6rem);
+    line-height: 1.08;
+    letter-spacing: 0.015em;
     text-align: center;
     margin-inline: auto;
-    max-width: min(100%, 15.5ch);
-    padding-inline: clamp(4px, 2vw, 12px);
+    max-width: min(100%, 24ch);
+    padding-inline: clamp(4px, 1.5vw, 12px);
     text-wrap: balance;
+  }
+
+  .hlLine {
+    display: block;
+    margin-top: 0.08em;
+    text-shadow: 0 0 26px rgba(240, 66, 255, 0.3);
   }
 }
 
 @media (max-aspect-ratio: 6/5) and (min-width: 700px) and (max-width: 1023px) {
   .statement p {
-    font-size: clamp(3.4rem, 7.6vw, 5.4rem);
-    line-height: 1.02;
+    font-size: clamp(3.1rem, 6.8vw, 4.8rem);
+    line-height: 1.05;
+    letter-spacing: 0.01em;
     text-align: center;
     margin-inline: auto;
-    max-width: 18ch;
+    max-width: 22ch;
+  }
+
+  .hlLine {
+    display: block;
+    margin-top: 0.06em;
+    text-shadow: 0 0 28px rgba(240, 66, 255, 0.3);
   }
 }
 
 @media (max-width: 1023px), (pointer: coarse) {
-  .s {
+  .statement p[data-scroll-reveal="active"] .s {
     display: inline-block;
-  }
-
-  .statement p[data-mobile-reveal="pending"] .s {
-    opacity: 0.14;
-    transform: translate3d(0, 10px, 0);
-  }
-
-  .statement p[data-mobile-reveal="visible"] .s {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-    transition:
-      opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--wi, 0) * 38ms),
-      transform 520ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--wi, 0) * 38ms);
+    --w-start: calc((var(--wi, 0) / var(--wc, 22)) * 0.78);
+    --w-local: clamp(0, (var(--p, 1) - var(--w-start)) / 0.22, 1);
+    opacity: calc(0.14 + var(--w-local) * 0.86);
+    transform: translate3d(0, calc((1 - var(--w-local)) * 6px), 0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .statement p[data-mobile-reveal] .s {
+  .statement p[data-scroll-reveal] .s {
     opacity: 1;
     transform: none;
     transition: none;
