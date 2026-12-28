@@ -166,28 +166,30 @@ export default function HomePage() {
         links={SITE_CONFIG.navLinks}
         registerCta={SITE_CONFIG.registerCta}
       />
-      <PortraitActor assets={HERO_DATA.portrait} />
+      <div className="page-layer">
+        <PortraitActor assets={HERO_DATA.portrait} />
 
-      <MainShell>
-        <HeroSection data={HERO_DATA} />
-        <AboutSection data={ABOUT_DATA} bustSrc={HERO_DATA.portrait.bustSrc} />
-        <RoadmapSection
-          data={ROADMAP_DATA}
-          bustSrc={HERO_DATA.portrait.bustSrc}
-        />
-        <div className="page-curtain" data-page-curtain>
-          <PastEventsSection meta={PAST_EVENTS_META} items={pastEvents} />
-          <StatementSection data={STATEMENT_DATA} />
-          <GuidelinesSection data={GUIDELINES_DATA} />
-          <MarqueeSection data={MARQUEE_DATA} />
-          <PartnerSection data={PARTNER_DATA} />
-          <div className="cta-faq-stage" data-cta-stage>
-            <CtaSection data={CTA_DATA} />
-            <FaqSection data={FAQ_DATA} />
+        <MainShell>
+          <HeroSection data={HERO_DATA} />
+          <AboutSection data={ABOUT_DATA} bustSrc={HERO_DATA.portrait.bustSrc} />
+          <RoadmapSection
+            data={ROADMAP_DATA}
+            bustSrc={HERO_DATA.portrait.bustSrc}
+          />
+          <div className="page-curtain" data-page-curtain>
+            <PastEventsSection meta={PAST_EVENTS_META} items={pastEvents} />
+            <StatementSection data={STATEMENT_DATA} />
+            <GuidelinesSection data={GUIDELINES_DATA} />
+            <MarqueeSection data={MARQUEE_DATA} />
+            <PartnerSection data={PARTNER_DATA} />
+            <div className="cta-faq-stage" data-cta-stage>
+              <CtaSection data={CTA_DATA} />
+              <FaqSection data={FAQ_DATA} />
+            </div>
+            <ContactSection data={TEAM_AND_CONTACT_DATA} />
           </div>
-          <ContactSection data={TEAM_AND_CONTACT_DATA} />
-        </div>
-      </MainShell>
+        </MainShell>
+      </div>
 
       <MobileTabBar
         tabs={SITE_CONFIG.mobileTabs}

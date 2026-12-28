@@ -323,6 +323,12 @@ html:not(.js) [data-speak] {
   scroll-margin-top: var(--nav);
 }
 
+.page-layer {
+  position: relative;
+  z-index: 2;
+  background: var(--ink0);
+}
+
 .page-curtain {
   position: relative;
   z-index: 20;
