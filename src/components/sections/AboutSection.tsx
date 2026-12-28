@@ -4,7 +4,9 @@ import {
   CodeBracketsIcon,
   GraduationCapIcon,
 } from "@/components/layout/Icons";
+import { ABOUT_FOCUS_RULES, ABOUT_LEAD_RULES } from "@/data/about";
 import type { AboutData } from "@/types/site";
+import { RichText } from "./RichText";
 import { TitleWords } from "./TitleWords";
 import styles from "./AboutSection.module.css";
 
@@ -26,7 +28,7 @@ export function AboutSection({ data, bustSrc }: AboutSectionProps) {
           <div>
             <TitleWords lead={data.titleLead} em={data.titleEm} />
             <p className="lead" data-rise>
-              {data.lead}
+              <RichText text={data.lead} rules={ABOUT_LEAD_RULES} />
             </p>
             <a
               className="link"
@@ -63,7 +65,9 @@ export function AboutSection({ data, bustSrc }: AboutSectionProps) {
                   )}
                 </span>
                 <span className="label">{card.label}</span>
-                <p>{card.description}</p>
+                <p>
+                  <RichText text={card.description} rules={ABOUT_FOCUS_RULES} />
+                </p>
               </article>
             ))}
           </div>

@@ -1,8 +1,34 @@
+import type { EmphasisRule } from "@/components/sections/RichText";
 import type { AboutData } from "@/types/site";
 import { EVENT_MILESTONES, EVENT_PRIZES } from "./eventConfig";
 
 const MILESTONE_COUNT = EVENT_MILESTONES.length;
 const PRIZE_SUMMARY = EVENT_PRIZES.map((p) => `${p.amount} (${p.place})`).join(", ");
+
+export const ABOUT_LEAD_RULES: readonly EmphasisRule[] = [
+  { phrase: "InspiHER{Tech} V5.0", tone: "strong" },
+  {
+    phrase: "IEEE Women in Engineering (WIE) Student Branch Affinity Group of SLTC",
+    tone: "strong",
+  },
+  { phrase: "“Agentic AI for Sustainability”", tone: "accent" },
+];
+
+export const ABOUT_FOCUS_RULES: readonly EmphasisRule[] = [
+  { phrase: "AI agents", tone: "strong" },
+  { phrase: "waste management", tone: "em" },
+  { phrase: "energy conservation", tone: "em" },
+  { phrase: "sustainable agriculture", tone: "em" },
+  { phrase: "climate action", tone: "em" },
+  { phrase: "resource management", tone: "em" },
+  ...EVENT_PRIZES.map(
+    (p): EmphasisRule => ({
+      phrase: `${p.amount} (${p.place})`,
+      tone: "strong",
+    })
+  ),
+  { phrase: "Agentic AI solutions", tone: "em" },
+];
 
 export const ABOUT_DATA: AboutData = {
   id: "about",
