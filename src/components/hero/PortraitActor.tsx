@@ -55,20 +55,18 @@ const MOBILE_CHEST_QUERY = "(max-aspect-ratio: 6/5) and (max-width: 768px)";
 export function PortraitActor({ assets }: PortraitActorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const { isReady, welcomeAudio } = useSiteExperience();
-  const { sampleMouth, isAudioPlaying, activeCueIndex, cueProgress } = welcomeAudio;
+  const { sampleMouth, isAudioPlaying, getVoiceCueState } = welcomeAudio;
   const isReadyRef = useRef(isReady);
   const sampleMouthRef = useRef(sampleMouth);
   const isAudioPlayingRef = useRef(isAudioPlaying);
-  const activeCueIndexRef = useRef(activeCueIndex);
-  const cueProgressRef = useRef(cueProgress);
+  const getVoiceCueStateRef = useRef(getVoiceCueState);
   const startRevealRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     sampleMouthRef.current = sampleMouth;
     isAudioPlayingRef.current = isAudioPlaying;
-    activeCueIndexRef.current = activeCueIndex;
-    cueProgressRef.current = cueProgress;
-  }, [sampleMouth, isAudioPlaying, activeCueIndex, cueProgress]);
+    getVoiceCueStateRef.current = getVoiceCueState;
+  }, [sampleMouth, isAudioPlaying, getVoiceCueState]);
 
   useEffect(() => {
     isReadyRef.current = isReady;
@@ -95,6 +93,9 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     const isTouchOrMobile = window.matchMedia(TOUCH_OR_MOBILE_QUERY).matches;
     const isFinePointer = window.matchMedia(FINE_POINTER_QUERY).matches;
+    const cores = navigator.hardwareConcurrency || 4;
+    const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 4;
+    const isLowTierMobile = isTouchOrMobile && (cores <= 4 || mem <= 3);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -102,7 +103,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         canvas,
         alpha: true,
         antialias: !isTouchOrMobile,
-        powerPreference: isTouchOrMobile ? "default" : "high-performance",
+        powerPreference: "default",
       });
     } catch {
       actor.remove();
@@ -168,14 +169,25 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let loadingMobileChest = false;
     let aw = 0;
     let ah = 0;
+    let baseDpr = 1;
+    let perfScale = 1;
     let currentParked: HTMLElement | null = null;
     let seen = true;
     let disposed = false;
     let needsPaint = true;
     let contextLost = false;
+    let pageSuspended = false;
     let blinkTimer: number | null = null;
     let revealFailsafeTimer: number | null = null;
-    let tickerActive = false;
+    let loopRafId = 0;
+    let idleTimerId: number | null = null;
+    let scrollWakeTimer: number | null = null;
+    let lastActivityAt = performance.now();
+    let lastFrameAt = 0;
+    let emaDt = 16.67;
+    let slowStreak = 0;
+    let fastStreak = 0;
+    let isBlinkingUntil = 0;
     let heroInView = true;
     let soloInView = false;
 
@@ -289,14 +301,24 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       ah = h;
       const cw = w * 1.16;
       const ch = h * 1.1;
-      const maxDpr = isTouchOrMobile ? 1.5 : 2;
-      const maxPixels = isTouchOrMobile ? 2.2e6 : 4.5e6;
-      const dpr = Math.min(
+      const maxDpr = isLowTierMobile
+        ? 1.15
+        : isTouchOrMobile
+          ? 1.5
+          : cores >= 8
+            ? 2
+            : 1.75;
+      const maxPixels = isLowTierMobile
+        ? 1.35e6
+        : isTouchOrMobile
+          ? 2.0e6
+          : 3.6e6;
+      baseDpr = Math.min(
         window.devicePixelRatio || 1,
         maxDpr,
         Math.sqrt(maxPixels / Math.max(1, cw * ch))
       );
-      renderer.setPixelRatio(dpr);
+      renderer.setPixelRatio(Math.max(0.6, baseDpr * perfScale));
       renderer.setSize(cw, ch, false);
       cam.aspect = cw / ch;
       cam.fov = (2 * Math.atan(ch / 2 / D) * 180) / Math.PI;
@@ -480,6 +502,10 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     const cur = { x: 0, y: 0 };
     let moved = 0;
 
+    const markActive = () => {
+      lastActivityAt = performance.now();
+    };
+
     const onPointerMove = (event: PointerEvent) => {
       if (!seen) return;
       aim.x = clamp(
@@ -495,6 +521,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         1
       );
       moved = performance.now();
+      markActive();
+      wakeLoop();
     };
     const onTouchParallax = (event: TouchEvent) => {
       if (!seen || !heroInView) return;
@@ -513,6 +541,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         0.8
       );
       moved = performance.now();
+      markActive();
+      wakeLoop();
     };
     const onTouchPointerParallax = (event: PointerEvent) => {
       if (!seen || !heroInView || event.pointerType === "mouse") return;
@@ -529,6 +559,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         0.8
       );
       moved = performance.now();
+      markActive();
+      wakeLoop();
     };
     if (isFinePointer) {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -541,15 +573,37 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     let scrollingUntil = 0;
     let lastRenderAt = 0;
-    const onTouchScroll = () => {
-      scrollingUntil = performance.now() + 140;
+    const onAnyScroll = () => {
+      const now = performance.now();
+      lastActivityAt = now;
+      if (isTouchOrMobile) {
+        scrollingUntil = now + 140;
+      }
+      if (!mesh || disposed || contextLost || pageSuspended || document.hidden) {
+        return;
+      }
+      if (wideQuery.matches) {
+        place();
+      }
+      if (isTouchOrMobile && !isAudioPlayingRef.current()) {
+        if (scrollWakeTimer !== null) {
+          window.clearTimeout(scrollWakeTimer);
+        }
+        scrollWakeTimer = window.setTimeout(() => {
+          scrollWakeTimer = null;
+          wakeLoop();
+        }, 150);
+      } else {
+        wakeLoop();
+      }
     };
-    if (isTouchOrMobile) {
-      window.addEventListener("scroll", onTouchScroll, { passive: true });
-    }
+    window.addEventListener("scroll", onAnyScroll, { passive: true });
 
-    const blink = () =>
-      gsap
+    const blink = () => {
+      isBlinkingUntil = performance.now() + 450;
+      markActive();
+      wakeLoop();
+      return gsap
         .timeline()
         .to(uniforms.blink, {
           value: 1,
@@ -562,16 +616,23 @@ export function PortraitActor({ assets }: PortraitActorProps) {
           { value: 0, duration: 0.2, ease: "power2.out" },
           "+=.045"
         );
+    };
 
     const scheduleBlink = () => {
+      if (blinkTimer !== null) {
+        window.clearTimeout(blinkTimer);
+        blinkTimer = null;
+      }
+      if (disposed || document.hidden || pageSuspended || contextLost) return;
       blinkTimer = window.setTimeout(() => {
-        if (!document.hidden && seen && !disposed) {
+        blinkTimer = null;
+        if (!document.hidden && !pageSuspended && seen && !disposed) {
           const t = blink();
           if (Math.random() < 0.18) {
             t.call(() => gsap.delayedCall(0.09, blink));
           }
         }
-        if (!disposed) {
+        if (!disposed && !document.hidden && !pageSuspended) {
           scheduleBlink();
         }
       }, 2200 + Math.random() * 2800);
@@ -586,22 +647,135 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let empLight = 0;
     let browCur = 0;
 
-    const frame = () => {
-      if (document.hidden || !mesh || disposed || contextLost) return;
-      place();
-      if (!wideQuery.matches && !heroInView && !soloInView) return;
-      if (!seen) return;
+    const applyPerfScale = (nextScale: number) => {
+      if (Math.abs(nextScale - perfScale) < 0.01) return;
+      perfScale = nextScale;
+      if (aw > 0 && ah > 0) {
+        renderer.setPixelRatio(Math.max(0.6, baseDpr * perfScale));
+        renderer.setSize(aw * 1.16, ah * 1.1, false);
+        needsPaint = true;
+      }
+    };
 
-      const now = performance.now();
+    const stopLoop = () => {
+      if (loopRafId) {
+        window.cancelAnimationFrame(loopRafId);
+        loopRafId = 0;
+      }
+      if (idleTimerId !== null) {
+        window.clearTimeout(idleTimerId);
+        idleTimerId = null;
+      }
+      lastFrameAt = 0;
+    };
+
+    const shouldRunLoop = () => {
+      if (disposed || document.hidden || pageSuspended || contextLost || !mesh) {
+        return false;
+      }
+      if (!wideQuery.matches) {
+        return heroInView || soloInView;
+      }
+      const m = metrics;
+      if (!m) return true;
+      return window.scrollY <= m.roadTop + m.roadHeight + 120;
+    };
+
+    const scheduleNextFrame = (quietIdle: boolean) => {
+      if (!shouldRunLoop() || loopRafId || idleTimerId !== null) return;
+      if (quietIdle) {
+        idleTimerId = window.setTimeout(() => {
+          idleTimerId = null;
+          if (shouldRunLoop() && !loopRafId) {
+            loopRafId = window.requestAnimationFrame(frame);
+          }
+        }, 50);
+      } else {
+        loopRafId = window.requestAnimationFrame(frame);
+      }
+    };
+
+    function wakeLoop() {
+      if (!shouldRunLoop()) return;
+      if (idleTimerId !== null) {
+        window.clearTimeout(idleTimerId);
+        idleTimerId = null;
+      }
+      if (!loopRafId) {
+        lastFrameAt = 0;
+        loopRafId = window.requestAnimationFrame(frame);
+      }
+    }
+
+    const frame = (nowTs: number) => {
+      loopRafId = 0;
+      if (!shouldRunLoop() || !mesh) {
+        stopLoop();
+        return;
+      }
+      place();
+      if (!wideQuery.matches && !heroInView && !soloInView) {
+        stopLoop();
+        return;
+      }
+      if (!seen) {
+        stopLoop();
+        return;
+      }
+
+      const now = nowTs || performance.now();
       const t = now / 1000;
       const talking = isAudioPlayingRef.current();
+      if (talking) {
+        lastActivityAt = now;
+      }
 
       if (isTouchOrMobile && !needsPaint) {
-        if (now < scrollingUntil && !talking) return;
-        const minInterval = talking ? 16 : 36;
-        if (now - lastRenderAt < minInterval) return;
+        if (now < scrollingUntil && !talking) {
+          scheduleNextFrame(true);
+          return;
+        }
+        const minInterval = talking ? 16 : isLowTierMobile ? 48 : 36;
+        if (now - lastRenderAt < minInterval) {
+          scheduleNextFrame(false);
+          return;
+        }
         lastRenderAt = now;
       }
+
+      const isQuietDesktopIdle =
+        !isTouchOrMobile &&
+        !talking &&
+        now > isBlinkingUntil &&
+        now - lastActivityAt > 4000;
+
+      if (lastFrameAt > 0 && !isQuietDesktopIdle) {
+        const dt = now - lastFrameAt;
+        if (dt > 4 && dt < 120) {
+          emaDt = emaDt * 0.88 + dt * 0.12;
+          if (emaDt > 28) {
+            slowStreak += 1;
+            fastStreak = 0;
+            if (slowStreak >= 18) {
+              slowStreak = 0;
+              if (perfScale > 0.65) {
+                applyPerfScale(perfScale > 0.85 ? 0.8 : 0.65);
+              }
+            }
+          } else if (emaDt < 18) {
+            fastStreak += 1;
+            slowStreak = 0;
+            if (fastStreak >= 60) {
+              fastStreak = 0;
+              if (perfScale < 1) {
+                applyPerfScale(perfScale < 0.75 ? 0.8 : 1);
+              }
+            }
+          }
+        }
+      }
+      lastFrameAt = now;
+
       const idleTimeout = isFinePointer ? 3500 : 2200;
       const idle = talking || now - moved > idleTimeout;
       const tx = idle ? Math.sin(t * 0.5) * (talking ? 0.18 : 0.4) : aim.x;
@@ -610,7 +784,9 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       cur.x += (tx - cur.x) * 0.05;
       cur.y += (ty - cur.y) * 0.05;
 
-      const [mo, mw] = sampleMouthRef.current();
+      const mouthSample = sampleMouthRef.current();
+      const mo = mouthSample[0];
+      const mw = mouthSample[1];
       uniforms.mo.value += (mo - uniforms.mo.value) * 0.55;
       uniforms.mw.value += (mw - uniforms.mw.value) * 0.4;
 
@@ -624,8 +800,9 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         clamp(-cur.y, 0, 1) * 1.5;
 
       if (talking) {
-        const emphasis = VOICE_CUE_EMPHASES[activeCueIndexRef.current] ?? "welcome";
-        const pulse = Math.sin(clamp(cueProgressRef.current, 0, 1) * Math.PI);
+        const cueState = getVoiceCueStateRef.current();
+        const emphasis = VOICE_CUE_EMPHASES[cueState.cueIndex] ?? "welcome";
+        const pulse = Math.sin(clamp(cueState.cueProgress, 0, 1) * Math.PI);
 
         if (emphasis === "welcome" || emphasis === "warm") {
           targetEmpX = 0.018 * pulse;
@@ -686,6 +863,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       uniforms.time.value = t;
       renderer.render(scene, cam);
       needsPaint = false;
+
+      scheduleNextFrame(isQuietDesktopIdle);
     };
 
     const restorePictureFallback = () => {
@@ -739,8 +918,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         const geometry = new THREE.PlaneGeometry(
           1,
           1,
-          isTouchOrMobile ? 72 : 180,
-          isTouchOrMobile ? 62 : 156
+          isLowTierMobile ? 52 : isTouchOrMobile ? 64 : 128,
+          isLowTierMobile ? 44 : isTouchOrMobile ? 56 : 110
         );
         mesh = new THREE.Mesh(geometry, material);
         mesh.userData.y = 0;
@@ -845,8 +1024,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
           startRevealRef.current = runReveal;
         }
 
-        tickerActive = true;
-        gsap.ticker.add(frame);
+        wakeLoop();
       })
       .catch(() => {
         root.classList.remove("gl");
@@ -915,11 +1093,11 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     const onContextLost = (event: Event) => {
       event.preventDefault();
       contextLost = true;
-      if (blinkTimer !== null) window.clearTimeout(blinkTimer);
-      if (tickerActive) {
-        gsap.ticker.remove(frame);
-        tickerActive = false;
+      if (blinkTimer !== null) {
+        window.clearTimeout(blinkTimer);
+        blinkTimer = null;
       }
+      stopLoop();
       root.classList.remove("gl");
       restorePictureFallback();
     };
@@ -931,18 +1109,46 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       measureMetrics();
       place();
       paintNow();
-      if (!tickerActive) {
-        tickerActive = true;
-        gsap.ticker.add(frame);
-      }
+      wakeLoop();
       scheduleBlink();
     };
     const onVisibilityChange = () => {
-      if (disposed || document.hidden || contextLost || !mesh) return;
+      if (disposed || !mesh) return;
+      if (document.hidden) {
+        stopLoop();
+        if (blinkTimer !== null) {
+          window.clearTimeout(blinkTimer);
+          blinkTimer = null;
+        }
+        return;
+      }
+      if (contextLost || pageSuspended) return;
       needsPaint = true;
+      markActive();
       measureMetrics();
       place();
       paintNow();
+      wakeLoop();
+      scheduleBlink();
+    };
+    const onPageHide = () => {
+      pageSuspended = true;
+      stopLoop();
+      if (blinkTimer !== null) {
+        window.clearTimeout(blinkTimer);
+        blinkTimer = null;
+      }
+    };
+    const onPageShow = () => {
+      pageSuspended = false;
+      if (disposed || document.hidden || contextLost || !mesh) return;
+      needsPaint = true;
+      markActive();
+      measureMetrics();
+      place();
+      paintNow();
+      wakeLoop();
+      scheduleBlink();
     };
 
     let soloObserver: IntersectionObserver | null = null;
@@ -958,6 +1164,12 @@ export function PortraitActor({ assets }: PortraitActorProps) {
           }
           if (!wideQuery.matches) {
             place();
+            if (heroInView || soloInView) {
+              markActive();
+              wakeLoop();
+            } else {
+              stopLoop();
+            }
           }
         },
         { rootMargin: "240px 0px" }
@@ -981,18 +1193,22 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (disposed) return;
       measureMetrics();
       place();
+      wakeLoop();
     };
 
     document.fonts?.ready.then(() => {
       if (disposed) return;
       measureMetrics();
       place();
+      wakeLoop();
     });
     ScrollTrigger.addEventListener("refresh", onScrollRefresh);
     window.addEventListener("load", onScrollRefresh, { passive: true });
     wideQuery.addEventListener("change", onWideChange);
     mobileChestQuery.addEventListener("change", onWideChange);
     window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("pagehide", onPageHide, { passive: true });
+    window.addEventListener("pageshow", onPageShow, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     canvas.addEventListener("webglcontextlost", onContextLost);
     canvas.addEventListener("webglcontextrestored", onContextRestored);
@@ -1003,7 +1219,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (blinkTimer !== null) window.clearTimeout(blinkTimer);
       if (revealFailsafeTimer !== null) window.clearTimeout(revealFailsafeTimer);
       if (resizeDebounceTimer !== null) window.clearTimeout(resizeDebounceTimer);
-      if (tickerActive) gsap.ticker.remove(frame);
+      if (scrollWakeTimer !== null) window.clearTimeout(scrollWakeTimer);
+      stopLoop();
       soloObserver?.disconnect();
       resizeObserver?.disconnect();
       if (isFinePointer) {
@@ -1012,14 +1229,14 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         window.removeEventListener("touchmove", onTouchParallax);
         window.removeEventListener("pointermove", onTouchPointerParallax);
       }
-      if (isTouchOrMobile) {
-        window.removeEventListener("scroll", onTouchScroll);
-      }
+      window.removeEventListener("scroll", onAnyScroll);
       ScrollTrigger.removeEventListener("refresh", onScrollRefresh);
       window.removeEventListener("load", onScrollRefresh);
       wideQuery.removeEventListener("change", onWideChange);
       mobileChestQuery.removeEventListener("change", onWideChange);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
