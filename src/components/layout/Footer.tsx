@@ -58,6 +58,10 @@ export function Footer({
   const { isOverlayBlockingContent } = useSiteExperience();
   const footerRef = useRef<HTMLElement | null>(null);
   const { main: copyMain, org: copyOrg } = splitCopyright(copyright);
+  const formattedDescription = description
+    .replace(/\bIEEE WIE\b/g, "IEEE\u00a0WIE")
+    .replace(/\bStudent Branch\b/g, "Student\u00a0Branch")
+    .replace(/\bof SLTC\./g, "of\u00a0SLTC.");
 
   useEffect(() => {
     const footerEl = footerRef.current;
@@ -211,7 +215,7 @@ export function Footer({
           <div className="wrap">
             <div className={styles.upperGrid} data-footer-editorial>
               <div className={styles.leadCol}>
-                <p className={styles.statement}>{description}</p>
+                <p className={styles.statement}>{formattedDescription}</p>
                 <a className={styles.emailLink} href={`mailto:${email}`}>
                   {email}
                 </a>
