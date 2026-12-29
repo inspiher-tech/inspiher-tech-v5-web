@@ -95,7 +95,7 @@ export function Footer({
     let isStickyMode = true;
 
     const measureLayout = () => {
-      curtainBottomDoc = curtainEl.offsetTop + curtainEl.offsetHeight;
+      curtainBottomDoc = Math.round(curtainEl.getBoundingClientRect().bottom + window.scrollY);
       lastFooterHeight = Math.max(footerEl.offsetHeight, 1);
       cachedVh = window.innerHeight;
     };
@@ -116,12 +116,15 @@ export function Footer({
       }
     };
 
+    const WARMUP_MARGIN = 450;
+
     const syncReveal = () => {
       rafId = 0;
       if (!isStickyMode) return;
 
       const sy = window.scrollY;
-      if (sy <= 2 && curtainBottomDoc > cachedVh + 120) {
+      const exposed = sy + cachedVh - curtainBottomDoc;
+      if (curtainBottomDoc > cachedVh + 120 && exposed <= -WARMUP_MARGIN) {
         if (footerEl.dataset.curtainState !== "dormant") {
           footerEl.dataset.curtainState = "dormant";
         }
@@ -132,7 +135,6 @@ export function Footer({
         return;
       }
 
-      const exposed = sy + cachedVh - curtainBottomDoc;
       const progress = Math.max(0, Math.min(1, exposed / lastFooterHeight));
       const revealStr = progress.toFixed(4);
       if (revealStr !== lastRevealStr) {
@@ -153,6 +155,15 @@ export function Footer({
     };
 
     const onScroll = () => {
+      if (!isStickyMode) return;
+      if (
+        curtainBottomDoc > cachedVh + 120 &&
+        window.scrollY + cachedVh - curtainBottomDoc <= -WARMUP_MARGIN &&
+        footerEl.dataset.curtainState === "dormant" &&
+        lastRevealStr === "0"
+      ) {
+        return;
+      }
       scheduleSync();
     };
 
@@ -203,7 +214,7 @@ export function Footer({
       resizeObserver = new ResizeObserver(() => {
         const nextWidth = window.innerWidth;
         const nextFooterHeight = footerEl.offsetHeight;
-        const nextCurtainBottom = curtainEl.offsetTop + curtainEl.offsetHeight;
+        const nextCurtainBottom = Math.round(curtainEl.getBoundingClientRect().bottom + window.scrollY);
         if (
           Math.abs(nextWidth - lastWinWidth) >= 2 ||
           Math.abs(nextFooterHeight - lastFooterHeight) >= 12 ||

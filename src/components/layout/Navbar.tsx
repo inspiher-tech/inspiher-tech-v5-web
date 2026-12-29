@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { NavLinkItem } from "@/types/site";
 import { useKeydown } from "@/hooks/useKeydown";
 import { ArrowUpRightIcon } from "./Icons";
-import { useSiteExperience } from "./SiteExperienceProvider";
+import { useScrollNavState, useSiteExperience } from "./SiteExperienceProvider";
 import styles from "./Navbar.module.css";
 
 interface NavbarProps {
@@ -18,12 +18,10 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
   const {
     isMenuOpen,
     setIsMenuOpen,
-    isNavSolid,
-    isNavAway,
     isPortraitPhone,
-    activeSectionId,
     openRegistration,
   } = useSiteExperience();
+  const { isNavSolid, isNavAway, activeSectionId } = useScrollNavState();
 
   const navRef = useRef<HTMLElement | null>(null);
   const burgerRef = useRef<HTMLButtonElement | null>(null);

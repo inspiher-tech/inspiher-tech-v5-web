@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -18,7 +19,10 @@ import {
   useMediaQuery,
 } from "@/hooks/useMediaQuery";
 import { useScrollChoreography } from "@/hooks/useScrollChoreography";
-import { useScrollProgress } from "@/hooks/useScrollProgress";
+import {
+  useScrollProgress,
+  type ScrollProgressState,
+} from "@/hooks/useScrollProgress";
 import { useSpotlight } from "@/hooks/useSpotlight";
 import { useStackedCards } from "@/hooks/useStackedCards";
 import {
@@ -35,11 +39,6 @@ interface SiteExperienceContextValue {
   readonly onPreloaderStart: () => void;
   readonly isMenuOpen: boolean;
   readonly setIsMenuOpen: (open: boolean) => void;
-  readonly isNavSolid: boolean;
-  readonly isNavAway: boolean;
-  readonly showTabBar: boolean;
-  readonly progressRatio: number;
-  readonly activeSectionId: string;
   readonly activeLegalTab: LegalTabId | null;
   readonly lastLegalTab: LegalTabId;
   readonly openLegal: (tab: LegalTabId, push?: boolean) => void;
@@ -57,6 +56,8 @@ const SiteExperienceContext = createContext<SiteExperienceContextValue | null>(
   null
 );
 
+const ScrollNavContext = createContext<ScrollProgressState | null>(null);
+
 export function useSiteExperience(): SiteExperienceContextValue {
   const ctx = useContext(SiteExperienceContext);
   if (!ctx) {
@@ -65,6 +66,48 @@ export function useSiteExperience(): SiteExperienceContextValue {
     );
   }
   return ctx;
+}
+
+export function useScrollNavState(): ScrollProgressState {
+  const ctx = useContext(ScrollNavContext);
+  if (!ctx) {
+    throw new Error(
+      "useScrollNavState must be used inside SiteExperienceProvider"
+    );
+  }
+  return ctx;
+}
+
+function ScrollNavProvider({
+  isMenuOpen,
+  children,
+}: {
+  isMenuOpen: boolean;
+  children: ReactNode;
+}) {
+  const scrollProgress = useScrollProgress(isMenuOpen);
+  const value = useMemo<ScrollProgressState>(
+    () => ({
+      isNavSolid: scrollProgress.isNavSolid,
+      isNavAway: scrollProgress.isNavAway,
+      showTabBar: scrollProgress.showTabBar,
+      progressRatio: scrollProgress.progressRatio,
+      activeSectionId: scrollProgress.activeSectionId,
+    }),
+    [
+      scrollProgress.isNavSolid,
+      scrollProgress.isNavAway,
+      scrollProgress.showTabBar,
+      scrollProgress.progressRatio,
+      scrollProgress.activeSectionId,
+    ]
+  );
+
+  return (
+    <ScrollNavContext.Provider value={value}>
+      {children}
+    </ScrollNavContext.Provider>
+  );
 }
 
 export function SiteExperienceProvider({ children }: { children: ReactNode }) {
@@ -97,7 +140,6 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
 
   const { startIntro, scrollToHash, refreshTriggers } =
     useScrollChoreography();
-  const scrollProgress = useScrollProgress(isMenuOpen);
   const welcomeAudio = useWelcomeAudio(HERO_DATA.speech, getAudioElement);
 
   useStackedCards();
@@ -256,37 +298,57 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
     startIntro();
   }, [startIntro]);
 
+  const isOverlayBlockingContent =
+    isMobileMenuBlocking || isLegalOpen || isRegistrationOpen;
+  const isOverlayBlockingNav =
+    isMobileMenuBlocking || isLegalOpen || isRegistrationOpen;
+
+  const contextValue = useMemo<SiteExperienceContextValue>(
+    () => ({
+      isWideJourney,
+      isPortraitPhone,
+      isReducedMotion,
+      isReady,
+      onPreloaderStart,
+      isMenuOpen,
+      setIsMenuOpen,
+      activeLegalTab,
+      lastLegalTab,
+      openLegal,
+      closeLegal,
+      isRegistrationOpen,
+      openRegistration,
+      closeRegistration,
+      isOverlayBlockingContent,
+      isOverlayBlockingNav,
+      welcomeAudio,
+      refreshTriggers,
+    }),
+    [
+      isWideJourney,
+      isPortraitPhone,
+      isReducedMotion,
+      isReady,
+      onPreloaderStart,
+      isMenuOpen,
+      setIsMenuOpen,
+      activeLegalTab,
+      lastLegalTab,
+      openLegal,
+      closeLegal,
+      isRegistrationOpen,
+      openRegistration,
+      closeRegistration,
+      isOverlayBlockingContent,
+      isOverlayBlockingNav,
+      welcomeAudio,
+      refreshTriggers,
+    ]
+  );
+
   return (
-    <SiteExperienceContext.Provider
-      value={{
-        isWideJourney,
-        isPortraitPhone,
-        isReducedMotion,
-        isReady,
-        onPreloaderStart,
-        isMenuOpen,
-        setIsMenuOpen,
-        isNavSolid: scrollProgress.isNavSolid,
-        isNavAway: scrollProgress.isNavAway,
-        showTabBar: scrollProgress.showTabBar,
-        progressRatio: scrollProgress.progressRatio,
-        activeSectionId: scrollProgress.activeSectionId,
-        activeLegalTab,
-        lastLegalTab,
-        openLegal,
-        closeLegal,
-        isRegistrationOpen,
-        openRegistration,
-        closeRegistration,
-        isOverlayBlockingContent:
-          isMobileMenuBlocking || isLegalOpen || isRegistrationOpen,
-        isOverlayBlockingNav:
-          isMobileMenuBlocking || isLegalOpen || isRegistrationOpen,
-        welcomeAudio,
-        refreshTriggers,
-      }}
-    >
-      {children}
+    <SiteExperienceContext.Provider value={contextValue}>
+      <ScrollNavProvider isMenuOpen={isMenuOpen}>{children}</ScrollNavProvider>
       <audio
         ref={audioRef}
         id="voice"

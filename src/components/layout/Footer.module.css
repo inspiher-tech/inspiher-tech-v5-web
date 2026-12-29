@@ -11,9 +11,7 @@
   z-index: 1;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  overscroll-behavior: none;
-  touch-action: pan-y;
+  overflow: clip;
   contain: layout paint style;
   padding: calc(var(--nav) + env(safe-area-inset-top) + clamp(24px, 4.8svh, 58px))
     0
@@ -32,7 +30,8 @@
 }
 
 .footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientDome,
-.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientAura {
+.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientAura,
+.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .legal::before {
   visibility: hidden;
   animation-play-state: paused;
 }
@@ -1209,6 +1208,10 @@
 }
 
 @media (min-width: 900px) {
+  .footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] {
+    visibility: hidden;
+  }
+
   .footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .megaTrack {
     animation-play-state: paused;
   }

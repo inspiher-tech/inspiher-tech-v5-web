@@ -108,6 +108,7 @@ export function useStackedCards(): void {
       let rafId = 0;
       let lastTs = 0;
       let forceNext = false;
+      let hasAnySticky = false;
 
       const writeCardVisual = (
         state: CachedCardState,
@@ -222,6 +223,7 @@ export function useStackedCards(): void {
       };
 
       const wake = (force = false) => {
+        if (!hasAnySticky) return;
         if (force) forceNext = true;
         if (rafId || document.hidden) return;
         rafId = window.requestAnimationFrame(step);
@@ -250,6 +252,21 @@ export function useStackedCards(): void {
           state.cardDocTop = rect.top + sy;
           state.centerX = rect.left + rect.width * 0.5;
         }
+
+        const nextHasSticky = states.some((s) => s.isSticky);
+        if (!nextHasSticky) {
+          if (hasAnySticky) {
+            stopLoop();
+            for (const state of states) {
+              state.targetProgress = 0;
+              state.visualProgress = 0;
+              writeCardVisual(state, 0);
+            }
+          }
+          hasAnySticky = false;
+          return;
+        }
+        hasAnySticky = true;
 
         for (const state of states) {
           if (state.next) {
@@ -280,6 +297,7 @@ export function useStackedCards(): void {
         );
         observer = new IntersectionObserver(
           (entries) => {
+            if (!hasAnySticky) return;
             for (const entry of entries) {
               const group = containerToGroup.get(entry.target);
               if (!group) continue;
@@ -304,6 +322,7 @@ export function useStackedCards(): void {
       }
 
       const onScroll = () => {
+        if (!hasAnySticky) return;
         wake();
       };
       const onVisibilityChange = () => {
