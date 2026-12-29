@@ -2,21 +2,21 @@
   font-family: "Shock";
   src: url("/fonts/shock.woff") format("woff");
   font-weight: 400;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {
   font-family: "Bebas Neue";
   src: url("/fonts/bebas-neue-400.woff") format("woff");
   font-weight: 400;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {
   font-family: "Bebas Neue";
   src: url("/fonts/bebas-neue-700.woff") format("woff");
   font-weight: 700;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {

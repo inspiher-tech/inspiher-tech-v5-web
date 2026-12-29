@@ -428,7 +428,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                   trigger: em,
                   start: "top 80%",
                   end: "top 45%",
-                  scrub: 0.5,
+                  scrub: 0.25,
                 },
               }
             );
@@ -448,7 +448,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: statementP,
                 start: "top 82%",
                 end: "bottom 52%",
-                scrub: 0.6,
+                scrub: 0.25,
               },
             }
           );
@@ -467,7 +467,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger,
               start: "top bottom",
               end: "bottom top",
-              scrub: 0.8,
+              scrub: 0.25,
               invalidateOnRefresh: true,
             },
           });
@@ -488,7 +488,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: ctaSection,
                 start: "top bottom",
                 end: "bottom top",
-                scrub: 0.8,
+                scrub: 0.25,
                 invalidateOnRefresh: true,
               },
             }
@@ -518,7 +518,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: partnerCard,
                 start: "top bottom",
                 end: "top 45%",
-                scrub: 0.8,
+                scrub: 0.25,
               },
             }
           );
@@ -545,7 +545,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: ctaStage,
                 start: "top 88%",
                 end: "top 6%",
-                scrub: 0.4,
+                scrub: 0.25,
                 invalidateOnRefresh: true,
               },
             }
@@ -591,15 +591,21 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 scrub: true,
                 invalidateOnRefresh: true,
                 onUpdate: (self) => {
-                  ctaSurface.style.pointerEvents =
-                    self.progress >= 0.99 ? "none" : "";
+                  const nextPe = self.progress >= 0.99 ? "none" : "";
+                  if (ctaSurface.style.pointerEvents !== nextPe) {
+                    ctaSurface.style.pointerEvents = nextPe;
+                  }
                 },
                 onLeaveBack: () => {
-                  ctaSurface.style.pointerEvents = "";
+                  if (ctaSurface.style.pointerEvents !== "") {
+                    ctaSurface.style.pointerEvents = "";
+                  }
                 },
                 onRefresh: (self) => {
-                  ctaSurface.style.pointerEvents =
-                    self.progress >= 0.99 ? "none" : "";
+                  const nextPe = self.progress >= 0.99 ? "none" : "";
+                  if (ctaSurface.style.pointerEvents !== nextPe) {
+                    ctaSurface.style.pointerEvents = nextPe;
+                  }
                 },
               },
             }
@@ -616,7 +622,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           trigger: "#home",
           start: "top top",
           end: "bottom top",
-          scrub: 0.5,
+          scrub: 0.25,
           invalidateOnRefresh: true,
         };
         gsap.fromTo(
@@ -679,21 +685,23 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger: "#guideline",
               start: "top bottom",
               end: "bottom top",
-              scrub: 0.8,
+              scrub: 0.25,
             },
           }
         );
         gsap.fromTo(
           "[data-guide-beast]",
-          { clipPath: "inset(22% 10% 0% 10%)" },
+          { opacity: 0.35, yPercent: 6, force3D: true },
           {
-            clipPath: "inset(0% 0% 0% 0%)",
+            opacity: 1,
+            yPercent: 0,
+            force3D: true,
             ease: "none",
             scrollTrigger: {
               trigger: "[data-guide-wrap]",
               start: "top 92%",
               end: "top 40%",
-              scrub: 0.5,
+              scrub: 0.25,
             },
           }
         );
