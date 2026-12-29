@@ -22,6 +22,7 @@ export interface ScrollChoreographyControls {
 export function useScrollChoreography(): ScrollChoreographyControls {
   const introRef = useRef<gsap.core.Timeline | null>(null);
   const introStartedRef = useRef(false);
+  const cancelWheelGlideRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY).matches;
@@ -237,8 +238,8 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         intro.play();
       }
 
-      const revealY = isTouchOrMobile ? 14 : 22;
-      const revealDuration = isTouchOrMobile ? 0.56 : 0.78;
+      const revealY = isTouchOrMobile ? 16 : 22;
+      const revealDuration = isTouchOrMobile ? 0.62 : 0.78;
       const revealStart = isTouchOrMobile ? "top 95%" : "top 91%";
 
       // Headings: word-by-word upward mask reveal (lightweight once: true)
@@ -266,9 +267,10 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         if (window.getComputedStyle(el).position === "sticky") return;
         gsap.from(el, {
           y: revealY,
+          scale: isTouchOrMobile ? 0.985 : 1,
           opacity: 0,
           duration: revealDuration,
-          ease: "power4.out",
+          ease: isTouchOrMobile ? "power3.out" : "power4.out",
           force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: { trigger: el, start: revealStart, once: true },
@@ -298,11 +300,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       const statsRow = document.querySelector<HTMLElement>("[data-stats]");
       if (statsRow) {
         gsap.from("[data-stats] li", {
-          y: isTouchOrMobile ? 14 : 20,
+          y: isTouchOrMobile ? 16 : 20,
+          scale: isTouchOrMobile ? 0.985 : 1,
           opacity: 0,
           stagger: 0.06,
-          duration: isTouchOrMobile ? 0.52 : 0.75,
-          ease: "power4.out",
+          duration: isTouchOrMobile ? 0.62 : 0.75,
+          ease: isTouchOrMobile ? "power3.out" : "power4.out",
           force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: {
@@ -320,10 +323,11 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           ".label, h3, [data-partner-row]"
         );
         gsap.from(parts, {
-          y: isTouchOrMobile ? 14 : 20,
+          y: isTouchOrMobile ? 16 : 20,
+          scale: isTouchOrMobile ? 0.985 : 1,
           opacity: 0,
-          duration: isTouchOrMobile ? 0.56 : 0.78,
-          ease: "power4.out",
+          duration: isTouchOrMobile ? 0.62 : 0.78,
+          ease: isTouchOrMobile ? "power3.out" : "power4.out",
           stagger: isTouchOrMobile ? 0.05 : 0.08,
           force3D: true,
           clearProps: "transform,opacity",
@@ -428,7 +432,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                   trigger: em,
                   start: "top 80%",
                   end: "top 45%",
-                  scrub: true,
+                  scrub: 0.12,
                 },
               }
             );
@@ -448,7 +452,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: statementP,
                 start: "top 82%",
                 end: "bottom 52%",
-                scrub: true,
+                scrub: 0.12,
               },
             }
           );
@@ -467,7 +471,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger,
               start: "top bottom",
               end: "bottom top",
-              scrub: true,
+              scrub: 0.12,
               invalidateOnRefresh: true,
             },
           });
@@ -488,7 +492,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: ctaSection,
                 start: "top bottom",
                 end: "bottom top",
-                scrub: true,
+                scrub: 0.12,
                 invalidateOnRefresh: true,
               },
             }
@@ -518,7 +522,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: partnerCard,
                 start: "top bottom",
                 end: "top 45%",
-                scrub: true,
+                scrub: 0.12,
               },
             }
           );
@@ -545,7 +549,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: ctaStage,
                 start: "top 88%",
                 end: "top 6%",
-                scrub: true,
+                scrub: 0.12,
                 invalidateOnRefresh: true,
               },
             }
@@ -622,7 +626,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           trigger: "#home",
           start: "top top",
           end: "bottom top",
-          scrub: true,
+          scrub: 0.12,
           invalidateOnRefresh: true,
         };
         gsap.fromTo(
@@ -685,7 +689,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger: "#guideline",
               start: "top bottom",
               end: "bottom top",
-              scrub: true,
+              scrub: 0.12,
             },
           }
         );
@@ -701,7 +705,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger: "[data-guide-wrap]",
               start: "top 92%",
               end: "top 40%",
-              scrub: true,
+              scrub: 0.12,
             },
           }
         );
@@ -882,12 +886,13 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         if (ctaFocal) {
           gsap.fromTo(
             ctaFocal,
-            { y: 14, opacity: 0, force3D: true },
+            { y: 16, scale: 0.985, opacity: 0, force3D: true },
             {
               y: 0,
+              scale: 1,
               opacity: 1,
-              duration: 0.56,
-              ease: "power4.out",
+              duration: 0.62,
+              ease: "power3.out",
               force3D: true,
               clearProps: "transform,opacity",
               scrollTrigger: {
@@ -923,12 +928,13 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         if (soloAnchor) {
           gsap.fromTo(
             soloAnchor,
-            { y: 14, opacity: 0, force3D: true },
+            { y: 16, scale: 0.985, opacity: 0, force3D: true },
             {
               y: 0,
+              scale: 1,
               opacity: 1,
-              duration: 0.56,
-              ease: "power4.out",
+              duration: 0.62,
+              ease: "power3.out",
               force3D: true,
               clearProps: "transform,opacity",
               scrollTrigger: {
@@ -943,12 +949,13 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         document.querySelectorAll<HTMLElement>(".ico").forEach((iconEl) => {
           gsap.fromTo(
             iconEl,
-            { scale: 0.9, opacity: 0, force3D: true },
+            { y: 16, scale: 0.985, opacity: 0, force3D: true },
             {
+              y: 0,
               scale: 1,
               opacity: 1,
-              duration: 0.56,
-              ease: "power4.out",
+              duration: 0.62,
+              ease: "power3.out",
               force3D: true,
               clearProps: "transform,opacity",
               scrollTrigger: {
@@ -1022,6 +1029,164 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       pointerCleanups.push(() => document.removeEventListener("pointerover", onPointerOver));
     }
 
+    // Desktop fine-pointer silky wheel glide (never attached on touch/mobile devices)
+    if (!isTouchOrMobile && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      let wheelRafId = 0;
+      let currentY = window.scrollY;
+      let targetY = window.scrollY;
+      let lastWrittenY = window.scrollY;
+      let lastTs = 0;
+      let activeTau = 48;
+
+      const cancelWheelGlide = () => {
+        if (wheelRafId) {
+          window.cancelAnimationFrame(wheelRafId);
+          wheelRafId = 0;
+        }
+        lastTs = 0;
+        currentY = window.scrollY;
+        targetY = window.scrollY;
+        lastWrittenY = window.scrollY;
+      };
+      cancelWheelGlideRef.current = cancelWheelGlide;
+
+      const canScrollInsideTarget = (target: EventTarget | null, deltaY: number): boolean => {
+        let el = target instanceof Element ? target : null;
+        while (el && el !== document.body && el !== document.documentElement) {
+          const style = window.getComputedStyle(el);
+          const overflowY = style.overflowY;
+          if (
+            (overflowY === "auto" || overflowY === "scroll") &&
+            el.scrollHeight > el.clientHeight + 1
+          ) {
+            if (deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) {
+              return true;
+            }
+            if (deltaY < 0 && el.scrollTop > 1) {
+              return true;
+            }
+          }
+          el = el.parentElement;
+        }
+        return false;
+      };
+
+      const stepWheel = (ts: number) => {
+        // Yield immediately if programmatic scroll, Find, or scrollbar drag moved scrollY externally.
+        if (Math.abs(window.scrollY - lastWrittenY) > 6) {
+          wheelRafId = 0;
+          lastTs = 0;
+          currentY = window.scrollY;
+          targetY = window.scrollY;
+          lastWrittenY = window.scrollY;
+          return;
+        }
+        const dt = lastTs ? Math.min(64, Math.max(4, ts - lastTs)) : 16.67;
+        lastTs = ts;
+        const alpha = 1 - Math.exp(-dt / activeTau);
+        currentY += (targetY - currentY) * alpha;
+        if (Math.abs(targetY - currentY) < 0.6) {
+          const finalY = Math.round(targetY);
+          window.scrollTo(0, finalY);
+          lastWrittenY = finalY;
+          wheelRafId = 0;
+          lastTs = 0;
+          currentY = finalY;
+          return;
+        }
+        const nextY = Math.round(currentY);
+        window.scrollTo(0, nextY);
+        lastWrittenY = window.scrollY;
+        wheelRafId = window.requestAnimationFrame(stepWheel);
+      };
+
+      const onWheel = (event: WheelEvent) => {
+        if (
+          event.defaultPrevented ||
+          event.ctrlKey ||
+          event.metaKey ||
+          document.hidden ||
+          document.documentElement.style.overflow === "hidden"
+        ) {
+          return;
+        }
+        if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+          return;
+        }
+        const rawDelta =
+          event.deltaMode === 1
+            ? event.deltaY * 36
+            : event.deltaMode === 2
+              ? event.deltaY * window.innerHeight * 0.85
+              : event.deltaY;
+        if (Math.abs(rawDelta) < 0.5) return;
+        if (canScrollInsideTarget(event.target, rawDelta)) return;
+
+        const maxScroll = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+        if (!wheelRafId) {
+          currentY = window.scrollY;
+          targetY = window.scrollY;
+          lastWrittenY = window.scrollY;
+        }
+        if (
+          (targetY <= 0 && rawDelta < 0) ||
+          (targetY >= maxScroll && rawDelta > 0)
+        ) {
+          return;
+        }
+
+        const isNotchedWheel = event.deltaMode !== 0 || Math.abs(rawDelta) >= 40;
+        const multiplier = isNotchedWheel ? 1.35 : 1.2;
+        activeTau = isNotchedWheel ? 48 : 26;
+        const impulse = Math.max(-420, Math.min(420, rawDelta * multiplier));
+
+        event.preventDefault();
+        targetY = Math.max(0, Math.min(maxScroll, targetY + impulse));
+        if (!wheelRafId) {
+          lastTs = 0;
+          wheelRafId = window.requestAnimationFrame(stepWheel);
+        }
+      };
+
+      const onGlideCancelKey = (event: KeyboardEvent) => {
+        if (
+          event.key === "ArrowUp" ||
+          event.key === "ArrowDown" ||
+          event.key === "PageUp" ||
+          event.key === "PageDown" ||
+          event.key === "Home" ||
+          event.key === "End" ||
+          event.key === " "
+        ) {
+          cancelWheelGlide();
+        }
+      };
+      const onGlideVisibility = () => {
+        if (document.hidden) cancelWheelGlide();
+      };
+
+      window.addEventListener("wheel", onWheel, { passive: false });
+      window.addEventListener("pointerdown", cancelWheelGlide, { passive: true });
+      window.addEventListener("keydown", onGlideCancelKey, { passive: true });
+      window.addEventListener("pagehide", cancelWheelGlide, { passive: true });
+      window.addEventListener("blur", cancelWheelGlide, { passive: true });
+      document.addEventListener("visibilitychange", onGlideVisibility);
+
+      pointerCleanups.push(() => {
+        cancelWheelGlide();
+        cancelWheelGlideRef.current = null;
+        window.removeEventListener("wheel", onWheel);
+        window.removeEventListener("pointerdown", cancelWheelGlide);
+        window.removeEventListener("keydown", onGlideCancelKey);
+        window.removeEventListener("pagehide", cancelWheelGlide);
+        window.removeEventListener("blur", cancelWheelGlide);
+        document.removeEventListener("visibilitychange", onGlideVisibility);
+      });
+    }
+
     const onRefresh = () => {
       ScrollTrigger.refresh();
     };
@@ -1078,6 +1243,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
 
   const startIntro = useCallback(() => {
     // Ensure preloader reveals always land squarely on the hero.
+    cancelWheelGlideRef.current?.();
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
@@ -1093,6 +1259,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     const rawTarget = document.getElementById(hash.slice(1));
     if (!rawTarget) return;
 
+    cancelWheelGlideRef.current?.();
     const target =
       hash === "#registration"
         ? (document.querySelector<HTMLElement>("[data-cta-stage]") ?? rawTarget)
