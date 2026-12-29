@@ -31,6 +31,12 @@
   opacity: 1;
 }
 
+.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientDome,
+.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientAura {
+  visibility: hidden;
+  animation-play-state: paused;
+}
+
 .footer[data-curtain-mode="sticky"][data-curtain-state="armed"],
 .footer[data-curtain-mode="sticky"][data-curtain-state="revealing"] {
   visibility: visible;
