@@ -8,9 +8,15 @@
   overflow-wrap: break-word;
 }
 
-@media (min-width: 768px) {
-  .contactHead :global(h2.title em) {
-    display: inline;
+.contactHead :global(h2.title em) {
+  display: inline;
+}
+
+@media (max-width: 767px) {
+  .contactHead :global(h2.title) {
+    font-size: clamp(2.15rem, 11.8vw, 5.2rem);
+    white-space: nowrap;
+    text-wrap: nowrap;
   }
 }
 
