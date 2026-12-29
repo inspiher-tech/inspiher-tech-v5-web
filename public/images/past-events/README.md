@@ -1,20 +1,12 @@
 # Past Events Photos
 
-Drop official event photos into this folder using the exact basenames below.
-The site automatically detects `.webp` (preferred), `.jpg`, `.jpeg`, or `.png` with no code changes needed.
+Drop optimized landscape photos into this folder using the exact filenames below (`.webp` preferred; `.jpg`, `.jpeg`, and `.png` with the same basename are auto-detected by `src/lib/resolvePastEvents.ts`):
 
-## Expected Filenames
+1. `v4-finals.webp` — InspiHER{Tech} V4.0 delegates and organising committee group photo
+2. `v4-champions.webp` — InspiHER{Tech} V4.0 champions receiving the LKR 60,000 cash prize
+3. `v4-stage.webp` — InspiHER{Tech} V4.0 illuminated stage branding
+4. `v3-winners.webp` — InspiHER{Tech} V3.0 champions and runners-up on stage
+5. `v3-community.webp` — InspiHER{Tech} V3.0 delegates, guests, and organising committee
+6. `v3-awards.webp` — InspiHER{Tech} V3.0 certificate presentation on stage
 
-| Slot | Recommended Filename | Edition |
-|---|---|---|
-| 1 | `v4-finals.webp` | InspiHER{Tech} V4.0 |
-| 2 | `v4-winners.webp` | InspiHER{Tech} V4.0 |
-| 3 | `v4-workshops.webp` | InspiHER{Tech} V4.0 |
-| 4 | `v3-hackathon.webp` | InspiHER{Tech} V3.0 |
-| 5 | `v3-winners.webp` | InspiHER{Tech} V3.0 |
-| 6 | `v2-finals.webp` | InspiHER{Tech} V2.0 |
-| 7 | `v2-community.webp` | InspiHER{Tech} V2.0 |
-| 8 | `v1-inaugural.webp` | InspiHER{Tech} V1.0 |
-
-> Any missing file renders a dark-violet edition placeholder frame automatically with zero broken image icons or 404 console errors.
-> Recommended aspect ratio: `16:10` (e.g. `1280x800` or `1600x1000`).
+Recommended format: WebP, 16:10 or 3:2 landscape (max width `1200px`). Keep `src/data/pastEvents.ts` in sync if you add or rename files.

@@ -56,6 +56,7 @@ function PastEventVisual({
           className={styles.cardMedia}
           src={item.resolvedSrc}
           alt={item.alt}
+          style={item.objectPosition ? { objectPosition: item.objectPosition } : undefined}
           loading="eager"
           decoding="async"
           draggable={false}
