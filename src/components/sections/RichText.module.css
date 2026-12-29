@@ -1,0 +1,18 @@
+.strong {
+  color: var(--soft);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--lilac);
+}
+
+.accent {
+  font-style: normal;
+  font-weight: 600;
+  color: #ef8cff;
+}
+

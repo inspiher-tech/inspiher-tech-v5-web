@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
+import { FAQ_EMPHASIS_RULES } from "@/data/faq";
 import type { FaqItem } from "@/types/site";
+import { RichText } from "./RichText";
 import styles from "./FaqSection.module.css";
 
 interface FaqAccordionProps {
@@ -88,11 +90,15 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                   {item.answerLines ? (
                     <ul className={styles.answerLines}>
                       {item.answerLines.map((line) => (
-                        <li key={line}>{line}</li>
+                        <li key={line}>
+                          <RichText text={line} rules={FAQ_EMPHASIS_RULES} />
+                        </li>
                       ))}
                     </ul>
                   ) : (
-                    <p>{item.answer}</p>
+                    <p>
+                      <RichText text={item.answer ?? ""} rules={FAQ_EMPHASIS_RULES} />
+                    </p>
                   )}
                 </div>
               </div>

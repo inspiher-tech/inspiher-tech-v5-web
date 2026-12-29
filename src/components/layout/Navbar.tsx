@@ -40,9 +40,10 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
   );
 
   useEffect(() => {
+    if (!isMenuOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
-      if (isMenuOpen && target && !target.closest("[data-main-nav]")) {
+      if (target && !target.closest("[data-main-nav]")) {
         setIsMenuOpen(false);
       }
     };

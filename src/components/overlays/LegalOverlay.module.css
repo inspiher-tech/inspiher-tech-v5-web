@@ -1,71 +1,200 @@
+/* Backdrop scrim synced to the drawer wipe curve */
 .legalpage {
   position: fixed;
   inset: 0;
   z-index: 210;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: radial-gradient(70% 60% at 85% 0, rgba(114, 38, 255, 0.28), transparent 70%),
-    var(--ink0);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+  background: rgba(3, 1, 8, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
   opacity: 0;
   visibility: hidden;
-  translate: 0 24px;
-  transition: opacity 0.45s, translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s 0.6s;
+  pointer-events: none;
+  transition:
+    opacity 0.55s cubic-bezier(0.7, 0, 0.2, 1),
+    visibility 0s 0.55s;
 }
 
 .legalpage[hidden] {
-  display: block;
+  display: none;
 }
 
 .on {
   opacity: 1;
   visibility: visible;
-  translate: 0 0;
-  transition: opacity 0.45s, translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  pointer-events: auto;
+  transition:
+    opacity 0.48s cubic-bezier(0.7, 0, 0.2, 1),
+    visibility 0s 0s;
 }
 
-.lpIn {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: clamp(20px, 4vw, 48px) var(--pad) calc(60px + env(safe-area-inset-bottom));
+/* Bottom-up clip-path wipe shell matching the mobile navigation drawer curve */
+.lpSheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: calc(100dvh - 14px);
+  max-height: calc(100dvh - 14px);
+  border-radius: 26px 26px 0 0;
+  overflow: hidden;
+  background:
+    radial-gradient(72% 48% at 88% 0%, rgba(114, 38, 255, 0.16), transparent 68%),
+    #070210;
+  border: 1px solid rgba(216, 180, 254, 0.16);
+  border-bottom: 0;
+  box-shadow:
+    0 -24px 80px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  clip-path: inset(100% 0 0 0 round 26px 26px 0 0);
+  transform: translate3d(0, 0, 0);
+  will-change: clip-path;
+  transition: clip-path 0.55s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.on .lpSheet {
+  clip-path: inset(0 0 0 0 round 26px 26px 0 0);
+  transition: clip-path 0.6s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+/* Fixed non-scrolling top bar inside rounded shell */
+.lpTopBar {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+  background: rgba(7, 2, 16, 0.94);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(216, 180, 254, 0.12);
+}
+
+.sheetHandle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(226, 206, 255, 0.24);
+  margin: 10px auto 2px;
 }
 
 .lpHead {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 48px;
-  margin-bottom: clamp(36px, 7vw, 90px);
+  min-height: 60px;
+  padding: 12px clamp(18px, 3.6vw, 44px);
+}
+
+/* Dedicated inner scroll container with sleek arrow-free scrollbar */
+.lpScrollBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .lpScrollBody {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(182, 109, 255, 0.38) transparent;
+  }
+}
+
+.lpScrollBody::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.lpScrollBody::-webkit-scrollbar-button,
+.lpScrollBody::-webkit-scrollbar-button:single-button,
+.lpScrollBody::-webkit-scrollbar-button:vertical:decrement,
+.lpScrollBody::-webkit-scrollbar-button:vertical:increment {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.lpScrollBody::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 10px;
+}
+
+.lpScrollBody::-webkit-scrollbar-thumb {
+  background: rgba(182, 109, 255, 0.38);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+.lpScrollBody::-webkit-scrollbar-thumb:hover {
+  background: rgba(216, 180, 254, 0.62);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+.lpTabs {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border: 1px solid rgba(216, 180, 254, 0.2);
+  border-radius: 999px;
+  background: rgba(74, 26, 122, 0.28);
+}
+
+.lpBadge {
+  font: 600 0.72rem / 1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lilac);
 }
 
 .lpX {
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  border: 1px solid var(--line);
-  background: rgba(74, 26, 122, 0.3);
+  border: 1px solid rgba(216, 180, 254, 0.22);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--soft);
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background 0.25s, rotate 0.4s;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.lpX:hover {
-  background: rgba(114, 38, 255, 0.4);
-  rotate: 90deg;
+.lpX:hover,
+.lpX:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(226, 206, 255, 0.45);
+  transform: rotate(90deg);
 }
 
 .lpX svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
   stroke-linecap: round;
 }
 
+.lpIn {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 44px) clamp(18px, 3.6vw, 44px) calc(64px + env(safe-area-inset-bottom));
+}
+
 .lpTitle {
-  font: 700 clamp(2.4rem, 1rem + 5vw, 5.6rem) / 1 var(--head);
+  font: 700 clamp(2.2rem, 1rem + 4.4vw, 4.9rem) / 1 var(--head);
   text-transform: uppercase;
   text-wrap: balance;
 }
@@ -75,119 +204,38 @@
   color: var(--orchid);
 }
 
-.lpSec {
-  margin-top: clamp(40px, 6vw, 76px);
+.lpPan > * {
+  opacity: 0;
+  translate: 0 24px;
+  transition: opacity 0.3s ease, translate 0.45s ease;
 }
 
-.lpSec h3 {
-  font: var(--t-label) var(--mono);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--orchid);
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
+.on .lpPan > * {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.35s ease,
+    translate 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.lpList > div {
-  display: grid;
-  gap: 4px 28px;
-  padding: 18px 0;
-  border-bottom: 1px solid rgba(216, 180, 254, 0.1);
+.on .lpPan > *:nth-child(1) {
+  transition-delay: 0.12s;
 }
 
-@media (min-width: 720px) {
-  .lpList > div {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  }
+.on .lpPan > *:nth-child(2) {
+  transition-delay: 0.16s;
 }
 
-.lpList dt {
-  font: var(--t-label) var(--mono);
-  letter-spacing: 0.1em;
-  color: var(--mute);
-  text-transform: uppercase;
-  line-height: 1.7;
+.on .lpPan > *:nth-child(3) {
+  transition-delay: 0.2s;
 }
 
-.lpList dd {
-  color: var(--soft);
-  font-size: var(--t-body);
-  overflow-wrap: break-word;
-}
-
-.lpFoot {
-  margin-top: 36px;
-  color: var(--mute);
-  font: var(--t-label) / 1.8 var(--mono);
-  overflow-wrap: anywhere;
-}
-
-.lpFoot a {
-  color: var(--lilac);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .legalpage,
-  .on {
-    transition: none;
-    translate: none;
-  }
-}
-
-.lpTabs {
-  display: inline-flex;
-  padding: 4px;
-  gap: 4px;
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  background: rgba(74, 26, 122, 0.28);
-}
-
-.lpTabs button {
-  min-height: 40px;
-  padding: 0 clamp(14px, 3vw, 22px);
-  border-radius: 99px;
-  border: 0;
-  background: none;
-  color: var(--lilac);
-  font: 500 0.875rem / 1 var(--body);
-  cursor: pointer;
-  transition: background 0.3s, color 0.3s;
-}
-
-.lpTabs button[aria-selected="true"] {
-  background: linear-gradient(105deg, var(--electric), var(--orchid));
-  color: #fff;
-}
-
-.lpPan[hidden] {
-  display: none;
-}
-
-.lpPan {
-  animation: lpin 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-@keyframes lpin {
-  from {
-    opacity: 0;
-    translate: 0 14px;
-  }
-}
-
-.lpLink {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--lilac);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
+.on .lpPan > *:nth-child(4) {
+  transition-delay: 0.24s;
 }
 
 .lpMeta {
-  margin-top: 18px;
+  margin-top: 16px;
   color: var(--mute);
   font: var(--t-label) / 1.7 var(--mono);
   letter-spacing: 0.06em;
@@ -195,16 +243,16 @@
 
 .lpGlance {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 12px;
-  margin-top: clamp(26px, 4vw, 44px);
+  margin-top: clamp(24px, 4vw, 40px);
 }
 
 .lpGlance div {
   padding: 18px;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(216, 180, 254, 0.14);
   border-radius: 18px;
-  background: linear-gradient(155deg, rgba(74, 26, 122, 0.5), rgba(27, 10, 46, 0.8));
+  background: linear-gradient(155deg, rgba(44, 16, 78, 0.36), rgba(14, 5, 26, 0.85));
 }
 
 .lpGlance b {
@@ -226,8 +274,8 @@
 
 .lpCols {
   display: grid;
-  gap: clamp(28px, 4vw, 64px);
-  margin-top: clamp(34px, 5vw, 70px);
+  gap: clamp(28px, 4vw, 60px);
+  margin-top: clamp(32px, 5vw, 60px);
 }
 
 .lpToc {
@@ -235,6 +283,31 @@
 }
 
 @media (min-width: 900px) {
+  .legalpage {
+    align-items: flex-end;
+    padding: 28px 24px 0;
+  }
+
+  .lpSheet {
+    max-width: 1120px;
+    height: min(92dvh, 900px);
+    max-height: calc(100dvh - 28px);
+    border-radius: 28px 28px 0 0;
+    border-bottom: 0;
+    clip-path: inset(100% 0 0 0 round 28px 28px 0 0);
+    box-shadow:
+      0 -28px 110px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  }
+
+  .on .lpSheet {
+    clip-path: inset(0 0 0 0 round 28px 28px 0 0);
+  }
+
+  .sheetHandle {
+    display: none;
+  }
+
   .lpCols {
     grid-template-columns: 220px minmax(0, 1fr);
   }
@@ -242,13 +315,12 @@
   .lpToc {
     display: block;
     position: sticky;
-    top: 20px;
+    top: 28px;
     align-self: start;
   }
 
   .lpToc ol {
     list-style: none;
-    counter-reset: t;
     border-left: 1px solid var(--line);
   }
 
@@ -265,7 +337,7 @@
     color: var(--mute);
     font: var(--t-small) / 1.35 var(--body);
     cursor: pointer;
-    transition: color 0.25s, border-color 0.25s;
+    transition: color 0.25s ease, border-color 0.25s ease;
   }
 
   .lpToc button:hover {
@@ -281,7 +353,7 @@
 .lpDoc section {
   padding: clamp(22px, 3vw, 34px) 0;
   border-bottom: 1px solid rgba(216, 180, 254, 0.1);
-  scroll-margin-top: 16px;
+  scroll-margin-top: 24px;
 }
 
 .lpDoc section:first-child {
@@ -292,7 +364,7 @@
   display: flex;
   align-items: baseline;
   gap: 14px;
-  font: 700 clamp(1.5rem, 1.1rem + 1vw, 2.1rem) / 1.1 var(--head);
+  font: 700 clamp(1.45rem, 1.1rem + 0.9vw, 2rem) / 1.1 var(--head);
   text-transform: uppercase;
   margin-bottom: 14px;
 }
@@ -309,7 +381,7 @@
 .lpDoc li {
   color: var(--lilac);
   font-size: var(--t-small);
-  line-height: 1.7;
+  line-height: 1.72;
   max-width: 68ch;
   overflow-wrap: break-word;
 }
@@ -350,6 +422,22 @@
   color: var(--soft);
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: rgba(216, 180, 254, 0.4);
+  text-decoration-color: rgba(216, 180, 254, 0.42);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .legalpage,
+  .on,
+  .lpSheet,
+  .on .lpSheet,
+  .lpPan > *,
+  .on .lpPan > *,
+  .lpX {
+    transition: none !important;
+    animation: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+    translate: none !important;
+    transform: none !important;
+  }
+}

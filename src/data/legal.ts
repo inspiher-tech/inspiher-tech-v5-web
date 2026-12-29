@@ -1,40 +1,6 @@
 import type { LegalData } from "@/types/site";
 
 export const LEGAL_DATA: LegalData = {
-  creditsTitleLead: "Made by people.",
-  creditsTitleEm: "Voiced by AI.",
-  creditsSectionLabel: "Credits",
-  creditsEntries: [
-    {
-      term: "Design, 3D motion & development",
-      detail: "Methum Mandinu",
-    },
-    {
-      term: "Event content & character image selection",
-      detail: "Sadewmina Prabashwara",
-    },
-    {
-      term: "Event",
-      detail:
-        "InspiHER{Tech} V5.0, an Agentic AI coding competition by the IEEE WIE Student Branch Affinity Group of SLTC",
-    },
-    {
-      term: "Character & voice",
-      detail:
-        "The character image and her welcome voice are AI-generated. The lip movement is an animated effect, not a recording of a person.",
-    },
-    {
-      term: "Type",
-      detail: "Bebas Neue, Space Grotesk, Space Mono and Shock Surgent",
-    },
-    {
-      term: "Built with",
-      detail: "GSAP, Three.js and Lenis",
-    },
-  ],
-  creditsFooterPrefix: "Read how we handle your data in the ",
-  creditsFooterLinkLabel: "privacy policy",
-  creditsFooterSuffix: ".",
   privacyTitleLead: "Your data,",
   privacyTitleEm: "handled with care.",
   privacyMeta:
@@ -76,8 +42,13 @@ export const LEGAL_DATA: LegalData = {
                 text: ", Padukka, Sri Lanka, the organizer of InspiHER{Tech} V5.0. In this policy “we” means that organizing team. You can reach us at ",
               },
               {
-                text: "inspiher.tech@sltc.edu.lk",
-                href: "mailto:inspiher.tech@sltc.edu.lk",
+                text: "insphiersltc@gmail.com",
+                href: "mailto:insphiersltc@gmail.com",
+              },
+              { text: " or " },
+              {
+                text: "ieeestudentbranch@sltc.ac.lk",
+                href: "mailto:ieeestudentbranch@sltc.ac.lk",
               },
               { text: "." },
             ],
@@ -384,8 +355,13 @@ export const LEGAL_DATA: LegalData = {
             parts: [
               { text: "Email " },
               {
-                text: "inspiher.tech@sltc.edu.lk",
-                href: "mailto:inspiher.tech@sltc.edu.lk?subject=Data%20request%20-%20InspiHER%20Tech%20V5.0",
+                text: "insphiersltc@gmail.com",
+                href: "mailto:insphiersltc@gmail.com?subject=Data%20request%20-%20InspiHER%20Tech%20V5.0",
+              },
+              { text: " or " },
+              {
+                text: "ieeestudentbranch@sltc.ac.lk",
+                href: "mailto:ieeestudentbranch@sltc.ac.lk?subject=Data%20request%20-%20InspiHER%20Tech%20V5.0",
               },
               {
                 text: " with your request and the name you registered with. Registration details cannot be edited online, so check them before you submit. If you spot a factual error, such as a typo in a name, email or mobile number, email us from the address you registered with before registration closes and we will correct it (see section 9). We reply within the time the law sets. If you are not satisfied with our answer, you can appeal to the ",
@@ -498,8 +474,13 @@ export const LEGAL_DATA: LegalData = {
                 text: "If we change this policy in a way that matters, we will update the date above and tell registered participants by email. Questions or requests: ",
               },
               {
-                text: "inspiher.tech@sltc.edu.lk",
-                href: "mailto:inspiher.tech@sltc.edu.lk",
+                text: "insphiersltc@gmail.com",
+                href: "mailto:insphiersltc@gmail.com",
+              },
+              { text: " or " },
+              {
+                text: "ieeestudentbranch@sltc.ac.lk",
+                href: "mailto:ieeestudentbranch@sltc.ac.lk",
               },
               { text: "." },
             ],

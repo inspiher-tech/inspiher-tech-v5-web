@@ -344,40 +344,20 @@ const firstMilestone = EVENT_MILESTONES[0]!;
 const finalMilestone =
   EVENT_MILESTONES.find((m) => m.isFinal) ??
   EVENT_MILESTONES[EVENT_MILESTONES.length - 1]!;
-const phase1Milestone = EVENT_MILESTONES.find(
-  (m) => m.id === "phase-1-agent-forge"
-);
-const phase2Milestone = EVENT_MILESTONES.find(
-  (m) => m.id === "phase-2-agentpulse"
-);
-const workshopMilestones = EVENT_MILESTONES.filter((m) =>
-  m.id.startsWith("agentxplore-")
-);
 
 export const EVENT_START_ISO = firstMilestone.startAt;
 export const EVENT_END_ISO = finalMilestone.endAt;
 export const EVENT_FINAL_TARGET_ISO = finalMilestone.startAt;
 export const EVENT_FINAL_DATE_LABEL = formatColomboDateShort(finalMilestone.startAt);
 export const EVENT_FINAL_VENUE = finalMilestone.venue;
-export const EVENT_PHASE1_DEADLINE_LONG = phase1Milestone
-  ? formatColomboDateLong(phase1Milestone.endAt)
-  : "22 January 2027";
 
 export const FAQ_TIMELINE_LINES: readonly string[] = [
-  `Registrations: ${firstMilestone.dateRangeLabel} (${firstMilestone.venuePill}).`,
-  `AgentXplore Workshops: ${workshopMilestones
-    .map((m) => formatColomboDateShort(m.startAt))
-    .join(", ")} (Quiz-Prep Webinar on ${
-    workshopMilestones[workshopMilestones.length - 1]
-      ? formatColomboDateShort(
-          workshopMilestones[workshopMilestones.length - 1]!.startAt
-        )
-      : "30 Jan 2027"
-  }, Zoom).`,
-  `${phase1Milestone ? `Phase 1 (Agent Forge): ${phase1Milestone.dateRangeLabel}` : "Phase 1 (Agent Forge)"} & ${
-    phase2Milestone ? `Phase 2 (AgentPulse): ${phase2Milestone.dateRangeLabel}` : "Phase 2 (AgentPulse)"
-  }.`,
-  `Phase 3 (Agentrix Hackathon & Closing): ${finalMilestone.dateRangeLabel} (${finalMilestone.venue}).`,
+  "Registrations: Female STEM/IT undergraduates register in teams of three from the same university; workshops are open to both male and female undergraduates.",
+  "AgentXplore Workshops: Guided online learning sessions covering AI agent foundations, building and testing workflows, and quiz preparation.",
+  "Phase 1 (Agent Forge): Preliminary online challenge where teams build and submit a beginner-level AI agent.",
+  "Phase 2 (AgentPulse): Online quiz evaluating algorithmic thinking, logical reasoning, mathematical aptitude, and AI-driven decision-making.",
+  "Phase 3 (Agentrix): In-person final hackathon and closing ceremony where shortlisted finalists build and pitch sustainability solutions.",
+  "Latest dates, times, and session details are always kept up to date in the Roadmap above.",
 ];
 
 const ORDINAL_WORDS: Record<number, string> = {
@@ -452,57 +432,57 @@ export function buildVoiceNarrationCues(
   return [
     {
       id: "cue-01",
-      startSec: 0,
-      endSec: 3.41,
+      startSec: 0.08,
+      endSec: 3.46,
       text: "Hi there, and welcome to InspiHER{Tech} version five!",
       emphasis: "welcome",
     },
     {
       id: "cue-02",
-      startSec: 3.63,
-      endSec: 4.96,
+      startSec: 3.76,
+      endSec: 5.12,
       text: "I'm so glad you're here.",
       emphasis: "warm",
     },
     {
       id: "cue-03",
-      startSec: 5.18,
-      endSec: 11.66,
+      startSec: 5.42,
+      endSec: 10.65,
       text: "This is an Agentic AI coding competition for female undergraduates in STEM and IT.",
       emphasis: "mission",
     },
     {
       id: "cue-04",
-      startSec: 11.88,
-      endSec: 17.15,
+      startSec: 10.95,
+      endSec: 15.31,
       text: "It's organised by the IEEE Women in Engineering group of SLTC.",
       emphasis: "host",
     },
     {
       id: "cue-05",
-      startSec: 17.37,
-      endSec: 21.87,
+      startSec: 15.61,
+      endSec: 21.3,
       text: `We learn together on Zoom through AgentXplore on the ${workshopList} of ${workshopMonth}.`,
       emphasis: "workshops",
     },
     {
       id: "cue-06",
-      startSec: 22.09,
-      endSec: 29.52,
+      startSec: 21.6,
+      endSec: 29.08,
       text: `After two online phases, we meet on the ${finalSpokenDate} at ${finalStep.venue}.`,
       emphasis: "finals",
     },
     {
       id: "cue-07",
-      startSec: 29.74,
-      endSec: 33.75,
+      startSec: 29.38,
+      endSec: 33.72,
       text: "Bring your curiosity, work with your team, and build something that matters.",
       emphasis: "inspire",
     },
     {
       id: "cue-08",
-      startSec: 33.97,
-      endSec: 37.83,
+      startSec: 34.02,
+      endSec: 38.83,
       text: "Scroll down to explore the roadmap. The future is waiting on you!",
       emphasis: "cta",
     },
@@ -525,6 +505,6 @@ export const VOICE_REGENERATION_MANIFEST = {
   timeZone: EVENT_TIMEZONE,
   audioPath: "/audio/welcome-voice.mp3",
   fps: 30,
-  totalDurationSec: 37.83,
+  totalDurationSec: 39.08,
   cues: VOICE_NARRATION_CUES,
 } as const;

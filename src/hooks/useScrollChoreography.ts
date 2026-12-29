@@ -12,7 +12,7 @@ import {
   WIDE_JOURNEY_QUERY,
 } from "./useMediaQuery";
 
-const DESKTOP_SCRUB_QUERY = "(min-width: 1025px) and (pointer: fine)";
+const DESKTOP_SCRUB_QUERY = "(min-width: 1024px) and (pointer: fine)";
 
 export interface ScrollChoreographyControls {
   readonly startIntro: () => void;
@@ -59,45 +59,156 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     const pointerCleanups: Array<() => void> = [];
 
     const ctx = gsap.context(() => {
-      const intro = gsap
-        .timeline({
-          paused: true,
-          defaults: { ease: "expo.out", duration: isTouchOrMobile ? 0.85 : 1.25 },
-        })
-        .from("[data-main-nav]", { y: -30, opacity: 0, clearProps: "all" }, 0.1)
-        .from(
+      const intro = gsap.timeline({ paused: true });
+
+      intro
+        .fromTo(
           "[data-hero-giant] i:not([data-giant-br])",
-          { yPercent: 55, opacity: 0, stagger: 0.05, duration: isTouchOrMobile ? 0.9 : 1.4 },
-          0.1
+          {
+            x: (index: number) =>
+              (index % 2 === 0 ? -1 : 1) * (20 + (index % 3) * 14),
+            opacity: 0,
+            force3D: true,
+          },
+          {
+            x: 0,
+            opacity: 1,
+            duration: 0.36,
+            stagger: 0.016,
+            ease: "steps(5)",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.04
         )
-        .from(
+        .fromTo(
+          "[data-anchor='hero'] picture",
+          {
+            opacity: 0,
+            filter: "brightness(1.55) contrast(0.76)",
+          },
+          {
+            opacity: 1,
+            filter: "brightness(1) contrast(1)",
+            duration: 0.42,
+            ease: "power2.out",
+            clearProps: "filter,opacity",
+          },
+          0.06
+        )
+        .fromTo(
           "[data-hero-echo]",
-          { xPercent: (index: number) => (index ? -9 : 9), opacity: 0, duration: isTouchOrMobile ? 1 : 1.8 },
-          0.35
+          {
+            xPercent: (index: number) => (index ? 8 : -8),
+            opacity: 0,
+            force3D: true,
+          },
+          {
+            xPercent: 0,
+            opacity: 1,
+            duration: 0.5,
+            ease: "power3.out",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.16
         )
-        .from(
+        .fromTo(
           "[data-hero-kicker] i:not([data-kicker-lead-line])",
           { scaleX: 0, transformOrigin: "0 50%" },
-          0.5
+          { scaleX: 1, duration: 0.46, ease: "power3.out", clearProps: "transform" },
+          0.2
         )
-        .from(
+        .fromTo(
           "[data-hero-kicker] b, [data-hero-kicker] small",
-          { opacity: 0, y: 14, stagger: 0.08 },
-          0.55
+          { opacity: 0, y: 8, force3D: true },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.5,
+            stagger: 0.05,
+            ease: "power4.out",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.24
         )
-        .from(
-          "[data-hero-hcopy] > *, [data-hero-count] > *, [data-hero-intro] > div",
-          { y: 24, opacity: 0, stagger: 0.05, clearProps: "all" },
-          0.65
+        .fromTo(
+          "[data-main-nav]",
+          { opacity: 0 },
+          {
+            opacity: 1,
+            duration: 0.56,
+            ease: "power3.out",
+            clearProps: "opacity",
+          },
+          0.38
+        )
+        .fromTo(
+          "[data-hero-intro] > div",
+          { y: 12, opacity: 0, force3D: true },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.62,
+            ease: "power4.out",
+            force3D: true,
+            clearProps: "transform,opacity",
+          },
+          0.52
         );
+
+      if (!window.matchMedia(PORTRAIT_PHONE_QUERY).matches) {
+        intro
+          .fromTo(
+            "[data-hero-hcopy]",
+            { y: 18, opacity: 0, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.62,
+              ease: "power4.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+            },
+            0.5
+          )
+          .fromTo(
+            "[data-hero-hcopy] > div",
+            { y: 10, opacity: 0, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.5,
+              stagger: 0.055,
+              ease: "power3.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+            },
+            0.58
+          )
+          .fromTo(
+            "[data-hero-count]",
+            { y: 20, opacity: 0, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.64,
+              ease: "power4.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+            },
+            0.64
+          );
+      }
 
       introRef.current = intro;
       if (introStartedRef.current) {
         intro.play();
       }
 
-      const revealY = isTouchOrMobile ? 20 : 56;
-      const revealDuration = isTouchOrMobile ? 0.55 : 1;
+      const revealY = isTouchOrMobile ? 14 : 22;
+      const revealDuration = isTouchOrMobile ? 0.56 : 0.78;
       const revealStart = isTouchOrMobile ? "top 95%" : "top 91%";
 
       // Headings: word-by-word upward mask reveal (lightweight once: true)
@@ -105,11 +216,13 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         const spans = heading.querySelectorAll<HTMLElement>(".w > span");
         if (spans.length === 0) return;
         gsap.from(spans, {
-          yPercent: isTouchOrMobile ? 60 : 105,
-          duration: isTouchOrMobile ? 0.55 : 1.1,
-          ease: isTouchOrMobile ? "power3.out" : "expo.out",
-          stagger: isTouchOrMobile ? 0.04 : 0.07,
-          clearProps: "transform",
+          yPercent: isTouchOrMobile ? 48 : 82,
+          opacity: 0,
+          duration: isTouchOrMobile ? 0.58 : 0.85,
+          ease: "power4.out",
+          stagger: isTouchOrMobile ? 0.035 : 0.055,
+          force3D: true,
+          clearProps: "transform,opacity",
           scrollTrigger: {
             trigger: heading,
             start: isTouchOrMobile ? "top 94%" : "top 87%",
@@ -125,7 +238,8 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           y: revealY,
           opacity: 0,
           duration: revealDuration,
-          ease: "power3.out",
+          ease: "power4.out",
+          force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: { trigger: el, start: revealStart, once: true },
         });
@@ -150,16 +264,16 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         });
       });
 
-      // Stats items entrance (no scale jump on mobile/touch)
+      // Stats items entrance (restrained architectural settle)
       const statsRow = document.querySelector<HTMLElement>("[data-stats]");
       if (statsRow) {
         gsap.from("[data-stats] li", {
-          y: isTouchOrMobile ? 20 : 50,
-          ...(isTouchOrMobile ? {} : { scale: 0.92 }),
+          y: isTouchOrMobile ? 14 : 20,
           opacity: 0,
-          stagger: isTouchOrMobile ? 0.06 : 0.1,
-          duration: isTouchOrMobile ? 0.55 : 0.9,
-          ease: "power3.out",
+          stagger: 0.06,
+          duration: isTouchOrMobile ? 0.52 : 0.75,
+          ease: "power4.out",
+          force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: {
             trigger: statsRow,
@@ -176,11 +290,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           ".label, h3, [data-partner-row]"
         );
         gsap.from(parts, {
-          y: isTouchOrMobile ? 20 : 34,
+          y: isTouchOrMobile ? 14 : 20,
           opacity: 0,
-          duration: isTouchOrMobile ? 0.55 : 1,
-          ease: "power3.out",
-          stagger: isTouchOrMobile ? 0.06 : 0.12,
+          duration: isTouchOrMobile ? 0.56 : 0.78,
+          ease: "power4.out",
+          stagger: isTouchOrMobile ? 0.05 : 0.08,
+          force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: {
             trigger: partnerCard,
@@ -188,71 +303,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
             once: true,
           },
         });
-      }
-
-      // Footer lightweight once: true entrances
-      const footerEl = document.querySelector<HTMLElement>("footer");
-      const megaEl = document.querySelector<HTMLElement>("[data-footer-mega]");
-      if (footerEl) {
-        const fline = footerEl.querySelector<HTMLElement>("[data-footer-line]");
-        const fgrid = footerEl.querySelector<HTMLElement>("[data-footer-grid]");
-        const flegal = footerEl.querySelector<HTMLElement>("[data-footer-legal]");
-
-        if (fline) {
-          gsap.fromTo(
-            fline,
-            { scaleX: 0, opacity: 0 },
-            {
-              scaleX: 1,
-              opacity: 0.8,
-              duration: isTouchOrMobile ? 0.7 : 1.4,
-              ease: "power3.out",
-              clearProps: "transform,opacity",
-              scrollTrigger: {
-                trigger: footerEl,
-                start: isTouchOrMobile ? "top 95%" : "top 92%",
-                once: true,
-              },
-            }
-          );
-        }
-        if (fgrid) {
-          gsap.from(fgrid.children, {
-            y: isTouchOrMobile ? 16 : 28,
-            opacity: 0,
-            duration: isTouchOrMobile ? 0.55 : 0.9,
-            ease: "power3.out",
-            stagger: isTouchOrMobile ? 0.05 : 0.1,
-            clearProps: "transform,opacity",
-            scrollTrigger: {
-              trigger: fgrid,
-              start: isTouchOrMobile ? "top 95%" : "top 90%",
-              once: true,
-            },
-          });
-        }
-        if (megaEl && !isTouchOrMobile) {
-          gsap.fromTo(
-            megaEl,
-            { clipPath: "inset(0 0 100% 0)" },
-            {
-              clipPath: "inset(0 0 -4% 0)",
-              duration: 1.3,
-              ease: "power3.out",
-              scrollTrigger: { trigger: megaEl, start: "top 98%", once: true },
-            }
-          );
-        }
-        if (flegal) {
-          gsap.from(flegal, {
-            opacity: 0,
-            y: isTouchOrMobile ? 10 : 14,
-            duration: isTouchOrMobile ? 0.5 : 0.9,
-            ease: "power3.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: { trigger: flegal, start: "top 98%", once: true },
-          });
-        }
       }
 
       // Marquee scroll velocity & direction (no velocity boost on touch/mobile)
@@ -265,20 +315,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         let half = 0;
         let active = false;
 
-        ScrollTrigger.create({
-          trigger: marqueeEl,
-          start: "top bottom",
-          end: "bottom top",
-          onToggle: (self) => {
-            active = self.isActive;
-          },
-          onUpdate: (self) => {
-            if (isTouchOrMobile) return;
-            dir = self.direction > 0 ? -1 : 1;
-            boost = Math.min(14, Math.abs(self.getVelocity()) / 160);
-          },
-        });
-
         const tickMarquee = () => {
           if (!active || document.hidden) return;
           half = half || marqueeTrack.scrollWidth / 2;
@@ -288,6 +324,26 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           if (x > 0) x -= half;
           marqueeTrack.style.transform = `translate3d(${x}px,0,0)`;
         };
+
+        ScrollTrigger.create({
+          trigger: marqueeEl,
+          start: "top bottom",
+          end: "bottom top",
+          onToggle: (self) => {
+            active = self.isActive;
+            if (self.isActive) {
+              gsap.ticker.add(tickMarquee);
+            } else {
+              gsap.ticker.remove(tickMarquee);
+            }
+          },
+          onUpdate: (self) => {
+            if (isTouchOrMobile) return;
+            dir = self.direction > 0 ? -1 : 1;
+            boost = Math.min(14, Math.abs(self.getVelocity()) / 160);
+          },
+        });
+
         const resetHalf = () => {
           half = 0;
         };
@@ -295,7 +351,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         pointerCleanups.push(() =>
           window.removeEventListener("resize", resetHalf)
         );
-        gsap.ticker.add(tickMarquee);
         pointerCleanups.push(() => gsap.ticker.remove(tickMarquee));
       }
 
@@ -360,6 +415,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               start: "top bottom",
               end: "bottom top",
               scrub: 0.8,
+              invalidateOnRefresh: true,
             },
           });
 
@@ -386,14 +442,15 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           );
         }
 
-        if (footerEl && megaEl) {
-          drift(megaEl, { yPercent: 34 }, { yPercent: 0 }, footerEl);
-        }
-
         document.querySelectorAll<HTMLElement>(".bgword").forEach((word) => {
           const sec = word.closest("section");
           if (sec) {
-            drift(word, { y: 90 }, { y: -40 }, sec);
+            drift(
+              word,
+              { x: 0, y: 90, force3D: true },
+              { x: 0, y: -40, force3D: true },
+              sec
+            );
           }
         });
 
@@ -549,6 +606,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
             },
           }
         );
+
+        return () => {
+          gsap.set("[data-hero-hcopy], [data-hero-count]", {
+            clearProps: "opacity,visibility,transform",
+          });
+        };
       });
 
       mm.add(`(min-aspect-ratio:6/5) and ${DESKTOP_SCRUB_QUERY}`, () => {
@@ -586,14 +649,78 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       mm.add(PORTRAIT_PHONE_QUERY, () => {
         if (!intro.progress()) {
           intro
-            .from("[data-hero-console]", { y: isTouchOrMobile ? 32 : 90, opacity: 0, duration: isTouchOrMobile ? 0.75 : 1.2 }, 0.6)
-            .from("[data-hero-tick], [data-hero-mloop]", { opacity: 0, duration: isTouchOrMobile ? 0.8 : 1.4 }, 0.35);
+            .fromTo(
+              "[data-hero-tick], [data-hero-mloop] p",
+              {
+                x: (index: number) => (index % 2 === 0 ? -24 : 24),
+                opacity: 0,
+                force3D: true,
+              },
+              {
+                x: 0,
+                opacity: 1,
+                duration: 0.36,
+                stagger: 0.03,
+                ease: "steps(5)",
+                force3D: true,
+                clearProps: "transform,opacity",
+              },
+              0.06
+            )
+            .fromTo(
+              "[data-hero-console]",
+              { y: 18, opacity: 0, force3D: true },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.62,
+                ease: "power4.out",
+                force3D: true,
+                clearProps: "transform,opacity",
+              },
+              0.52
+            );
         }
 
-        if (!isTouchOrMobile) {
+        if (isTouchOrMobile) {
+          gsap.fromTo(
+            "[data-hero-mloop]",
+            { opacity: 1, y: 0, force3D: true },
+            {
+              opacity: 0,
+              y: -20,
+              ease: "none",
+              force3D: true,
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: "[data-hero-first]",
+                start: "top top",
+                end: "bottom 35%",
+                scrub: true,
+              },
+            }
+          );
+          gsap.fromTo(
+            "[data-hero-lock]",
+            { y: 0, opacity: 1, force3D: true },
+            {
+              y: -18,
+              opacity: 0.25,
+              ease: "none",
+              force3D: true,
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: "[data-hero-first]",
+                start: "top top",
+                end: "bottom 35%",
+                scrub: true,
+              },
+            }
+          );
+        } else {
           gsap.fromTo(
             "[data-guide-dragon]",
-            { scale: 1.1 },
+            { scale: 1.08 },
             {
               scale: 1,
               ease: "none",
@@ -602,21 +729,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 start: "top bottom",
                 end: "top top",
                 scrub: 0.6,
-              },
-            }
-          );
-          gsap.fromTo(
-            "[data-guide-beast]",
-            { opacity: 1 },
-            {
-              opacity: 0.3,
-              ease: "none",
-              immediateRender: false,
-              scrollTrigger: {
-                trigger: "[data-guide-wrap]",
-                start: "top top",
-                end: "+=55%",
-                scrub: 0.5,
               },
             }
           );
@@ -666,15 +778,125 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         }
 
         gsap.from("[data-hero-org] img", {
-          y: isTouchOrMobile ? 14 : 24,
+          y: isTouchOrMobile ? 10 : 14,
           opacity: 0,
-          duration: isTouchOrMobile ? 0.55 : 0.9,
+          duration: isTouchOrMobile ? 0.52 : 0.72,
+          ease: "power4.out",
+          force3D: true,
           clearProps: "transform,opacity",
           scrollTrigger: {
             trigger: "[data-hero-org]",
             start: isTouchOrMobile ? "top 95%" : "top 92%",
             once: true,
           },
+        });
+      });
+
+      // Mobile & tablet: restore main's section/scroll choreography with GPU-only transforms
+      mm.add(TOUCH_OR_MOBILE_QUERY, () => {
+        document.querySelectorAll<HTMLElement>("h2.title em").forEach((em) => {
+          const spans = em.querySelectorAll<HTMLElement>(".w > span");
+          if (spans.length === 0) return;
+          gsap.fromTo(
+            spans,
+            { opacity: 0.22 },
+            {
+              opacity: 1,
+              duration: 0.6,
+              stagger: 0.08,
+              ease: "power2.out",
+              clearProps: "opacity",
+              scrollTrigger: {
+                trigger: em,
+                start: "top 90%",
+                once: true,
+              },
+            }
+          );
+        });
+
+        // Mobile sticky dragon watermark stays pure CSS (opacity controlled in GuidelinesSection.module.css).
+
+        const ctaFocal = document.querySelector<HTMLElement>("[data-cta-focal]");
+        if (ctaFocal) {
+          gsap.fromTo(
+            ctaFocal,
+            { y: 14, opacity: 0, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.56,
+              ease: "power4.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+              scrollTrigger: {
+                trigger: ctaFocal,
+                start: "top 90%",
+                once: true,
+              },
+            }
+          );
+        }
+
+        const ctaSection = document.querySelector<HTMLElement>("#registration");
+        const ctaRun = document.querySelector<HTMLElement>("[data-cta-run]");
+        if (ctaSection && ctaRun) {
+          gsap.fromTo(
+            ctaRun,
+            { xPercent: 4, force3D: true },
+            {
+              xPercent: -10,
+              force3D: true,
+              ease: "none",
+              scrollTrigger: {
+                trigger: ctaSection,
+                start: "top bottom",
+                end: "bottom top",
+                scrub: true,
+              },
+            }
+          );
+        }
+
+        const soloAnchor = document.querySelector<HTMLElement>(".solo .anchor");
+        if (soloAnchor) {
+          gsap.fromTo(
+            soloAnchor,
+            { y: 14, opacity: 0, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.56,
+              ease: "power4.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+              scrollTrigger: {
+                trigger: soloAnchor,
+                start: "top 92%",
+                once: true,
+              },
+            }
+          );
+        }
+
+        document.querySelectorAll<HTMLElement>(".ico").forEach((iconEl) => {
+          gsap.fromTo(
+            iconEl,
+            { scale: 0.9, opacity: 0, force3D: true },
+            {
+              scale: 1,
+              opacity: 1,
+              duration: 0.56,
+              ease: "power4.out",
+              force3D: true,
+              clearProps: "transform,opacity",
+              scrollTrigger: {
+                trigger: iconEl,
+                start: "top 92%",
+                once: true,
+              },
+            }
+          );
         });
       });
     });
@@ -706,28 +928,48 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         pointerCleanups.push(() => partnerCard.removeEventListener("pointermove", onPartnerMove));
       }
 
-      document
-        .querySelectorAll<HTMLElement>(".btn:not([aria-disabled])")
-        .forEach((btn) => {
-          if (btn.closest("[data-hero-hcopy]")) return;
-          const bx = gsap.quickTo(btn, "x", { duration: 0.45, ease: "power3.out" });
-          const by = gsap.quickTo(btn, "y", { duration: 0.45, ease: "power3.out" });
-          const onMove = (event: PointerEvent) => {
-            const rect = btn.getBoundingClientRect();
-            bx((event.clientX - rect.left - rect.width / 2) * 0.16);
-            by((event.clientY - rect.top - rect.height / 2) * 0.22);
-          };
-          const onLeave = () => {
-            bx(0);
-            by(0);
-          };
-          btn.addEventListener("pointermove", onMove, { passive: true });
-          btn.addEventListener("pointerleave", onLeave, { passive: true });
-          pointerCleanups.push(() => {
-            btn.removeEventListener("pointermove", onMove);
-            btn.removeEventListener("pointerleave", onLeave);
-          });
+      const boundButtons = new WeakSet<HTMLElement>();
+      const bindButtonSpotlight = (btn: HTMLElement) => {
+        if (
+          boundButtons.has(btn) ||
+          btn.getAttribute("aria-disabled") === "true" ||
+          (btn as HTMLButtonElement).disabled
+        ) {
+          return;
+        }
+        boundButtons.add(btn);
+        const onMove = (event: PointerEvent) => {
+          const rect = btn.getBoundingClientRect();
+          const x = event.clientX - rect.left;
+          const y = event.clientY - rect.top;
+          btn.style.setProperty("--btn-mx", `${x.toFixed(1)}px`);
+          btn.style.setProperty("--btn-my", `${y.toFixed(1)}px`);
+        };
+        const onLeave = () => {
+          btn.style.setProperty("--btn-mx", "50%");
+          btn.style.setProperty("--btn-my", "50%");
+        };
+        btn.addEventListener("pointermove", onMove, { passive: true });
+        btn.addEventListener("pointerleave", onLeave, { passive: true });
+        btn.addEventListener("pointercancel", onLeave, { passive: true });
+        pointerCleanups.push(() => {
+          btn.removeEventListener("pointermove", onMove);
+          btn.removeEventListener("pointerleave", onLeave);
+          btn.removeEventListener("pointercancel", onLeave);
         });
+      };
+
+      document
+        .querySelectorAll<HTMLElement>(".btn:not([aria-disabled='true']):not(:disabled)")
+        .forEach(bindButtonSpotlight);
+
+      const onPointerOver = (event: PointerEvent) => {
+        const target = event.target as HTMLElement | null;
+        const btn = target?.closest?.(".btn") as HTMLElement | null;
+        if (btn) bindButtonSpotlight(btn);
+      };
+      document.addEventListener("pointerover", onPointerOver, { passive: true });
+      pointerCleanups.push(() => document.removeEventListener("pointerover", onPointerOver));
     }
 
     const onRefresh = () => {
@@ -794,6 +1036,14 @@ export function useScrollChoreography(): ScrollChoreographyControls {
   }, []);
 
   const startIntro = useCallback(() => {
+    // Ensure preloader reveals always land squarely on the hero.
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    lenisRef.current?.scrollTo(0, { immediate: true, force: true });
+    if (!window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+      ScrollTrigger.refresh();
+    }
     introStartedRef.current = true;
     introRef.current?.play();
   }, []);

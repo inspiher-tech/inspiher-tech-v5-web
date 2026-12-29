@@ -3,6 +3,11 @@
   overflow-x: clip;
 }
 
+.roadmapLead {
+  max-width: min(100%, 66ch);
+  text-wrap: balance;
+}
+
 .sessions {
   list-style: none;
   display: flex;
@@ -18,13 +23,13 @@
   .sessions {
     --stack-top: 76px;
     gap: clamp(20px, 3.2svh, 30px);
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 112px);
+    padding-bottom: clamp(12px, 2.5svh, 24px);
   }
 }
 
 @media (min-width: 769px) and (max-width: 1199px) {
   .sessions {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);
+    padding-bottom: clamp(20px, 3.5svh, 36px);
   }
 }
 
@@ -38,8 +43,6 @@
     position: relative;
     top: auto;
     z-index: auto;
-    transform: none;
-    opacity: 1;
     will-change: auto;
   }
 

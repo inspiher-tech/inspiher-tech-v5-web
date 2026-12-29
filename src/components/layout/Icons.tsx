@@ -58,35 +58,3 @@ export function AtSocialIcon(props: IconProps) {
   );
 }
 
-export function HomeTabIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
-      <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z" />
-    </svg>
-  );
-}
-
-export function AboutTabIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
-      <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v6M12 7.5v.2" />
-    </svg>
-  );
-}
-
-export function RoadmapTabIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
-      <path d="M6 4v16M6 5h12l-3 4 3 4H6" />
-    </svg>
-  );
-}
-
-export function FaqTabIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
-      <path d="M4 5h16v12H9l-5 4ZM9.5 9.5a2.5 2.5 0 1 1 3.2 2.4c-.5.2-.7.5-.7 1M12 14.8v.1" />
-    </svg>
-  );
-}
-

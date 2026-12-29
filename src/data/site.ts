@@ -4,7 +4,7 @@ export const SITE_CONFIG: SiteConfig = {
   title: "InspiHER{Tech} V5.0 — Code the unwritten",
   tagline: "An Agentic AI coding competition for female undergraduates, organized by IEEE WIE SLTC.",
   motto: "HEARTEN · EMPOWER · REINFORCE",
-  logoSrc: "/images/inspiher-logo.png",
+  logoSrc: "/images/inspiher-logo.webp",
   logoAlt: "InspiHER{Tech}",
   skipLabel: "Skip to content",
   skipHref: "#about",
@@ -32,16 +32,14 @@ export const SITE_CONFIG: SiteConfig = {
     "An Agentic AI coding competition by the IEEE WIE Student Branch Affinity Group of SLTC.",
   footerDisclaimer: "The character and her voice are AI-generated.",
   footerAddressLines: [
-    "Sri Lanka Technological Campus",
+    "SLTC Premises",
     "Padukka, Sri Lanka",
-    "inspiher.tech@sltc.edu.lk",
   ],
-  footerEmail: "inspiher.tech@sltc.edu.lk",
+  footerEmail: "insphiersltc@gmail.com",
   megaWordmark: "InspiHER",
   copyright: "© 2026 InspiHER{Tech} V5.0 · IEEE WIE Student Branch Affinity Group of SLTC",
   legalLinks: [
     { label: "Privacy policy", href: "#privacy" },
-    { label: "Credits", href: "#credits" },
   ],
 };
 

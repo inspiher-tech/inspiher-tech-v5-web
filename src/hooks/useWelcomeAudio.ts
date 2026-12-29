@@ -79,6 +79,20 @@ export function useWelcomeAudio(
   speech: SpeechData,
   getAudioElement: () => HTMLAudioElement | null
 ): WelcomeAudioControls {
+  const lastCommittedRef = useRef<{
+    cueIdx: number;
+    wordIdx: number;
+    wordProg: number;
+    cueProg: number;
+    progress: number;
+  }>({
+    cueIdx: -1,
+    wordIdx: -1,
+    wordProg: -1,
+    cueProg: -1,
+    progress: -1,
+  });
+
   const rafRef = useRef<number>(0);
 
   const { chunks, fallbackTotalDuration } = useMemo(
@@ -120,6 +134,13 @@ export function useWelcomeAudio(
     }
     setIsSpeaking(false);
     setIsDocked(false);
+    lastCommittedRef.current = {
+      cueIdx: -1,
+      wordIdx: -1,
+      wordProg: -1,
+      cueProg: -1,
+      progress: -1,
+    };
     setActiveCueIndex(0);
     setActiveWordIndex(0);
     setActiveWordProgress(0);
@@ -140,6 +161,13 @@ export function useWelcomeAudio(
     }
 
     setErrorMessage(null);
+    lastCommittedRef.current = {
+      cueIdx: -1,
+      wordIdx: -1,
+      wordProg: -1,
+      cueProg: -1,
+      progress: -1,
+    };
     setActiveCueIndex(0);
     setActiveWordIndex(0);
     setActiveWordProgress(0);
@@ -196,11 +224,31 @@ export function useWelcomeAudio(
           ? audio.duration
           : fallbackTotalDuration;
 
-      setActiveCueIndex(cueIdx);
-      setActiveWordIndex(wordIdx);
-      setActiveWordProgress(wordProg);
-      setCueProgress(localCueProg);
-      setProgressRatio(clamp(t / totalDuration, 0, 1));
+      const qWordProg = Math.round(wordProg * 10) / 10;
+      const qCueProg = Math.round(localCueProg * 50) / 50;
+      const qProgress = Math.round(clamp(t / totalDuration, 0, 1) * 200) / 200;
+      const last = lastCommittedRef.current;
+
+      if (cueIdx !== last.cueIdx) {
+        last.cueIdx = cueIdx;
+        setActiveCueIndex(cueIdx);
+      }
+      if (wordIdx !== last.wordIdx) {
+        last.wordIdx = wordIdx;
+        setActiveWordIndex(wordIdx);
+      }
+      if (qWordProg !== last.wordProg) {
+        last.wordProg = qWordProg;
+        setActiveWordProgress(qWordProg);
+      }
+      if (qCueProg !== last.cueProg) {
+        last.cueProg = qCueProg;
+        setCueProgress(qCueProg);
+      }
+      if (qProgress !== last.progress) {
+        last.progress = qProgress;
+        setProgressRatio(qProgress);
+      }
     };
 
     const updateSubtitleFrame = () => {
@@ -240,7 +288,14 @@ export function useWelcomeAudio(
       return;
     }
 
-    const onScrollOrResize = () => syncDock(true);
+    let scrollRafId = 0;
+    const onScrollOrResize = () => {
+      if (scrollRafId) return;
+      scrollRafId = window.requestAnimationFrame(() => {
+        scrollRafId = 0;
+        syncDock(true);
+      });
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       const audio = getAudioElement();
       if (event.key === "Escape" && audio && !audio.paused) {
@@ -260,6 +315,9 @@ export function useWelcomeAudio(
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
+      if (scrollRafId) {
+        window.cancelAnimationFrame(scrollRafId);
+      }
       window.removeEventListener("scroll", onScrollOrResize);
       window.removeEventListener("resize", onScrollOrResize);
       window.removeEventListener("keydown", onKeyDown);

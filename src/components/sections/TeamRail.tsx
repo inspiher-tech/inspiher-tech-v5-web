@@ -50,6 +50,7 @@ function CommitteeAvatar({
             alt={alt ?? `${name} portrait`}
             width={116}
             height={116}
+            loading="eager"
             sizes="(max-width: 767px) 112px, 114px"
             onError={() => setImgFailed(true)}
           />

@@ -77,7 +77,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   const [menuOpenState, setMenuOpenState] = useState(false);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(false);
   const [activeLegalTab, setActiveLegalTab] = useState<LegalTabId | null>(null);
-  const [lastLegalTab, setLastLegalTab] = useState<LegalTabId>("credits");
+  const [lastLegalTab, setLastLegalTab] = useState<LegalTabId>("privacy");
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const activeLegalTabRef = useRef<LegalTabId | null>(null);
   const isRegistrationOpenRef = useRef(false);
@@ -103,9 +103,10 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   useStackedCards();
   useSpotlight();
 
-  // Sync html.journey class on media changes
+  // Sync html.journey class directly from matchMedia to prevent initial hydration flicker
   useEffect(() => {
-    document.documentElement.classList.toggle("journey", isWideJourney);
+    const matchesWide = window.matchMedia(WIDE_JOURNEY_QUERY).matches;
+    document.documentElement.classList.toggle("journey", matchesWide);
     refreshTriggers();
   }, [isWideJourney, refreshTriggers]);
 
@@ -184,7 +185,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       return;
     }
     setActiveLegalTab(null);
-    if (push && /^#(credits|privacy)$/.test(window.location.hash)) {
+    if (push && /^#privacy$/.test(window.location.hash)) {
       window.history.back();
     }
     const prev = previousFocusRef.current;
@@ -207,11 +208,11 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (hash === "#credits" || hash === "#privacy") {
+      if (hash === "#privacy") {
         event.preventDefault();
         event.stopImmediatePropagation();
         setMenuOpenState(false);
-        openLegal(hash.slice(1) as LegalTabId);
+        openLegal("privacy");
         return;
       }
 
@@ -228,9 +229,8 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
     };
 
     const onPopState = () => {
-      const match = window.location.hash.match(/^#(credits|privacy)$/);
-      if (match) {
-        openLegal(match[1] as LegalTabId, false);
+      if (window.location.hash === "#privacy") {
+        openLegal("privacy", false);
       } else {
         closeLegal(false);
       }
@@ -240,12 +240,8 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
     window.addEventListener("popstate", onPopState);
 
     let initialTimer: number | null = null;
-    const initialMatch = window.location.hash.match(/^#(credits|privacy)$/);
-    if (initialMatch) {
-      initialTimer = window.setTimeout(
-        () => openLegal(initialMatch[1] as LegalTabId, false),
-        600
-      );
+    if (window.location.hash === "#privacy") {
+      initialTimer = window.setTimeout(() => openLegal("privacy", false), 600);
     }
 
     return () => {
