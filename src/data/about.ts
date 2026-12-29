@@ -12,6 +12,8 @@ export const ABOUT_LEAD_RULES: readonly EmphasisRule[] = [
     tone: "strong",
   },
   { phrase: "“Agentic AI for Sustainability”", tone: "accent" },
+  { phrase: "Finalist teams", tone: "strong" },
+  { phrase: "competition tasks and online quizzes", tone: "em" },
 ];
 
 export const ABOUT_FOCUS_RULES: readonly EmphasisRule[] = [
@@ -36,7 +38,7 @@ export const ABOUT_DATA: AboutData = {
   eyebrowMeta: "AGENTIC AI FOR SUSTAINABILITY",
   titleLead: "Empowering women",
   titleEm: "through tech.",
-  lead: "InspiHER{Tech} V5.0 is the flagship initiative of the IEEE Women in Engineering (WIE) Student Branch Affinity Group of SLTC. Centred on the theme “Agentic AI for Sustainability”, it brings together learning, innovation, and practical problem-solving to explore how intelligent AI agents contribute to a more sustainable future.",
+  lead: "InspiHER{Tech} V5.0 is the flagship initiative of the IEEE Women in Engineering (WIE) Student Branch Affinity Group of SLTC. Centred on the theme “Agentic AI for Sustainability”, it brings together learning, innovation, and practical problem-solving to explore how intelligent AI agents contribute to a more sustainable future. Finalist teams will be selected based on their performance in the competition tasks and online quizzes conducted during the earlier phases.",
   roadmapLink: {
     label: "See the roadmap",
     href: "#roadmap",
@@ -74,7 +76,7 @@ export const ABOUT_DATA: AboutData = {
   ],
   audienceLabel: "Eligibility & teams",
   audienceHeading:
-    "Workshops are open to male and female STEM/IT undergraduates; all three competition phases require teams of three female undergraduates from the same university.",
+    "Workshops are open to male and female STEM/IT undergraduates; competition phases require teams of three female undergraduates from the same university, with finalist teams selected based on performance in earlier phase tasks and online quizzes.",
   audienceChips: ["STEM", "IT", "Sustainability", "Responsible AI"],
   dockBgWord: "V5.0",
 };
