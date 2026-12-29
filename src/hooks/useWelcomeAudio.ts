@@ -73,6 +73,7 @@ export interface WelcomeAudioControls {
   readonly stopSpeak: () => void;
   readonly sampleMouth: () => readonly [number, number];
   readonly isAudioPlaying: () => boolean;
+  readonly getVoiceCueState: () => { readonly cueIndex: number; readonly cueProgress: number };
 }
 
 export function useWelcomeAudio(
@@ -93,6 +94,11 @@ export function useWelcomeAudio(
     progress: -1,
   });
 
+  const mouthOutRef = useRef<[number, number]>([0, 0]);
+  const voiceCueStateRef = useRef<{ cueIndex: number; cueProgress: number }>({
+    cueIndex: 0,
+    cueProgress: 0,
+  });
   const rafRef = useRef<number>(0);
 
   const { chunks, fallbackTotalDuration } = useMemo(
@@ -141,6 +147,8 @@ export function useWelcomeAudio(
       cueProg: -1,
       progress: -1,
     };
+    voiceCueStateRef.current.cueIndex = 0;
+    voiceCueStateRef.current.cueProgress = 0;
     setActiveCueIndex(0);
     setActiveWordIndex(0);
     setActiveWordProgress(0);
@@ -168,6 +176,8 @@ export function useWelcomeAudio(
       cueProg: -1,
       progress: -1,
     };
+    voiceCueStateRef.current.cueIndex = 0;
+    voiceCueStateRef.current.cueProgress = 0;
     setActiveCueIndex(0);
     setActiveWordIndex(0);
     setActiveWordProgress(0);
@@ -224,9 +234,12 @@ export function useWelcomeAudio(
           ? audio.duration
           : fallbackTotalDuration;
 
-      const qWordProg = Math.round(wordProg * 10) / 10;
+      voiceCueStateRef.current.cueIndex = cueIdx;
+      voiceCueStateRef.current.cueProgress = localCueProg;
+
+      const qWordProg = Math.round(wordProg * 5) / 5;
       const qCueProg = Math.round(localCueProg * 50) / 50;
-      const qProgress = Math.round(clamp(t / totalDuration, 0, 1) * 200) / 200;
+      const qProgress = Math.round(clamp(t / totalDuration, 0, 1) * 100) / 100;
       const last = lastCommittedRef.current;
 
       if (cueIdx !== last.cueIdx) {
@@ -308,10 +321,17 @@ export function useWelcomeAudio(
         stopSpeak();
       }
     };
+    const onPageHide = () => {
+      const audio = getAudioElement();
+      if (audio && !audio.paused) {
+        stopSpeak();
+      }
+    };
 
     window.addEventListener("scroll", onScrollOrResize, { passive: true });
     window.addEventListener("resize", onScrollOrResize, { passive: true });
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("pagehide", onPageHide, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
@@ -321,30 +341,40 @@ export function useWelcomeAudio(
       window.removeEventListener("scroll", onScrollOrResize);
       window.removeEventListener("resize", onScrollOrResize);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [getAudioElement, isSpeaking, stopSpeak, syncDock]);
 
   const sampleMouth = useCallback((): readonly [number, number] => {
+    const out = mouthOutRef.current;
     const audio = getAudioElement();
     if (!audio || audio.paused) {
-      return [0, 0] as const;
+      out[0] = 0;
+      out[1] = 0;
+      return out;
     }
     const frameFloat = audio.currentTime * speech.fps;
     const idx = Math.floor(frameFloat);
     const frac = frameFloat - idx;
-    const sample = (arr: readonly number[]): number => {
-      const a = arr[idx] ?? 0;
-      const b = arr[idx + 1] ?? 0;
-      return (a + (b - a) * frac) / 99;
-    };
-    return [sample(speech.o), sample(speech.w)] as const;
+    const aO = speech.o[idx] ?? 0;
+    const bO = speech.o[idx + 1] ?? 0;
+    const aW = speech.w[idx] ?? 0;
+    const bW = speech.w[idx + 1] ?? 0;
+    out[0] = (aO + (bO - aO) * frac) / 99;
+    out[1] = (aW + (bW - aW) * frac) / 99;
+    return out;
   }, [getAudioElement, speech]);
 
   const isAudioPlaying = useCallback((): boolean => {
     const audio = getAudioElement();
     return Boolean(audio && !audio.paused);
   }, [getAudioElement]);
+
+  const getVoiceCueState = useCallback(
+    () => voiceCueStateRef.current,
+    []
+  );
 
   return {
     isSpeaking,
@@ -360,5 +390,6 @@ export function useWelcomeAudio(
     stopSpeak,
     sampleMouth,
     isAudioPlaying,
+    getVoiceCueState,
   };
 }

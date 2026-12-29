@@ -89,7 +89,16 @@ export function Footer({
     let lastWinWidth = window.innerWidth;
     let lastWinHeight = window.innerHeight;
     let lastFooterHeight = footerEl.offsetHeight;
+    let curtainBottomDoc = curtainEl.offsetTop + curtainEl.offsetHeight;
+    let cachedVh = window.innerHeight;
+    let lastRevealStr = "";
     let isStickyMode = true;
+
+    const measureLayout = () => {
+      curtainBottomDoc = curtainEl.offsetTop + curtainEl.offsetHeight;
+      lastFooterHeight = Math.max(footerEl.offsetHeight, 1);
+      cachedVh = window.innerHeight;
+    };
 
     const evaluateMode = () => {
       if (reducedQuery.matches) {
@@ -97,7 +106,8 @@ export function Footer({
         setStaticInteractive();
         return;
       }
-      const fitsViewport = footerEl.offsetHeight <= window.innerHeight + 8;
+      measureLayout();
+      const fitsViewport = footerEl.offsetHeight <= cachedVh + 8;
       isStickyMode = fitsViewport;
       if (!fitsViewport) {
         setStaticInteractive();
@@ -110,21 +120,25 @@ export function Footer({
       rafId = 0;
       if (!isStickyMode) return;
 
-      const curtainRect = curtainEl.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const fh = Math.max(footerEl.offsetHeight, 1);
-
-      if (curtainRect.top > 0) {
+      const sy = window.scrollY;
+      if (sy <= 2 && curtainBottomDoc > cachedVh + 120) {
         if (footerEl.dataset.curtainState !== "dormant") {
           footerEl.dataset.curtainState = "dormant";
         }
-        footerEl.style.setProperty("--reveal", "0");
+        if (lastRevealStr !== "0") {
+          lastRevealStr = "0";
+          footerEl.style.setProperty("--reveal", "0");
+        }
         return;
       }
 
-      const exposed = vh - curtainRect.bottom;
-      const progress = Math.max(0, Math.min(1, exposed / fh));
-      footerEl.style.setProperty("--reveal", progress.toFixed(4));
+      const exposed = sy + cachedVh - curtainBottomDoc;
+      const progress = Math.max(0, Math.min(1, exposed / lastFooterHeight));
+      const revealStr = progress.toFixed(4);
+      if (revealStr !== lastRevealStr) {
+        lastRevealStr = revealStr;
+        footerEl.style.setProperty("--reveal", revealStr);
+      }
 
       const nextState =
         progress >= 0.08 ? "interactive" : exposed > -80 ? "revealing" : "armed";
@@ -134,7 +148,7 @@ export function Footer({
     };
 
     const scheduleSync = () => {
-      if (rafId) return;
+      if (rafId || document.hidden) return;
       rafId = window.requestAnimationFrame(syncReveal);
     };
 
@@ -148,6 +162,7 @@ export function Footer({
       const widthChanged = Math.abs(nextWidth - lastWinWidth) >= 2;
       const heightChangedBig = Math.abs(nextHeight - lastWinHeight) >= 120;
       if (!widthChanged && !heightChangedBig) {
+        cachedVh = nextHeight;
         scheduleSync();
         return;
       }
@@ -162,22 +177,45 @@ export function Footer({
       syncReveal();
     };
 
+    const onVisibilityOrPageHide = () => {
+      if (document.hidden && rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!document.hidden) {
+        scheduleSync();
+      }
+    };
+
+    const onPageHide = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onFontsOrLoad = () => {
+      evaluateMode();
+      syncReveal();
+    };
+
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(() => {
         const nextWidth = window.innerWidth;
         const nextFooterHeight = footerEl.offsetHeight;
+        const nextCurtainBottom = curtainEl.offsetTop + curtainEl.offsetHeight;
         if (
           Math.abs(nextWidth - lastWinWidth) >= 2 ||
-          Math.abs(nextFooterHeight - lastFooterHeight) >= 12
+          Math.abs(nextFooterHeight - lastFooterHeight) >= 12 ||
+          Math.abs(nextCurtainBottom - curtainBottomDoc) >= 4
         ) {
           lastWinWidth = nextWidth;
-          lastFooterHeight = nextFooterHeight;
           evaluateMode();
           syncReveal();
         }
       });
       resizeObserver.observe(footerEl);
+      resizeObserver.observe(curtainEl);
     }
 
     evaluateMode();
@@ -185,12 +223,19 @@ export function Footer({
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("load", onFontsOrLoad, { passive: true });
+    window.addEventListener("pagehide", onPageHide, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityOrPageHide);
+    document.fonts?.ready.then(onFontsOrLoad);
     reducedQuery.addEventListener("change", onReducedChange);
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("load", onFontsOrLoad);
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibilityOrPageHide);
       reducedQuery.removeEventListener("change", onReducedChange);
       resizeObserver?.disconnect();
     };

@@ -1201,3 +1201,15 @@
     transition: none;
   }
 }
+
+:global(html[data-page-hidden="true"]) .megaTrack,
+:global(html[data-page-hidden="true"]) .ambientAura,
+:global(html[data-page-hidden="true"]) .legal::before {
+  animation-play-state: paused !important;
+}
+
+@media (min-width: 900px) {
+  .footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .megaTrack {
+    animation-play-state: paused;
+  }
+}

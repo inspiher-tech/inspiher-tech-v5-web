@@ -95,7 +95,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
     isRegistrationOpenRef.current = isRegistrationOpen;
   }, [isRegistrationOpen]);
 
-  const { startIntro, stopLenis, startLenis, scrollToHash, refreshTriggers } =
+  const { startIntro, scrollToHash, refreshTriggers } =
     useScrollChoreography();
   const scrollProgress = useScrollProgress(isMenuOpen);
   const welcomeAudio = useWelcomeAudio(HERO_DATA.speech, getAudioElement);
@@ -114,7 +114,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
     setMenuOpenState(open);
   }, []);
 
-  // Lock page scroll & Lenis when mobile drawer, legal overlay, or registration modal is open
+  // Lock page scroll when mobile drawer, legal overlay, or registration modal is open
   const isMobileMenuBlocking = isMenuOpen && isPortraitPhone;
   const isLegalOpen = activeLegalTab !== null;
   const shouldLockDocumentScroll =
@@ -129,12 +129,10 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       htmlEl.style.overflow = "hidden";
       bodyEl.style.overflow = "hidden";
       bodyEl.style.paddingRight = scrollbarGap > 0 ? `${scrollbarGap}px` : "";
-      stopLenis();
     } else {
       htmlEl.style.overflow = "";
       bodyEl.style.overflow = "";
       bodyEl.style.paddingRight = "";
-      startLenis();
     }
 
     return () => {
@@ -142,7 +140,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       bodyEl.style.overflow = "";
       bodyEl.style.paddingRight = "";
     };
-  }, [shouldLockDocumentScroll, stopLenis, startLenis]);
+  }, [shouldLockDocumentScroll]);
 
   const openRegistration = useCallback(() => {
     if (!isRegistrationOpenRef.current) {

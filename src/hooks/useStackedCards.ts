@@ -19,6 +19,11 @@ interface CachedCardState {
   isSticky: boolean;
   stickTop: number;
   height: number;
+  cardDocTop: number;
+  centerX: number;
+  nextDocTop: number;
+  nextStickTop: number;
+  sameColumn: boolean;
   targetProgress: number;
   visualProgress: number;
   lastDim: string;
@@ -82,6 +87,11 @@ export function useStackedCards(): void {
           isSticky: false,
           stickTop: 0,
           height: 1,
+          cardDocTop: 0,
+          centerX: 0,
+          nextDocTop: 0,
+          nextStickTop: 0,
+          sameColumn: false,
           targetProgress: 0,
           visualProgress: 0,
           lastDim: "",
@@ -91,10 +101,13 @@ export function useStackedCards(): void {
         group.cards.push(state);
       }
 
-      let lastScrollY = -1;
-      let dirty = true;
-      let settling = false;
+      const stateByEl = new Map<HTMLElement, CachedCardState>(
+        states.map((s) => [s.card, s])
+      );
+
       let rafId = 0;
+      let lastTs = 0;
+      let forceNext = false;
 
       const writeCardVisual = (
         state: CachedCardState,
@@ -128,25 +141,22 @@ export function useStackedCards(): void {
       };
 
       const readTargets = (forceAll: boolean): void => {
+        const sy = window.scrollY;
         for (const group of groups) {
           if (!forceAll && !group.isActive) continue;
 
           for (const state of group.cards) {
             let progress = 0;
 
-            if (state.isSticky && state.next) {
-              const cardRect = state.card.getBoundingClientRect();
-              const nextRect = state.next.getBoundingClientRect();
-              const cardCenterX = cardRect.left + cardRect.width * 0.5;
-              const nextCenterX = nextRect.left + nextRect.width * 0.5;
-
-              if (
-                nextRect.top > cardRect.top - 1 &&
-                Math.abs(cardCenterX - nextCenterX) < 8 &&
-                cardRect.top <= state.stickTop + 2
-              ) {
+            if (state.isSticky && state.next && state.sameColumn) {
+              const cardTop = Math.max(state.stickTop, state.cardDocTop - sy);
+              const nextTop = Math.max(
+                state.nextStickTop,
+                state.nextDocTop - sy
+              );
+              if (nextTop > cardTop - 1 && cardTop <= state.stickTop + 2) {
                 const range = Math.max(1, state.height * 0.8);
-                progress = clamp(1 - (nextRect.top - cardRect.top - 24) / range);
+                progress = clamp(1 - (nextTop - cardTop - 24) / range);
               }
             }
 
@@ -188,9 +198,39 @@ export function useStackedCards(): void {
         return needsMoreFrames;
       };
 
+      const stopLoop = () => {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastTs = 0;
+      };
+
+      const step = (ts: number) => {
+        rafId = 0;
+        if (document.hidden) return;
+        const dt = lastTs ? Math.min(50, ts - lastTs) : 16.67;
+        lastTs = ts;
+        const force = forceNext;
+        forceNext = false;
+        const needsMore = paint(force, reducedMotion, dt / 16.67);
+        if (needsMore) {
+          rafId = window.requestAnimationFrame(step);
+        } else {
+          lastTs = 0;
+        }
+      };
+
+      const wake = (force = false) => {
+        if (force) forceNext = true;
+        if (rafId || document.hidden) return;
+        rafId = window.requestAnimationFrame(step);
+      };
+
       const measure = () => {
         const portrait = portraitQuery.matches;
         const vh = window.innerHeight;
+        const sy = window.scrollY;
         const navEl = document.querySelector<HTMLElement>("nav[data-main-nav]");
         const navHeight = navEl ? navEl.offsetHeight : 0;
         const foot = portrait ? 88 : 16;
@@ -206,13 +246,31 @@ export function useStackedCards(): void {
           state.card.style.setProperty("--stick", `${state.stickTop}px`);
           state.isSticky =
             window.getComputedStyle(state.card).position === "sticky";
+          const rect = state.card.getBoundingClientRect();
+          state.cardDocTop = rect.top + sy;
+          state.centerX = rect.left + rect.width * 0.5;
         }
 
-        dirty = true;
-        lastScrollY = -1;
-        settling = paint(true, true, 1);
-        dirty = false;
-        lastScrollY = window.scrollY;
+        for (const state of states) {
+          if (state.next) {
+            const nextState = stateByEl.get(state.next);
+            if (nextState) {
+              state.nextDocTop = nextState.cardDocTop;
+              state.nextStickTop = nextState.stickTop;
+              state.sameColumn =
+                Math.abs(state.centerX - nextState.centerX) < 8;
+            } else {
+              state.sameColumn = false;
+            }
+          } else {
+            state.sameColumn = false;
+          }
+        }
+
+        const needsMore = paint(true, true, 1);
+        if (needsMore) {
+          wake();
+        }
       };
 
       let observer: IntersectionObserver | null = null;
@@ -228,7 +286,7 @@ export function useStackedCards(): void {
               const wasActive = group.isActive;
               group.isActive = entry.isIntersecting;
               if (group.isActive && !wasActive) {
-                dirty = true;
+                wake(true);
               } else if (!group.isActive && wasActive) {
                 for (const state of group.cards) {
                   state.targetProgress = 0;
@@ -245,32 +303,18 @@ export function useStackedCards(): void {
         }
       }
 
-      const onTick = (_time: number, deltaTimeMs: number) => {
-        const sy = window.scrollY;
-        if (!dirty && !settling && sy === lastScrollY) return;
-        const force = dirty;
-        dirty = false;
-        lastScrollY = sy;
-        const deltaRatio = (deltaTimeMs || 16.67) / 16.67;
-        settling = paint(force, false, deltaRatio);
+      const onScroll = () => {
+        wake();
       };
-
-      const scheduleFallbackPaint = () => {
-        if (!rafId) {
-          rafId = window.requestAnimationFrame(() => {
-            rafId = 0;
-            paint(false, true, 1);
-          });
-        }
+      const onVisibilityChange = () => {
+        if (document.hidden) stopLoop();
+        else wake(true);
       };
+      const onPageHide = () => stopLoop();
 
-      if (reducedMotion) {
-        window.addEventListener("scroll", scheduleFallbackPaint, {
-          passive: true,
-        });
-      } else {
-        gsap.ticker.add(onTick);
-      }
+      window.addEventListener("scroll", onScroll, { passive: true });
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      window.addEventListener("pagehide", onPageHide, { passive: true });
 
       ScrollTrigger.addEventListener("refresh", measure);
       window.addEventListener("resize", measure, { passive: true });
@@ -281,7 +325,7 @@ export function useStackedCards(): void {
         resizeObserver = new ResizeObserver((entries) => {
           const changed = entries.some((entry) => {
             const el = entry.target as HTMLElement;
-            const state = states.find((s) => s.card === el);
+            const state = stateByEl.get(el);
             return !state || Math.abs(el.offsetHeight - state.height) > 1;
           });
           if (changed) {
@@ -295,14 +339,10 @@ export function useStackedCards(): void {
       measure();
 
       cleanupActive = () => {
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-        }
-        if (reducedMotion) {
-          window.removeEventListener("scroll", scheduleFallbackPaint);
-        } else {
-          gsap.ticker.remove(onTick);
-        }
+        stopLoop();
+        window.removeEventListener("scroll", onScroll);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        window.removeEventListener("pagehide", onPageHide);
         ScrollTrigger.removeEventListener("refresh", measure);
         window.removeEventListener("resize", measure);
         portraitQuery.removeEventListener("change", measure);

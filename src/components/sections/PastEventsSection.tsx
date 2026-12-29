@@ -50,10 +50,12 @@ function getSlideSlot(
 
 function PastEventVisual({
   item,
+  index,
   failed,
   onError,
 }: {
   item: ResolvedPastEventItem;
+  index: number;
   failed: boolean;
   onError: () => void;
 }) {
@@ -67,7 +69,7 @@ function PastEventVisual({
           style={
             item.objectPosition ? { objectPosition: item.objectPosition } : undefined
           }
-          loading="eager"
+          loading={index <= 1 ? "eager" : "lazy"}
           decoding="async"
           draggable={false}
           onError={onError}
@@ -105,6 +107,8 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
   const elapsedMsRef = useRef(0);
   const lastTickRef = useRef(0);
   const resumeTimerRef = useRef<number | null>(null);
+  const syncLoopRef = useRef<() => void>(() => {});
+  const reducedMotionRef = useRef(false);
 
   const dragStartXRef = useRef<number | null>(null);
   const dragStartYRef = useRef<number | null>(null);
@@ -179,6 +183,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
       dragAxisRef.current = "none";
       if (event.pointerType !== "mouse") {
         isInteractingRef.current = true;
+        syncLoopRef.current();
       }
     },
     [clearResumeTimer]
@@ -222,10 +227,12 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
           resumeTimerRef.current = null;
           isInteractingRef.current = false;
           lastTickRef.current = performance.now();
+          syncLoopRef.current();
         }, RESUME_AFTER_TOUCH_MS);
       } else {
         isInteractingRef.current = false;
         lastTickRef.current = performance.now();
+        syncLoopRef.current();
       }
     },
     [clearResumeTimer, goNext, goPrev]
@@ -235,6 +242,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     (event: ReactPointerEvent<HTMLDivElement>) => {
       if (event.pointerType === "mouse") {
         isHoveredRef.current = true;
+        syncLoopRef.current();
       }
     },
     []
@@ -245,6 +253,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
       if (event.pointerType === "mouse") {
         isHoveredRef.current = false;
         lastTickRef.current = performance.now();
+        syncLoopRef.current();
       }
     },
     []
@@ -261,14 +270,17 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
         clearResumeTimer();
         if (opening) {
           isInteractingRef.current = true;
+          syncLoopRef.current();
           resumeTimerRef.current = window.setTimeout(() => {
             resumeTimerRef.current = null;
             isInteractingRef.current = false;
             lastTickRef.current = performance.now();
+            syncLoopRef.current();
           }, TAG_READ_PAUSE_MS);
         } else {
           isInteractingRef.current = false;
           lastTickRef.current = performance.now();
+          syncLoopRef.current();
         }
         return opening ? itemId : null;
       });
@@ -282,6 +294,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     if (!sec) return;
     if (typeof IntersectionObserver === "undefined") {
       isInViewRef.current = true;
+      syncLoopRef.current();
       return;
     }
     const observer = new IntersectionObserver(
@@ -292,6 +305,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
         if (entry.isIntersecting) {
           lastTickRef.current = performance.now();
         }
+        syncLoopRef.current();
       },
       { threshold: 0.1 }
     );
@@ -302,51 +316,100 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
   // Reset visual fill right after activeIndex changes
   useEffect(() => {
     if (activeFillRef.current) {
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      activeFillRef.current.style.transform = reduced ? "scaleX(1)" : "scaleX(0)";
+      activeFillRef.current.style.transform = reducedMotionRef.current
+        ? "scaleX(1)"
+        : "scaleX(0)";
     }
   }, [activeIndex]);
 
-  // Single 60fps progress loop: freezes cleanly on direct card hover or touch gesture
+  // On-demand 60fps progress loop: cancels rAF completely when offscreen, hovered, hidden, or paused
   useEffect(() => {
     if (total <= 1) return;
     const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (reducedQuery.matches) return;
+    reducedMotionRef.current = reducedQuery.matches;
 
     let rafId = 0;
-    lastTickRef.current = performance.now();
+    let disposed = false;
 
-    const tick = (now: number) => {
-      const dt = Math.min(Math.max(0, now - lastTickRef.current), 64);
-      lastTickRef.current = now;
+    const shouldRun = () =>
+      !disposed &&
+      isInViewRef.current &&
+      !isHoveredRef.current &&
+      !isInteractingRef.current &&
+      !document.hidden &&
+      !reducedMotionRef.current;
 
-      if (
-        isInViewRef.current &&
-        !isHoveredRef.current &&
-        !isInteractingRef.current &&
-        !document.hidden &&
-        !reducedQuery.matches
-      ) {
-        elapsedMsRef.current += dt;
-        const progress = Math.min(1, elapsedMsRef.current / SLIDE_DURATION_MS);
-
-        if (activeFillRef.current) {
-          activeFillRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
-        }
-
-        if (elapsedMsRef.current >= SLIDE_DURATION_MS) {
-          elapsedMsRef.current = 0;
-          setDirection(1);
-          setRevealedSlideId(null);
-          setActiveIndex((prev) => (prev + 1) % total);
-        }
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
       }
-
-      rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const tick = (now: number) => {
+      rafId = 0;
+      if (!shouldRun()) return;
+
+      const dt = Math.min(Math.max(0, now - lastTickRef.current), 64);
+      lastTickRef.current = now;
+      elapsedMsRef.current += dt;
+      const progress = Math.min(1, elapsedMsRef.current / SLIDE_DURATION_MS);
+
+      if (activeFillRef.current) {
+        activeFillRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
+      }
+
+      if (elapsedMsRef.current >= SLIDE_DURATION_MS) {
+        elapsedMsRef.current = 0;
+        setDirection(1);
+        setRevealedSlideId(null);
+        setActiveIndex((prev) => (prev + 1) % total);
+      }
+
+      if (shouldRun()) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const syncLoop = () => {
+      if (shouldRun()) {
+        if (!rafId) {
+          lastTickRef.current = performance.now();
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } else {
+        stopLoop();
+      }
+    };
+
+    syncLoopRef.current = syncLoop;
+    syncLoop();
+
+    const onVisibilityChange = () => syncLoop();
+    const onPageHide = () => stopLoop();
+    const onPageShow = () => syncLoop();
+    const onReducedChange = () => {
+      reducedMotionRef.current = reducedQuery.matches;
+      if (reducedMotionRef.current && activeFillRef.current) {
+        activeFillRef.current.style.transform = "scaleX(1)";
+      }
+      syncLoop();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide, { passive: true });
+    window.addEventListener("pageshow", onPageShow, { passive: true });
+    reducedQuery.addEventListener("change", onReducedChange);
+
+    return () => {
+      disposed = true;
+      stopLoop();
+      syncLoopRef.current = () => {};
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      reducedQuery.removeEventListener("change", onReducedChange);
+    };
   }, [total]);
 
   useEffect(() => () => clearResumeTimer(), [clearResumeTimer]);
@@ -420,6 +483,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
                   <figure className={styles.card}>
                     <PastEventVisual
                       item={item}
+                      index={idx}
                       failed={failedIds.has(item.id)}
                       onError={() => markFailed(item.id)}
                     />
