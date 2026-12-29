@@ -317,10 +317,10 @@
 
 /* Exact baseline match with first link under CONNECT */
 .address {
-  font: 400 clamp(0.76rem, 3.2vw, 0.9rem) / 1.45 var(--body);
-  letter-spacing: -0.01em;
+  font: 400 clamp(0.65rem, 2.7vw, 0.76rem) / 1.48 var(--body);
+  letter-spacing: -0.016em;
   color: rgba(242, 232, 255, 0.9);
-  text-wrap: pretty;
+  white-space: nowrap;
 }
 
 .dateMeta {
@@ -391,7 +391,7 @@
   }
 
   .address {
-    font-size: 0.78rem;
+    font-size: 0.65rem;
     line-height: 1.44;
   }
 
@@ -503,8 +503,8 @@
   }
 
   .address {
-    font-size: clamp(0.84rem, 3.5vw, 0.96rem);
-    line-height: 1.52;
+    font-size: clamp(0.68rem, 2.75vw, 0.8rem);
+    line-height: 1.5;
   }
 
   .dateMeta {
@@ -544,7 +544,7 @@
   }
 
   .address {
-    font-size: 0.92rem;
+    font-size: 0.82rem;
   }
 
   .dateMeta {
@@ -638,8 +638,8 @@
   }
 
   .address {
-    font-size: clamp(0.9rem, 0.78rem + 0.2vw, 1.06rem);
-    line-height: 1.5;
+    font-size: clamp(0.8rem, 0.7rem + 0.16vw, 0.92rem);
+    line-height: 1.52;
   }
 
   .dateMeta {
