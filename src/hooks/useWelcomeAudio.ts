@@ -187,6 +187,9 @@ export function useWelcomeAudio(
     syncDock(true);
 
     audio.play().catch(() => {
+      setIsSpeaking(false);
+      setIsDocked(false);
+      document.documentElement.classList.remove("speaking");
       setErrorMessage("Audio could not start on this device.");
     });
   }, [getAudioElement, stopSpeak, syncDock]);
@@ -273,6 +276,7 @@ export function useWelcomeAudio(
 
     const onEnded = () => stopSpeak();
     const onPlaying = () => {
+      computeAndCommit();
       if (rafRef.current) {
         window.cancelAnimationFrame(rafRef.current);
       }
@@ -349,7 +353,7 @@ export function useWelcomeAudio(
   const sampleMouth = useCallback((): readonly [number, number] => {
     const out = mouthOutRef.current;
     const audio = getAudioElement();
-    if (!audio || audio.paused) {
+    if (!audio || audio.paused || audio.ended) {
       out[0] = 0;
       out[1] = 0;
       return out;
@@ -368,7 +372,7 @@ export function useWelcomeAudio(
 
   const isAudioPlaying = useCallback((): boolean => {
     const audio = getAudioElement();
-    return Boolean(audio && !audio.paused);
+    return Boolean(audio && !audio.paused && !audio.ended);
   }, [getAudioElement]);
 
   const getVoiceCueState = useCallback(
