@@ -74,8 +74,8 @@ export function TeamRail({ ariaLabel, members }: TeamRailProps) {
             src={member.avatarSrc}
             alt={member.avatarAlt}
           />
-          <p className={styles.roleHeading}>{member.role}</p>
           <h3 className={styles.memberName}>{member.assignee}</h3>
+          <p className={styles.roleHeading}>{member.role}</p>
           <small className={styles.orgLine}>{member.organization}</small>
           {(member.phone || member.email) && (
             <div className={styles.memberLinks}>

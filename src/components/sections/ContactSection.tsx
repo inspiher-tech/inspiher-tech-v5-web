@@ -27,9 +27,10 @@ function ContactIcon({ icon }: { icon: ContactCard["icon"] }) {
 export function ContactSection({ data }: ContactSectionProps) {
   return (
     <section className="sec alt" id={data.id}>
-      <div className="eyebrow wrap">
+      <div className="eyebrow centered wrap">
+        <i aria-hidden="true" />
         <b>{data.badge}</b>
-        <i />
+        <i aria-hidden="true" />
         <span>{data.eyebrowMeta}</span>
       </div>
       <div className="wrap content">
@@ -40,7 +41,7 @@ export function ContactSection({ data }: ContactSectionProps) {
           </p>
         </div>
 
-        <h3 style={{ marginBottom: 22 }}>{data.orgHeading}</h3>
+        <h3 className={styles.orghead}>{data.orgHeading}</h3>
 
         <div className={styles.info}>
           {data.contactCards.map((card) => (

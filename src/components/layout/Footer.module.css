@@ -4,12 +4,17 @@
   bottom: 0;
   left: 0;
   width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100svh;
+  min-height: 100svh;
+  max-height: 100svh;
   z-index: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+  contain: layout paint style;
   padding: calc(var(--nav) + env(safe-area-inset-top) + clamp(24px, 4.8svh, 58px))
     0
     calc(18px + env(safe-area-inset-bottom));
@@ -17,11 +22,19 @@
   color: var(--soft);
 }
 
-/* Curtain-reveal visibility & pointer-events states */
+/* Curtain-reveal visibility & pointer-events states.
+   Keep dormant footer composited behind the opaque page curtain so iOS Safari
+   never evicts or delays painting the marquee texture when revealed. */
 .footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] {
-  visibility: hidden;
+  visibility: visible;
   pointer-events: none;
-  opacity: 0;
+  opacity: 1;
+}
+
+.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientDome,
+.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientAura {
+  visibility: hidden;
+  animation-play-state: paused;
 }
 
 .footer[data-curtain-mode="sticky"][data-curtain-state="armed"],
@@ -90,6 +103,39 @@
       transparent 74%
     );
   opacity: calc(0.45 + var(--reveal, 1) * 0.55);
+}
+
+.ambientAura {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -14%;
+  height: 48%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    46% 68% at 50% 82%,
+    rgba(156, 76, 255, 0.16) 0%,
+    rgba(196, 82, 255, 0.07) 34%,
+    rgba(82, 28, 172, 0.025) 60%,
+    transparent 80%
+  );
+  will-change: transform, opacity;
+  animation: footerFloorDrift 16s ease-in-out infinite alternate;
+}
+
+@keyframes footerFloorDrift {
+  0% {
+    transform: translate3d(-11%, 0, 0);
+    opacity: 0.58;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(11%, 0, 0);
+    opacity: 0.58;
+  }
 }
 
 .subtleGrid {
@@ -745,6 +791,14 @@
   align-items: flex-start;
   flex: none;
   gap: clamp(4px, 0.55vw, 12px);
+  transform: translateZ(0);
+}
+
+/* Keep mobile marquee track compact so WebKit/iOS Safari stays under its 4096px GPU texture tile limit */
+@media (max-width: 899px) {
+  .megaSecondary {
+    display: none;
+  }
 }
 
 .megaWordmark {
@@ -812,6 +866,79 @@
     height: 16px;
     margin-top: 2px;
     font-size: 0.54rem;
+  }
+}
+
+@media (max-width: 899px) and (max-height: 620px) {
+  .footer {
+    padding: calc(var(--nav) + env(safe-area-inset-top) + 12px)
+      0
+      calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .upperStage {
+    padding-block: 4px;
+  }
+
+  .upperGrid {
+    gap: 14px;
+  }
+
+  .statement {
+    font-size: 0.88rem;
+    line-height: 1.42;
+  }
+
+  .emailLink {
+    margin-top: 8px;
+    font-size: 0.88rem;
+  }
+
+  .organizerLogo {
+    margin-top: 10px;
+    height: 22px;
+  }
+
+  .metaCols {
+    padding-top: 12px;
+    row-gap: 14px;
+  }
+
+  .colLabel {
+    margin-bottom: 7px;
+  }
+
+  .linkList {
+    gap: 6px;
+  }
+
+  .address {
+    font-size: 0.72rem;
+    line-height: 1.38;
+  }
+
+  .dateMeta,
+  .topLink {
+    margin-top: 7px;
+  }
+
+  .bottomStage {
+    padding-top: 6px;
+  }
+
+  .megaViewport {
+    padding-top: 4px;
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+  }
+
+  .megaWordmark {
+    font-size: 3.1rem;
+  }
+
+  .legal {
+    padding-top: 8px;
+    gap: 4px 14px;
   }
 }
 
@@ -1014,6 +1141,13 @@
 
   .ambientDome {
     opacity: 1 !important;
+  }
+
+  .ambientAura {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0.6;
+    will-change: auto;
   }
 
   .megaViewport {

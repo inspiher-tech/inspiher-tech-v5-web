@@ -97,7 +97,7 @@ export function Footer({
         setStaticInteractive();
         return;
       }
-      const fitsViewport = footerEl.offsetHeight <= window.innerHeight + 4;
+      const fitsViewport = footerEl.offsetHeight <= window.innerHeight + 8;
       isStickyMode = fitsViewport;
       if (!fitsViewport) {
         setStaticInteractive();
@@ -207,6 +207,7 @@ export function Footer({
     >
       <i className={styles.fline} aria-hidden="true" />
       <div className={styles.ambientDome} aria-hidden="true" />
+      <div className={styles.ambientAura} aria-hidden="true" />
       <div className={styles.subtleGrid} aria-hidden="true" />
 
       <div className={styles.footerInner}>
@@ -291,13 +292,13 @@ export function Footer({
                   <span className={styles.megaReg}>R</span>
                 </span>
                 <span className={styles.megaDot}>·</span>
-                <span className={styles.megaItem}>
+                <span className={`${styles.megaItem} ${styles.megaSecondary}`}>
                   <span className={styles.megaWordmark}>
                     {megaWordmark}&#123;Tech&#125;
                   </span>
                   <span className={styles.megaReg}>R</span>
                 </span>
-                <span className={styles.megaDot}>·</span>
+                <span className={`${styles.megaDot} ${styles.megaSecondary}`}>·</span>
               </div>
               <div className={styles.megaGroup} data-mega-clone>
                 <span className={styles.megaItem}>
@@ -307,13 +308,13 @@ export function Footer({
                   <span className={styles.megaReg}>R</span>
                 </span>
                 <span className={styles.megaDot}>·</span>
-                <span className={styles.megaItem}>
+                <span className={`${styles.megaItem} ${styles.megaSecondary}`}>
                   <span className={styles.megaWordmark}>
                     {megaWordmark}&#123;Tech&#125;
                   </span>
                   <span className={styles.megaReg}>R</span>
                 </span>
-                <span className={styles.megaDot}>·</span>
+                <span className={`${styles.megaDot} ${styles.megaSecondary}`}>·</span>
               </div>
             </div>
           </div>

@@ -455,7 +455,7 @@ export function buildVoiceNarrationCues(
       id: "cue-04",
       startSec: 10.95,
       endSec: 15.31,
-      text: "It's organised by the IEEE Women in Engineering group of SLTC.",
+      text: "It's organized by the IEEE Women in Engineering group of SLTC.",
       emphasis: "host",
     },
     {

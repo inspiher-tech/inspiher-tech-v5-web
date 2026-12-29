@@ -13,7 +13,8 @@ export const ABOUT_LEAD_RULES: readonly EmphasisRule[] = [
   },
   { phrase: "“Agentic AI for Sustainability”", tone: "accent" },
   { phrase: "Finalist teams", tone: "strong" },
-  { phrase: "competition tasks and online quizzes", tone: "em" },
+  { phrase: "selected", tone: "strong" },
+  { phrase: "competition tasks and online quizzes", tone: "strong" },
 ];
 
 export const ABOUT_FOCUS_RULES: readonly EmphasisRule[] = [
