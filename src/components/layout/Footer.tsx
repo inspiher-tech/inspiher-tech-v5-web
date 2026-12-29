@@ -57,6 +57,7 @@ export function Footer({
 
   const { isOverlayBlockingContent } = useSiteExperience();
   const footerRef = useRef<HTMLElement | null>(null);
+  const auraRef = useRef<HTMLDivElement | null>(null);
   const { main: copyMain, org: copyOrg } = splitCopyright(copyright);
   const formattedDescription = description
     .replace(/\bIEEE WIE\b/g, "IEEE\u00a0WIE")
@@ -97,7 +98,7 @@ export function Footer({
         setStaticInteractive();
         return;
       }
-      const fitsViewport = footerEl.offsetHeight <= window.innerHeight + 4;
+      const fitsViewport = footerEl.offsetHeight <= window.innerHeight + 8;
       isStickyMode = fitsViewport;
       if (!fitsViewport) {
         setStaticInteractive();
@@ -196,6 +197,142 @@ export function Footer({
     };
   }, []);
 
+  useEffect(() => {
+    const footerEl = footerRef.current;
+    const auraEl = auraRef.current;
+    if (!footerEl || !auraEl) return;
+
+    const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedQuery.matches) return;
+
+    let cachedRect = footerEl.getBoundingClientRect();
+    let homeX = cachedRect.width * 0.5;
+    let homeY = cachedRect.height * 0.74;
+    let curX = homeX;
+    let curY = homeY;
+    let targetX = homeX;
+    let targetY = homeY;
+    let curOpacity = 0.55;
+    let targetOpacity = 0.55;
+    let rafId = 0;
+
+    const refreshRect = () => {
+      cachedRect = footerEl.getBoundingClientRect();
+      homeX = cachedRect.width * 0.5;
+      homeY = cachedRect.height * 0.74;
+    };
+
+    const applyTransform = () => {
+      auraEl.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      auraEl.style.opacity = curOpacity.toFixed(3);
+    };
+
+    const step = () => {
+      curX += (targetX - curX) * 0.065;
+      curY += (targetY - curY) * 0.065;
+      curOpacity += (targetOpacity - curOpacity) * 0.06;
+      applyTransform();
+
+      const dist = Math.hypot(targetX - curX, targetY - curY);
+      const opDiff = Math.abs(targetOpacity - curOpacity);
+      if (dist < 0.35 && opDiff < 0.005) {
+        curX = targetX;
+        curY = targetY;
+        curOpacity = targetOpacity;
+        applyTransform();
+        rafId = 0;
+        return;
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    const wake = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(step);
+      }
+    };
+
+    const setTargetFromClient = (clientX: number, clientY: number) => {
+      if (!cachedRect.width || !cachedRect.height) refreshRect();
+      targetX = Math.max(0, Math.min(cachedRect.width, clientX - cachedRect.left));
+      targetY = Math.max(0, Math.min(cachedRect.height, clientY - cachedRect.top));
+      targetOpacity = 1;
+      wake();
+    };
+
+    const driftHome = () => {
+      targetX = homeX;
+      targetY = homeY;
+      targetOpacity = 0.55;
+      wake();
+    };
+
+    const onPointerEnter = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      refreshRect();
+      setTargetFromClient(event.clientX, event.clientY);
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      setTargetFromClient(event.clientX, event.clientY);
+    };
+
+    const onPointerLeave = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      driftHome();
+    };
+
+    const onTouchStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!touch) return;
+      refreshRect();
+      setTargetFromClient(touch.clientX, touch.clientY);
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!touch) return;
+      setTargetFromClient(touch.clientX, touch.clientY);
+    };
+
+    const onTouchEnd = () => {
+      driftHome();
+    };
+
+    const onResize = () => {
+      refreshRect();
+      if (targetOpacity <= 0.6) {
+        targetX = homeX;
+        targetY = homeY;
+        wake();
+      }
+    };
+
+    applyTransform();
+
+    footerEl.addEventListener("pointerenter", onPointerEnter, { passive: true });
+    footerEl.addEventListener("pointermove", onPointerMove, { passive: true });
+    footerEl.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    footerEl.addEventListener("touchstart", onTouchStart, { passive: true });
+    footerEl.addEventListener("touchmove", onTouchMove, { passive: true });
+    footerEl.addEventListener("touchend", onTouchEnd, { passive: true });
+    footerEl.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      footerEl.removeEventListener("pointerenter", onPointerEnter);
+      footerEl.removeEventListener("pointermove", onPointerMove);
+      footerEl.removeEventListener("pointerleave", onPointerLeave);
+      footerEl.removeEventListener("touchstart", onTouchStart);
+      footerEl.removeEventListener("touchmove", onTouchMove);
+      footerEl.removeEventListener("touchend", onTouchEnd);
+      footerEl.removeEventListener("touchcancel", onTouchEnd);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
   return (
     <footer
       ref={footerRef}
@@ -207,6 +344,7 @@ export function Footer({
     >
       <i className={styles.fline} aria-hidden="true" />
       <div className={styles.ambientDome} aria-hidden="true" />
+      <div ref={auraRef} className={styles.ambientAura} aria-hidden="true" />
       <div className={styles.subtleGrid} aria-hidden="true" />
 
       <div className={styles.footerInner}>
@@ -291,13 +429,13 @@ export function Footer({
                   <span className={styles.megaReg}>R</span>
                 </span>
                 <span className={styles.megaDot}>·</span>
-                <span className={styles.megaItem}>
+                <span className={`${styles.megaItem} ${styles.megaSecondary}`}>
                   <span className={styles.megaWordmark}>
                     {megaWordmark}&#123;Tech&#125;
                   </span>
                   <span className={styles.megaReg}>R</span>
                 </span>
-                <span className={styles.megaDot}>·</span>
+                <span className={`${styles.megaDot} ${styles.megaSecondary}`}>·</span>
               </div>
               <div className={styles.megaGroup} data-mega-clone>
                 <span className={styles.megaItem}>
@@ -307,13 +445,13 @@ export function Footer({
                   <span className={styles.megaReg}>R</span>
                 </span>
                 <span className={styles.megaDot}>·</span>
-                <span className={styles.megaItem}>
+                <span className={`${styles.megaItem} ${styles.megaSecondary}`}>
                   <span className={styles.megaWordmark}>
                     {megaWordmark}&#123;Tech&#125;
                   </span>
                   <span className={styles.megaReg}>R</span>
                 </span>
-                <span className={styles.megaDot}>·</span>
+                <span className={`${styles.megaDot} ${styles.megaSecondary}`}>·</span>
               </div>
             </div>
           </div>

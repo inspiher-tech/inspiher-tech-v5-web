@@ -4,12 +4,17 @@
   bottom: 0;
   left: 0;
   width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100svh;
+  min-height: 100svh;
+  max-height: 100svh;
   z-index: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+  contain: layout paint style;
   padding: calc(var(--nav) + env(safe-area-inset-top) + clamp(24px, 4.8svh, 58px))
     0
     calc(18px + env(safe-area-inset-bottom));
@@ -17,11 +22,13 @@
   color: var(--soft);
 }
 
-/* Curtain-reveal visibility & pointer-events states */
+/* Curtain-reveal visibility & pointer-events states.
+   Keep dormant footer composited behind the opaque page curtain so iOS Safari
+   never evicts or delays painting the marquee texture when revealed. */
 .footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] {
-  visibility: hidden;
+  visibility: visible;
   pointer-events: none;
-  opacity: 0;
+  opacity: 1;
 }
 
 .footer[data-curtain-mode="sticky"][data-curtain-state="armed"],
@@ -90,6 +97,28 @@
       transparent 74%
     );
   opacity: calc(0.45 + var(--reveal, 1) * 0.55);
+}
+
+.ambientAura {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: clamp(340px, 52vw, 720px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0.55;
+  transform: translate3d(50vw, 74svh, 0) translate(-50%, -50%);
+  will-change: transform, opacity;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(218, 92, 255, 0.34) 0%,
+    rgba(146, 74, 255, 0.2) 26%,
+    rgba(98, 38, 214, 0.09) 52%,
+    rgba(52, 16, 118, 0.025) 70%,
+    transparent 82%
+  );
 }
 
 .subtleGrid {
@@ -745,6 +774,14 @@
   align-items: flex-start;
   flex: none;
   gap: clamp(4px, 0.55vw, 12px);
+  transform: translateZ(0);
+}
+
+/* Keep mobile marquee track compact so WebKit/iOS Safari stays under its 4096px GPU texture tile limit */
+@media (max-width: 899px) {
+  .megaSecondary {
+    display: none;
+  }
 }
 
 .megaWordmark {
@@ -812,6 +849,79 @@
     height: 16px;
     margin-top: 2px;
     font-size: 0.54rem;
+  }
+}
+
+@media (max-width: 899px) and (max-height: 620px) {
+  .footer {
+    padding: calc(var(--nav) + env(safe-area-inset-top) + 12px)
+      0
+      calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .upperStage {
+    padding-block: 4px;
+  }
+
+  .upperGrid {
+    gap: 14px;
+  }
+
+  .statement {
+    font-size: 0.88rem;
+    line-height: 1.42;
+  }
+
+  .emailLink {
+    margin-top: 8px;
+    font-size: 0.88rem;
+  }
+
+  .organizerLogo {
+    margin-top: 10px;
+    height: 22px;
+  }
+
+  .metaCols {
+    padding-top: 12px;
+    row-gap: 14px;
+  }
+
+  .colLabel {
+    margin-bottom: 7px;
+  }
+
+  .linkList {
+    gap: 6px;
+  }
+
+  .address {
+    font-size: 0.72rem;
+    line-height: 1.38;
+  }
+
+  .dateMeta,
+  .topLink {
+    margin-top: 7px;
+  }
+
+  .bottomStage {
+    padding-top: 6px;
+  }
+
+  .megaViewport {
+    padding-top: 4px;
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+  }
+
+  .megaWordmark {
+    font-size: 3.1rem;
+  }
+
+  .legal {
+    padding-top: 8px;
+    gap: 4px 14px;
   }
 }
 
@@ -1014,6 +1124,12 @@
 
   .ambientDome {
     opacity: 1 !important;
+  }
+
+  .ambientAura {
+    will-change: auto;
+    opacity: 0.45;
+    transform: translate3d(50vw, 74svh, 0) translate(-50%, -50%);
   }
 
   .megaViewport {
