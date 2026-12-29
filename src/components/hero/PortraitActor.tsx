@@ -119,7 +119,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       return;
     }
 
-    const maxAnisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const supportsNpotMipmaps = renderer.capabilities.isWebGL2;
 
     const root = document.documentElement;
@@ -200,6 +200,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let slowStreak = 0;
     let fastStreak = 0;
     let lastScaleChangeAt = 0;
+    let wakeGraceUntil = performance.now() + 2000;
     let isBlinkingUntil = 0;
     let heroInView = true;
     let soloInView = false;
@@ -207,7 +208,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     const getMinDprFloor = () => {
       const deviceDpr = Math.max(1, window.devicePixelRatio || 1);
       return isTouchOrMobile
-        ? Math.min(deviceDpr, 1.25)
+        ? Math.min(deviceDpr, 1.35)
         : Math.min(deviceDpr, 1.5);
     };
 
@@ -219,11 +220,12 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     const configurePortraitTexture = (tex: THREE.Texture) => {
       tex.magFilter = THREE.LinearFilter;
-      if (supportsNpotMipmaps) {
+      if (!isTouchOrMobile && supportsNpotMipmaps) {
         tex.generateMipmaps = true;
         tex.minFilter = THREE.LinearMipmapLinearFilter;
         tex.anisotropy = maxAnisotropy;
       } else {
+        // Mobile chest texture renders near 1:1 native texel ratio; mip-1 softens eyes and circuits.
         tex.generateMipmaps = false;
         tex.minFilter = THREE.LinearFilter;
       }
@@ -333,15 +335,15 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       const minDprFloor = getMinDprFloor();
       const maxDpr = isTouchOrMobile
         ? isLowTierMobile
-          ? 1.5
-          : 1.75
+          ? 1.6
+          : 1.85
         : cores >= 6
           ? 2
           : 1.75;
       const maxPixels = isTouchOrMobile
         ? isLowTierMobile
-          ? 2.6e6
-          : 3.4e6
+          ? 2.8e6
+          : 3.6e6
         : 6.5e6;
       baseDpr = Math.max(
         minDprFloor,
@@ -380,7 +382,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       lastOpacity = "";
       lastVisibility = "";
       needsPaint = true;
-      aw = 0;
     };
 
     const place = () => {
@@ -494,13 +495,21 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       );
 
       const cross = Math.sin(Math.PI * t2);
-      const nextOpacity = (1 - 0.93 * Math.pow(cross, 0.6)).toFixed(4);
       const end = m.roadTop + m.roadHeight - sy;
       const y = Math.min(vh, end) - h + h * 0.3 * cross;
       const x = cx - w / 2;
 
-      fit(w0, h0);
       seen = sy < 120 || (y < vh && y + h > 0);
+      if (!seen) {
+        if (lastVisibility !== "hidden") {
+          lastVisibility = "hidden";
+          actor.style.visibility = "hidden";
+        }
+        return;
+      }
+
+      const nextOpacity = (1 - 0.93 * Math.pow(cross, 0.6)).toFixed(4);
+      fit(w0, h0);
       actorBoxLeft = x;
       actorBoxTop = y;
       actorBoxWidth = w;
@@ -511,20 +520,17 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         actor.style.opacity = nextOpacity;
       }
 
-      const nextVisibility = seen ? "visible" : "hidden";
-      if (nextVisibility !== lastVisibility) {
-        lastVisibility = nextVisibility;
-        actor.style.visibility = nextVisibility;
+      if (lastVisibility !== "visible") {
+        lastVisibility = "visible";
+        actor.style.visibility = "visible";
       }
 
-      if (seen) {
-        const nextTransform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(
-          w / Math.max(1, w0)
-        ).toFixed(5)})`;
-        if (nextTransform !== lastTransform) {
-          lastTransform = nextTransform;
-          actor.style.transform = nextTransform;
-        }
+      const nextTransform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(
+        w / Math.max(1, w0)
+      ).toFixed(5)})`;
+      if (nextTransform !== lastTransform) {
+        lastTransform = nextTransform;
+        actor.style.transform = nextTransform;
       }
     };
 
@@ -612,9 +618,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (!mesh || disposed || contextLost || pageSuspended || document.hidden) {
         return;
       }
-      if (wideQuery.matches) {
-        place();
-      }
+      // Uses only cached metrics & window.scrollY; re-attaches WebGL on frame 1 when returning to Hero.
+      place();
       if (isTouchOrMobile && !isAudioPlayingRef.current() && !isSpeakingRef.current) {
         if (scrollWakeTimer !== null) {
           window.clearTimeout(scrollWakeTimer);
@@ -751,6 +756,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       }
       if (!loopRafId) {
         lastFrameAt = 0;
+        wakeGraceUntil = performance.now() + 2000;
         loopRafId = window.requestAnimationFrame(frame);
       }
     }
@@ -827,20 +833,25 @@ export function PortraitActor({ assets }: PortraitActorProps) {
           lastScaleChangeAt = now;
           applyPerfScale(1);
         }
-      } else if (lastFrameAt > 0 && !isQuietDesktopIdle && !isScrollingNow) {
+      } else if (
+        lastFrameAt > 0 &&
+        !isQuietDesktopIdle &&
+        !isScrollingNow &&
+        now > wakeGraceUntil
+      ) {
         const dt = now - lastFrameAt;
         if (dt > 4 && dt < 140) {
           const overrun = Math.max(0, dt - targetInterval);
           emaOverrun = emaOverrun * 0.88 + overrun * 0.12;
-          const cooldownElapsed = now - lastScaleChangeAt >= 2500;
-          if (emaOverrun > 18) {
+          const cooldownElapsed = now - lastScaleChangeAt >= 3500;
+          if (emaOverrun > 22) {
             slowStreak += 1;
             fastStreak = 0;
-            if (slowStreak >= 24 && cooldownElapsed) {
+            if (slowStreak >= 30 && cooldownElapsed) {
               slowStreak = 0;
-              if (perfScale > 0.82) {
+              if (perfScale > 0.88) {
                 lastScaleChangeAt = now;
-                applyPerfScale(perfScale > 0.92 ? 0.9 : 0.82);
+                applyPerfScale(0.88);
               }
             }
           } else if (emaOverrun < 5) {
@@ -850,7 +861,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
               fastStreak = 0;
               if (perfScale < 1) {
                 lastScaleChangeAt = now;
-                applyPerfScale(perfScale < 0.88 ? 0.9 : 1);
+                applyPerfScale(1);
               }
             }
           } else {
@@ -1202,6 +1213,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       emaOverrun = 0;
       slowStreak = 0;
       fastStreak = 0;
+      wakeGraceUntil = performance.now() + 2000;
       aw = 0;
       ah = 0;
       root.classList.add("gl");
@@ -1224,6 +1236,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       }
       if (contextLost || pageSuspended) return;
       needsPaint = true;
+      wakeGraceUntil = performance.now() + 2000;
       markActive();
       measureMetrics();
       place();
@@ -1243,6 +1256,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       pageSuspended = false;
       if (disposed || document.hidden || contextLost || !mesh) return;
       needsPaint = true;
+      wakeGraceUntil = performance.now() + 2000;
       markActive();
       measureMetrics();
       place();

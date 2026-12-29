@@ -95,7 +95,7 @@ export function Footer({
     let isStickyMode = true;
 
     const measureLayout = () => {
-      curtainBottomDoc = curtainEl.offsetTop + curtainEl.offsetHeight;
+      curtainBottomDoc = Math.round(curtainEl.getBoundingClientRect().bottom + window.scrollY);
       lastFooterHeight = Math.max(footerEl.offsetHeight, 1);
       cachedVh = window.innerHeight;
     };
@@ -203,7 +203,7 @@ export function Footer({
       resizeObserver = new ResizeObserver(() => {
         const nextWidth = window.innerWidth;
         const nextFooterHeight = footerEl.offsetHeight;
-        const nextCurtainBottom = curtainEl.offsetTop + curtainEl.offsetHeight;
+        const nextCurtainBottom = Math.round(curtainEl.getBoundingClientRect().bottom + window.scrollY);
         if (
           Math.abs(nextWidth - lastWinWidth) >= 2 ||
           Math.abs(nextFooterHeight - lastFooterHeight) >= 12 ||
