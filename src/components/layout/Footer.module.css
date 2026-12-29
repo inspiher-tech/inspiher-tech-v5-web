@@ -30,7 +30,8 @@
 }
 
 .footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientDome,
-.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientAura {
+.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .ambientAura,
+.footer[data-curtain-mode="sticky"][data-curtain-state="dormant"] .legal::before {
   visibility: hidden;
   animation-play-state: paused;
 }

@@ -30,7 +30,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     }
 
     gsap.registerPlugin(ScrollTrigger);
-    ScrollTrigger.config({ ignoreMobileResize: true });
+    ScrollTrigger.config({ ignoreMobileResize: true, limitCallbacks: true });
 
     const isTouchOrMobile = window.matchMedia(TOUCH_OR_MOBILE_QUERY).matches;
     const pointerCleanups: Array<() => void> = [];
@@ -428,7 +428,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                   trigger: em,
                   start: "top 80%",
                   end: "top 45%",
-                  scrub: 0.25,
+                  scrub: true,
                 },
               }
             );
@@ -448,7 +448,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: statementP,
                 start: "top 82%",
                 end: "bottom 52%",
-                scrub: 0.25,
+                scrub: true,
               },
             }
           );
@@ -467,7 +467,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger,
               start: "top bottom",
               end: "bottom top",
-              scrub: 0.25,
+              scrub: true,
               invalidateOnRefresh: true,
             },
           });
@@ -488,7 +488,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: ctaSection,
                 start: "top bottom",
                 end: "bottom top",
-                scrub: 0.25,
+                scrub: true,
                 invalidateOnRefresh: true,
               },
             }
@@ -518,7 +518,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: partnerCard,
                 start: "top bottom",
                 end: "top 45%",
-                scrub: 0.25,
+                scrub: true,
               },
             }
           );
@@ -545,7 +545,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: ctaStage,
                 start: "top 88%",
                 end: "top 6%",
-                scrub: 0.25,
+                scrub: true,
                 invalidateOnRefresh: true,
               },
             }
@@ -622,7 +622,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           trigger: "#home",
           start: "top top",
           end: "bottom top",
-          scrub: 0.25,
+          scrub: true,
           invalidateOnRefresh: true,
         };
         gsap.fromTo(
@@ -685,7 +685,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger: "#guideline",
               start: "top bottom",
               end: "bottom top",
-              scrub: 0.25,
+              scrub: true,
             },
           }
         );
@@ -701,7 +701,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger: "[data-guide-wrap]",
               start: "top 92%",
               end: "top 40%",
-              scrub: 0.25,
+              scrub: true,
             },
           }
         );
