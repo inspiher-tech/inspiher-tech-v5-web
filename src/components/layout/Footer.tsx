@@ -280,22 +280,34 @@ export function Footer({
           <div className={styles.megaViewport} aria-hidden="true" data-footer-mega>
             <div className={styles.megaTrack}>
               <div className={styles.megaGroup}>
-                <span className={styles.megaWordmark}>
-                  {megaWordmark}&#123;Tech&#125;
+                <span className={styles.megaItem}>
+                  <span className={styles.megaWordmark}>
+                    {megaWordmark}&#123;Tech&#125;
+                  </span>
+                  <span className={styles.megaReg}>R</span>
                 </span>
                 <span className={styles.megaDot}>·</span>
-                <span className={styles.megaWordmark}>
-                  {megaWordmark}&#123;Tech&#125;
+                <span className={styles.megaItem}>
+                  <span className={styles.megaWordmark}>
+                    {megaWordmark}&#123;Tech&#125;
+                  </span>
+                  <span className={styles.megaReg}>R</span>
                 </span>
                 <span className={styles.megaDot}>·</span>
               </div>
               <div className={styles.megaGroup} data-mega-clone>
-                <span className={styles.megaWordmark}>
-                  {megaWordmark}&#123;Tech&#125;
+                <span className={styles.megaItem}>
+                  <span className={styles.megaWordmark}>
+                    {megaWordmark}&#123;Tech&#125;
+                  </span>
+                  <span className={styles.megaReg}>R</span>
                 </span>
                 <span className={styles.megaDot}>·</span>
-                <span className={styles.megaWordmark}>
-                  {megaWordmark}&#123;Tech&#125;
+                <span className={styles.megaItem}>
+                  <span className={styles.megaWordmark}>
+                    {megaWordmark}&#123;Tech&#125;
+                  </span>
+                  <span className={styles.megaReg}>R</span>
                 </span>
                 <span className={styles.megaDot}>·</span>
               </div>
