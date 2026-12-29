@@ -10,7 +10,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: calc(var(--nav) + env(safe-area-inset-top) + clamp(42px, 8.2svh, 92px))
+  padding: calc(var(--nav) + env(safe-area-inset-top) + clamp(24px, 4.8svh, 58px))
     0
     calc(18px + env(safe-area-inset-bottom));
   background: #05010c;
@@ -72,28 +72,28 @@
   pointer-events: none;
   background:
     radial-gradient(
-      76% 42% at 50% 84%,
+      78% 44% at 50% 84%,
       rgba(146, 74, 255, 0.24) 0%,
       rgba(104, 42, 224, 0.11) 36%,
       rgba(56, 20, 118, 0.04) 62%,
       transparent 84%
     ),
     radial-gradient(
-      46% 28% at 56% 78%,
+      46% 30% at 56% 78%,
       rgba(220, 96, 255, 0.09) 0%,
       rgba(146, 74, 255, 0.03) 48%,
       transparent 76%
     ),
     radial-gradient(
-      52% 34% at 50% 30%,
-      rgba(139, 92, 246, 0.05) 0%,
-      transparent 72%
+      58% 38% at 50% 34%,
+      rgba(139, 92, 246, 0.055) 0%,
+      transparent 74%
     );
   opacity: calc(0.45 + var(--reveal, 1) * 0.55);
 }
 
 .subtleGrid {
-  --grid-cell: clamp(54px, 5.2vw, 82px);
+  --grid-cell: clamp(56px, 4.8vw, 90px);
   position: absolute;
   inset: 1px 0 0;
   z-index: 0;
@@ -104,17 +104,17 @@
   background-size: var(--grid-cell) var(--grid-cell);
   background-position: 50% 0;
   -webkit-mask-image:
-    radial-gradient(74% 64% at 50% 46%, rgba(0, 0, 0, 0.8) 10%, transparent 92%),
-    linear-gradient(180deg, transparent 0%, #000 16%, #000 72%, transparent 92%);
+    radial-gradient(84% 72% at 50% 48%, rgba(0, 0, 0, 0.88) 12%, transparent 94%),
+    linear-gradient(180deg, transparent 0%, #000 14%, #000 76%, transparent 95%);
   -webkit-mask-composite: source-in;
   mask-image:
-    radial-gradient(74% 64% at 50% 46%, rgba(0, 0, 0, 0.8) 10%, transparent 92%),
-    linear-gradient(180deg, transparent 0%, #000 16%, #000 72%, transparent 92%);
+    radial-gradient(84% 72% at 50% 48%, rgba(0, 0, 0, 0.88) 12%, transparent 94%),
+    linear-gradient(180deg, transparent 0%, #000 14%, #000 76%, transparent 95%);
   mask-composite: intersect;
-  opacity: 0.4;
+  opacity: 0.48;
 }
 
-/* Open vertical frame — calm upper band, generous dark-violet void, monumental lower anchor */
+/* Open vertical frame — optical balance across short phones, tall phones, laptops & 2K+ */
 .footerInner {
   position: relative;
   z-index: 2;
@@ -126,16 +126,17 @@
 }
 
 .upperStage {
-  padding-top: clamp(4px, 1svh, 12px);
+  margin-block: auto;
+  padding-block: clamp(8px, 2svh, 28px);
 }
 
 .upperGrid {
   display: flex;
   flex-direction: column;
-  gap: clamp(32px, 5.6svh, 54px);
+  gap: clamp(30px, 5svh, 52px);
 }
 
-/* Lead statement + primary email + quiet organizer seal */
+/* Lead statement + primary email + crisp organizer seal */
 .leadCol {
   min-width: 0;
   display: flex;
@@ -146,9 +147,9 @@
 
 .statement {
   max-width: 34ch;
-  font: 400 var(--t-body) / 1.65 var(--body);
-  letter-spacing: -0.005em;
-  color: rgba(246, 240, 255, 0.92);
+  font: 400 var(--t-body) / 1.6 var(--body);
+  letter-spacing: -0.006em;
+  color: rgba(246, 240, 255, 0.94);
   text-wrap: pretty;
 }
 
@@ -156,12 +157,13 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  margin-top: clamp(14px, 2.2svh, 22px);
+  margin-top: clamp(14px, 2.1svh, 22px);
+  padding-bottom: 3px;
   font: 500 var(--t-body) / 1.35 var(--body);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
   white-space: nowrap;
-  color: rgba(218, 192, 255, 0.92);
-  transition: color 0.24s ease;
+  color: rgba(224, 198, 255, 0.94);
+  transition: color 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .emailLink::after {
@@ -169,11 +171,14 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -2px;
+  bottom: 0;
   height: 1px;
-  background: currentColor;
-  opacity: 0.3;
-  transition: opacity 0.24s ease;
+  background: linear-gradient(90deg, rgba(224, 198, 255, 0.92), rgba(255, 255, 255, 0.68));
+  transform-origin: 0 50%;
+  transform: scaleX(1);
+  opacity: 0.36;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .emailLink:hover,
@@ -185,28 +190,31 @@
 .emailLink:hover::after,
 .emailLink:active::after,
 .emailLink:focus-visible::after {
-  opacity: 0.95;
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 .organizerLogo {
   display: block;
-  margin-top: clamp(22px, 3.2svh, 32px);
-  height: clamp(28px, 7.6vw, 35px);
+  margin-top: clamp(20px, 3svh, 32px);
+  height: clamp(27px, 7.2vw, 35px);
   width: auto;
   max-width: min(340px, 88vw);
   opacity: 0.88;
-  transition: opacity 0.24s ease;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .organizerLogo:hover {
   opacity: 1;
 }
 
-/* Open 2-column metadata index (zero boxes, pure mono uppercase typography) */
+/* Open 2-column metadata index — asymmetric tracks prevent WHATSAPP CHANNEL crowding */
 .metaCols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px clamp(20px, 5vw, 48px);
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: clamp(20px, 6.2vw, 44px);
+  row-gap: 24px;
   align-items: start;
 }
 
@@ -221,11 +229,11 @@
 
 .colLabel {
   display: block;
-  margin-bottom: clamp(10px, 1.6svh, 14px);
-  font: 400 0.6rem / 1 var(--mono);
+  margin-bottom: clamp(12px, 1.8svh, 16px);
+  font: 400 clamp(0.6rem, 0.56rem + 0.14vw, 0.72rem) / 1 var(--mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(206, 184, 242, 0.5);
+  color: rgba(206, 184, 242, 0.54);
 }
 
 .linkList {
@@ -233,20 +241,49 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 10px;
+}
+
+.linkList li {
+  display: flex;
+  align-items: flex-start;
+  line-height: 1;
+}
+
+/* Ultra-narrow phones (< 360px, e.g., 320px): stack cleanly with 2x2 links so full footer fits */
+@media (max-width: 359px) {
+  .metaCols {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 18px;
+  }
+
+  .linkList {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 20px;
+    row-gap: 9px;
+  }
 }
 
 .metaLink {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
-  font: 400 clamp(0.66rem, 0.6rem + 0.16vw, 0.74rem) / 1.2 var(--mono);
-  letter-spacing: 0.1em;
+  font: 400 clamp(0.58rem, 2.75vw, 0.68rem) / 1.45 var(--mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: rgba(236, 224, 255, 0.86);
-  transition: color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  color: rgba(238, 226, 255, 0.88);
+  transition: color 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Comfortable invisible touch target without shifting text baseline */
+.metaLink::before {
+  content: "";
+  position: absolute;
+  inset: -6px -6px;
 }
 
 .linkArrow {
@@ -259,48 +296,56 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.56;
-  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .metaLink:hover,
 .metaLink:active,
 .metaLink:focus-visible {
   color: #ffffff;
-  transform: translate3d(2px, 0, 0);
+  transform: translate3d(3px, 0, 0);
 }
 
 .metaLink:hover .linkArrow,
 .metaLink:active .linkArrow,
 .metaLink:focus-visible .linkArrow {
   opacity: 1;
-  transform: translate3d(1.5px, -1.5px, 0);
+  transform: translate3d(2px, -2px, 0);
 }
 
+/* Exact baseline match with first link under CONNECT */
 .address {
-  font: 400 clamp(0.76rem, 3.2vw, 0.88rem) / 1.5 var(--body);
+  font: 400 clamp(0.76rem, 3.2vw, 0.9rem) / 1.45 var(--body);
   letter-spacing: -0.01em;
-  color: rgba(238, 228, 252, 0.88);
+  color: rgba(242, 232, 255, 0.9);
+  text-wrap: pretty;
 }
 
 .dateMeta {
-  margin-top: 10px;
-  font: 400 0.62rem / 1 var(--mono);
-  letter-spacing: 0.12em;
+  margin-top: 12px;
+  font: 400 clamp(0.58rem, 2.75vw, 0.68rem) / 1.35 var(--mono);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(206, 184, 242, 0.62);
+  white-space: nowrap;
+  color: rgba(208, 188, 245, 0.66);
 }
 
 .topLink {
-  margin-top: 10px;
-  color: rgba(226, 206, 255, 0.82);
+  margin-top: 12px;
+  color: rgba(228, 210, 255, 0.88);
 }
 
 /* Short mobile (e.g., 375x667) — calm, zero crowding, exact 100dvh fit */
 @media (max-width: 899px) and (max-height: 700px) {
   .footer {
-    padding: calc(var(--nav) + env(safe-area-inset-top) + 32px)
+    padding: calc(var(--nav) + env(safe-area-inset-top) + 20px)
       0
       calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .upperStage {
+    padding-block: 6px;
   }
 
   .upperGrid {
@@ -309,54 +354,149 @@
 
   .statement {
     font-size: var(--t-body);
-    line-height: 1.52;
+    line-height: 1.5;
   }
 
   .emailLink {
-    margin-top: 12px;
+    margin-top: 11px;
     font-size: var(--t-body);
   }
 
   .organizerLogo {
-    margin-top: 16px;
-    height: 26px;
+    margin-top: 15px;
+    height: 25px;
+  }
+
+  .colLabel {
+    margin-bottom: 10px;
+  }
+
+  .linkList {
+    gap: 9px;
+  }
+
+  .metaCols {
+    column-gap: 18px;
   }
 
   .metaLink {
-    min-height: 26px;
+    font-size: 0.6rem;
+    letter-spacing: 0.07em;
   }
 
-  .bottomStage {
-    margin-top: 16px;
+  .address {
+    font-size: 0.78rem;
+    line-height: 1.44;
+  }
+
+  .dateMeta,
+  .topLink {
+    margin-top: 10px;
   }
 }
 
-/* Desktop — exact same calm editorial language spread across 12 columns */
+@media (max-width: 359px) and (max-height: 700px) {
+  .footer {
+    padding: calc(var(--nav) + env(safe-area-inset-top) + 14px)
+      0
+      calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .upperGrid {
+    gap: 18px;
+  }
+
+  .statement {
+    font-size: 0.92rem;
+    line-height: 1.44;
+  }
+
+  .emailLink {
+    font-size: 0.92rem;
+  }
+
+  .organizerLogo {
+    margin-top: 12px;
+    height: 22px;
+  }
+
+  .metaLink {
+    font-size: 0.56rem;
+    letter-spacing: 0.05em;
+  }
+
+  .bottomStage {
+    padding-top: 10px;
+  }
+}
+
+/* Tablet Portrait (640px - 899px): balanced editorial scale */
+@media (min-width: 640px) and (max-width: 899px) {
+  .footer {
+    padding: calc(var(--nav) + env(safe-area-inset-top) + clamp(32px, 5.5svh, 64px))
+      0
+      calc(22px + env(safe-area-inset-bottom));
+  }
+
+  .upperGrid {
+    gap: clamp(36px, 5.2svh, 54px);
+  }
+
+  .metaCols {
+    grid-template-columns: auto auto;
+    column-gap: clamp(48px, 10vw, 96px);
+  }
+
+  .metaLink {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+  }
+
+  .address {
+    font-size: 0.92rem;
+  }
+
+  .dateMeta {
+    font-size: 0.68rem;
+  }
+
+  .organizerLogo {
+    height: 34px;
+  }
+}
+
+/* Desktop & Ultrawide (>= 900px) — calm Swiss editorial symmetry */
 @media (min-width: 900px) {
   .footer {
-    padding: calc(var(--nav) + env(safe-area-inset-top) + clamp(36px, 7.5svh, 92px))
+    padding: calc(var(--nav) + env(safe-area-inset-top) + clamp(22px, 4.2svh, 56px))
       0
       calc(24px + env(safe-area-inset-bottom));
   }
 
   .subtleGrid {
-    background-size: 100% 12.5%, 8.333% 100%;
-    background-position: 0 0;
+    --grid-cell: clamp(64px, 4.6vw, 94px);
+    background-size: var(--grid-cell) var(--grid-cell);
+    background-position: 50% 0;
     -webkit-mask-image:
-      radial-gradient(64% 58% at 50% 44%, #000, transparent 95%),
-      linear-gradient(180deg, transparent 0%, #000 18%, #000 60%, transparent 78%);
+      radial-gradient(84% 70% at 50% 48%, rgba(0, 0, 0, 0.9) 14%, transparent 95%),
+      linear-gradient(180deg, transparent 0%, #000 16%, #000 72%, transparent 92%);
     -webkit-mask-composite: source-in;
     mask-image:
-      radial-gradient(64% 58% at 50% 44%, #000, transparent 95%),
-      linear-gradient(180deg, transparent 0%, #000 18%, #000 60%, transparent 78%);
+      radial-gradient(84% 70% at 50% 48%, rgba(0, 0, 0, 0.9) 14%, transparent 95%),
+      linear-gradient(180deg, transparent 0%, #000 16%, #000 72%, transparent 92%);
     mask-composite: intersect;
     opacity: 0.56;
   }
 
+  .upperStage {
+    margin-block: auto;
+    padding-block: clamp(12px, 2.4svh, 36px);
+  }
+
   .upperGrid {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    gap: clamp(32px, 6vw, 96px);
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+    gap: clamp(36px, 6vw, 110px);
     align-items: start;
   }
 
@@ -364,60 +504,59 @@
     max-width: 38ch;
     font-size: var(--t-body);
     line-height: 1.65;
-    letter-spacing: -0.005em;
+    letter-spacing: -0.006em;
   }
 
   .emailLink {
     margin-top: clamp(16px, 2.4svh, 24px);
     font-size: var(--t-body);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.012em;
   }
 
   .organizerLogo {
-    margin-top: clamp(24px, 3.6svh, 36px);
-    height: clamp(32px, 2.8vw, 40px);
-    max-width: 360px;
+    margin-top: clamp(24px, 3.6svh, 38px);
+    height: clamp(32px, 2.7vw, 44px);
+    max-width: 400px;
   }
 
   .metaCols {
     justify-self: end;
     grid-template-columns: auto auto;
-    gap: clamp(40px, 5vw, 88px);
-    padding-top: 6px;
+    column-gap: clamp(44px, 5.2vw, 96px);
+    padding-top: 4px;
   }
 
   .colLabel {
-    margin-bottom: 16px;
-    font-size: 0.68rem;
+    margin-bottom: clamp(14px, 2svh, 18px);
+    font-size: clamp(0.66rem, 0.58rem + 0.14vw, 0.78rem);
   }
 
   .linkList {
-    gap: 6px;
+    gap: clamp(10px, 1.3svh, 14px);
   }
 
   .metaLink {
-    min-height: 28px;
-    font-size: 0.74rem;
-    letter-spacing: 0.11em;
+    font-size: clamp(0.72rem, 0.62rem + 0.16vw, 0.84rem);
+    letter-spacing: 0.1em;
   }
 
   .linkArrow {
-    width: 11px;
-    height: 11px;
+    width: clamp(10px, 0.8vw, 12px);
+    height: clamp(10px, 0.8vw, 12px);
   }
 
   .address {
-    font-size: 0.92rem;
-    line-height: 1.56;
+    font-size: clamp(0.9rem, 0.78rem + 0.2vw, 1.06rem);
+    line-height: 1.5;
   }
 
   .dateMeta {
-    margin-top: 14px;
-    font-size: 0.68rem;
+    margin-top: clamp(12px, 1.7svh, 18px);
+    font-size: clamp(0.66rem, 0.58rem + 0.14vw, 0.78rem);
   }
 
   .topLink {
-    margin-top: 16px;
+    margin-top: clamp(14px, 2svh, 20px);
   }
 }
 
@@ -425,17 +564,16 @@
 .bottomStage {
   display: flex;
   flex-direction: column;
-  margin-top: auto;
-  padding-top: clamp(22px, 4svh, 48px);
+  padding-top: clamp(14px, 2.6svh, 32px);
 }
 
 .megaViewport {
   position: relative;
   width: 100%;
   overflow: hidden;
-  padding-top: clamp(10px, 1.8svh, 20px);
-  padding-bottom: clamp(6px, 1.1svh, 12px);
-  margin-bottom: clamp(10px, 1.6svh, 18px);
+  padding-top: clamp(10px, 1.8svh, 22px);
+  padding-bottom: clamp(12px, 2svh, 24px);
+  margin-bottom: clamp(8px, 1.4svh, 16px);
   user-select: none;
   -webkit-mask-image: linear-gradient(
     90deg,
@@ -461,7 +599,7 @@
   width: max-content;
   will-change: transform;
   backface-visibility: hidden;
-  animation: footerWordmarkDrift 28s linear infinite;
+  animation: footerWordmarkDrift 34s linear infinite;
 }
 
 @keyframes footerWordmarkDrift {
@@ -477,22 +615,22 @@
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: clamp(36px, 5vw, 84px);
-  padding-right: clamp(36px, 5vw, 84px);
+  gap: clamp(36px, 5vw, 88px);
+  padding-right: clamp(36px, 5vw, 88px);
 }
 
 .megaItem {
   display: inline-flex;
   align-items: flex-start;
   flex: none;
-  gap: clamp(6px, 0.8vw, 14px);
+  gap: clamp(4px, 0.55vw, 12px);
 }
 
 .megaWordmark {
   display: inline-block;
   white-space: nowrap;
   text-transform: uppercase;
-  font: 400 clamp(4.6rem, 20vw, 6.8rem) / 0.88 var(--display);
+  font: 400 clamp(4.4rem, 19vw, 6.8rem) / 0.9 var(--display);
   letter-spacing: 0.046em;
   background: linear-gradient(
     168deg,
@@ -513,42 +651,55 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(19px, 4.6vw, 26px);
-  height: clamp(19px, 4.6vw, 26px);
-  margin-top: clamp(-6px, -0.4vw, -3px);
+  width: clamp(18px, 4.4vw, 26px);
+  height: clamp(18px, 4.4vw, 26px);
+  margin-top: clamp(2px, 0.5vw, 5px);
   border-radius: 999px;
-  border: clamp(1.4px, 0.18vw, 2.2px) solid rgba(226, 198, 255, 0.78);
-  font: 600 clamp(0.66rem, 1.65vw, 0.9rem) / 1 var(--body);
+  border: clamp(1.3px, 0.16vw, 2.2px) solid rgba(226, 198, 255, 0.78);
+  font: 600 clamp(0.62rem, 1.55vw, 0.88rem) / 1 var(--body);
   letter-spacing: 0;
   color: rgba(242, 228, 255, 0.92);
-  box-shadow: 0 0 18px -4px rgba(176, 98, 255, 0.5);
+  box-shadow: 0 0 18px -4px rgba(176, 98, 255, 0.46);
 }
 
 @media (max-width: 899px) and (max-height: 700px) {
+  .megaViewport {
+    padding-top: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+  }
+
   .megaWordmark {
-    font-size: 4.1rem;
+    font-size: 3.9rem;
     letter-spacing: 0.044em;
   }
 
   .megaReg {
-    width: 17px;
-    height: 17px;
-    font-size: 0.58rem;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    font-size: 0.54rem;
+  }
+}
+
+@media (max-width: 359px) and (max-height: 700px) {
+  .megaWordmark {
+    font-size: 3.4rem;
   }
 }
 
 @media (min-width: 900px) {
   .megaWordmark {
-    font-size: clamp(7.2rem, 14.8vw, 13.4rem);
+    font-size: clamp(6.6rem, 13.8vw, 13.8rem);
     letter-spacing: 0.048em;
   }
 
   .megaReg {
-    width: clamp(30px, 2.8vw, 46px);
-    height: clamp(30px, 2.8vw, 46px);
-    margin-top: clamp(-10px, -0.35vw, -6px);
-    border-width: clamp(2px, 0.18vw, 2.8px);
-    font-size: clamp(1.02rem, 1vw, 1.62rem);
+    width: clamp(28px, 2.6vw, 48px);
+    height: clamp(28px, 2.6vw, 48px);
+    margin-top: clamp(2px, 0.35vw, 8px);
+    border-width: clamp(1.8px, 0.16vw, 2.6px);
+    font-size: clamp(0.95rem, 0.92vw, 1.65rem);
   }
 }
 
@@ -564,11 +715,11 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   text-align: center;
-  gap: 5px 20px;
-  font: clamp(0.58rem, 0.54rem + 0.1vw, 0.67rem) / 1.45 var(--mono);
+  gap: 6px 20px;
+  font: clamp(0.58rem, 0.52rem + 0.14vw, 0.76rem) / 1.45 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(212, 206, 224, 0.72);
+  color: rgba(220, 212, 236, 0.76);
   border-top: 1px solid rgba(226, 206, 255, 0.14);
   padding-top: 14px;
 }
@@ -578,7 +729,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
 }
 
 .copyMain {
@@ -590,7 +741,7 @@
 }
 
 .copyOrg {
-  font-size: clamp(0.52rem, 2.5vw, 0.64rem);
+  font-size: clamp(0.52rem, 2.4vw, 0.64rem);
   white-space: nowrap;
   opacity: 0.88;
 }
@@ -614,11 +765,12 @@
   display: inline-flex;
   align-items: center;
   min-height: 28px;
-  color: rgba(226, 224, 236, 0.78);
+  color: rgba(232, 226, 244, 0.84);
   text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.22);
+  text-decoration-color: rgba(255, 255, 255, 0.24);
   text-underline-offset: 4px;
-  transition: color 0.22s ease, text-decoration-color 0.22s ease;
+  transition: color 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    text-decoration-color 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lnks a:hover,
@@ -626,7 +778,7 @@
 .devCredit:hover,
 .devCredit:focus-visible {
   color: #ffffff;
-  text-decoration-color: rgba(255, 255, 255, 0.75);
+  text-decoration-color: rgba(255, 255, 255, 0.78);
 }
 
 .sep {
@@ -721,7 +873,7 @@
   }
 
   .megaWordmark {
-    font-size: clamp(2.1rem, 11.4cqi, 13.4rem);
+    font-size: clamp(2.1rem, 11.4cqi, 13.8rem);
   }
 
   .metaLink,
