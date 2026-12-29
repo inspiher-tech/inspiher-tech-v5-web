@@ -116,12 +116,15 @@ export function Footer({
       }
     };
 
+    const WARMUP_MARGIN = 450;
+
     const syncReveal = () => {
       rafId = 0;
       if (!isStickyMode) return;
 
       const sy = window.scrollY;
-      if (sy <= 2 && curtainBottomDoc > cachedVh + 120) {
+      const exposed = sy + cachedVh - curtainBottomDoc;
+      if (curtainBottomDoc > cachedVh + 120 && exposed <= -WARMUP_MARGIN) {
         if (footerEl.dataset.curtainState !== "dormant") {
           footerEl.dataset.curtainState = "dormant";
         }
@@ -132,7 +135,6 @@ export function Footer({
         return;
       }
 
-      const exposed = sy + cachedVh - curtainBottomDoc;
       const progress = Math.max(0, Math.min(1, exposed / lastFooterHeight));
       const revealStr = progress.toFixed(4);
       if (revealStr !== lastRevealStr) {
@@ -153,6 +155,15 @@ export function Footer({
     };
 
     const onScroll = () => {
+      if (!isStickyMode) return;
+      if (
+        curtainBottomDoc > cachedVh + 120 &&
+        window.scrollY + cachedVh - curtainBottomDoc <= -WARMUP_MARGIN &&
+        footerEl.dataset.curtainState === "dormant" &&
+        lastRevealStr === "0"
+      ) {
+        return;
+      }
       scheduleSync();
     };
 
