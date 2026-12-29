@@ -47,7 +47,8 @@ export const FAQ_EMPHASIS_RULES: readonly EmphasisRule[] = [
   { phrase: "Every participant", tone: "strong" },
   { phrase: "certificate", tone: "em" },
   { phrase: "Finalist teams", tone: "strong" },
-  { phrase: "competition tasks and online quizzes", tone: "em" },
+  { phrase: "selected", tone: "strong" },
+  { phrase: "competition tasks and online quizzes", tone: "strong" },
 ];
 
 export const FAQ_DATA: FaqData = {

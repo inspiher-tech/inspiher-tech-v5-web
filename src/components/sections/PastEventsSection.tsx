@@ -24,8 +24,12 @@ type DesktopSlotPosition =
   | "hidden-left"
   | "hidden-right";
 
-const AUTO_SCROLL_INTERVAL_MS = 3600;
-const RESUME_AFTER_INTERACTION_MS = 3500;
+const AUTO_SCROLL_INTERVAL_MS = 2200;
+const RESUME_AFTER_INTERACTION_MS = 1200;
+const MOBILE_GLIDE_DURATION_MS = 520;
+
+const easeInOutCubic = (t: number): number =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 function getRelativePosition(
   index: number,
@@ -56,15 +60,15 @@ function PastEventVisual({
           className={styles.cardMedia}
           src={item.resolvedSrc}
           alt={item.alt}
-          style={item.objectPosition ? { objectPosition: item.objectPosition } : undefined}
+          style={
+            item.objectPosition ? { objectPosition: item.objectPosition } : undefined
+          }
           loading="eager"
           decoding="async"
           draggable={false}
           onError={onError}
         />
-        <figcaption className={styles.editionPill}>
-          {item.edition}
-        </figcaption>
+        <figcaption className={styles.editionPill}>{item.edition}</figcaption>
       </>
     );
   }
@@ -82,15 +86,22 @@ function PastEventVisual({
 export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
   const total = items.length;
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
+
   const sectionRef = useRef<HTMLElement | null>(null);
   const isInViewRef = useRef(false);
+  const isHoveredRef = useRef(false);
+  const isInteractingRef = useRef(false);
+  const isGlidingRef = useRef(false);
+
   const mobileTrackRef = useRef<HTMLDivElement | null>(null);
   const mobileSlideRefs = useRef<Array<HTMLDivElement | null>>([]);
   const dragStartXRef = useRef<number | null>(null);
   const dragDeltaXRef = useRef(0);
   const scrollRafRef = useRef(0);
+  const glideRafRef = useRef(0);
   const resumeTimerRef = useRef<number | null>(null);
 
   const clearResumeTimer = useCallback(() => {
@@ -100,12 +111,29 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     }
   }, []);
 
-  const pauseTemporarily = useCallback(() => {
+  const cancelMobileGlide = useCallback(() => {
+    if (glideRafRef.current) {
+      window.cancelAnimationFrame(glideRafRef.current);
+      glideRafRef.current = 0;
+    }
+    const track = mobileTrackRef.current;
+    if (track && isGlidingRef.current) {
+      track.style.scrollSnapType = "";
+    }
+    isGlidingRef.current = false;
+  }, []);
+
+  const pauseForGesture = useCallback(() => {
     clearResumeTimer();
-    setIsPaused(true);
+    cancelMobileGlide();
+    isInteractingRef.current = true;
+  }, [clearResumeTimer, cancelMobileGlide]);
+
+  const scheduleResumeAfterGesture = useCallback(() => {
+    clearResumeTimer();
     resumeTimerRef.current = window.setTimeout(() => {
       resumeTimerRef.current = null;
-      setIsPaused(false);
+      isInteractingRef.current = false;
     }, RESUME_AFTER_INTERACTION_MS);
   }, [clearResumeTimer]);
 
@@ -118,41 +146,62 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     });
   }, []);
 
-  const scrollMobileTo = useCallback((index: number) => {
-    const track = mobileTrackRef.current;
-    const slide = mobileSlideRefs.current[index];
-    if (!track || !slide || window.innerWidth >= 1024) return;
-    const targetLeft =
-      slide.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2;
-    track.scrollTo({
-      left: Math.max(0, targetLeft),
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-    });
-  }, []);
+  const scrollMobileTo = useCallback(
+    (index: number) => {
+      const track = mobileTrackRef.current;
+      const slide = mobileSlideRefs.current[index];
+      if (!track || !slide || window.innerWidth >= 1024) return;
+
+      cancelMobileGlide();
+
+      const targetLeft = Math.max(
+        0,
+        slide.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2
+      );
+      const startLeft = track.scrollLeft;
+      const delta = targetLeft - startLeft;
+      if (Math.abs(delta) < 1) return;
+
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        track.scrollLeft = targetLeft;
+        return;
+      }
+
+      isGlidingRef.current = true;
+      track.style.scrollSnapType = "none";
+      const startTime = performance.now();
+
+      const step = (now: number) => {
+        const progress = Math.min(1, (now - startTime) / MOBILE_GLIDE_DURATION_MS);
+        const eased = easeInOutCubic(progress);
+        track.scrollLeft = startLeft + delta * eased;
+
+        if (progress < 1) {
+          glideRafRef.current = window.requestAnimationFrame(step);
+        } else {
+          glideRafRef.current = 0;
+          track.style.scrollSnapType = "";
+          isGlidingRef.current = false;
+        }
+      };
+
+      glideRafRef.current = window.requestAnimationFrame(step);
+    },
+    [cancelMobileGlide]
+  );
 
   const goTo = useCallback(
-    (nextIndex: number, userTriggered = false) => {
+    (nextIndex: number) => {
       if (total === 0) return;
       const wrapped = ((nextIndex % total) + total) % total;
       setActiveIndex(wrapped);
       scrollMobileTo(wrapped);
-      if (userTriggered) {
-        pauseTemporarily();
-      }
     },
-    [total, scrollMobileTo, pauseTemporarily]
+    [total, scrollMobileTo]
   );
 
-  const goPrev = useCallback(
-    () => goTo(activeIndex - 1, true),
-    [activeIndex, goTo]
-  );
-  const goNext = useCallback(
-    () => goTo(activeIndex + 1, true),
-    [activeIndex, goTo]
-  );
+  const goPrev = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
+  const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
@@ -172,10 +221,9 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
       if (event.button !== 0 && event.pointerType === "mouse") return;
       dragStartXRef.current = event.clientX;
       dragDeltaXRef.current = 0;
-      clearResumeTimer();
-      setIsPaused(true);
+      pauseForGesture();
     },
-    [clearResumeTimer]
+    [pauseForGesture]
   );
 
   const handlePointerMove = useCallback(
@@ -191,13 +239,31 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     const dx = dragDeltaXRef.current;
     dragStartXRef.current = null;
     dragDeltaXRef.current = 0;
+    isInteractingRef.current = false;
+    clearResumeTimer();
     if (Math.abs(dx) > 48) {
       if (dx < 0) goNext();
       else goPrev();
-    } else {
-      pauseTemporarily();
     }
-  }, [goNext, goPrev, pauseTemporarily]);
+  }, [clearResumeTimer, goNext, goPrev]);
+
+  const handleCardPointerEnter = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "mouse") {
+        isHoveredRef.current = true;
+      }
+    },
+    []
+  );
+
+  const handleCardPointerLeave = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "mouse") {
+        isHoveredRef.current = false;
+      }
+    },
+    []
+  );
 
   // Track section visibility so auto-scroll only runs while in view
   useEffect(() => {
@@ -219,14 +285,22 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     return () => observer.disconnect();
   }, []);
 
-  // Gentle auto-scroll interval (pauses on hover, touch, focus, hidden tab, or reduced motion)
+  // Crisp continuous auto-scroll; pauses ONLY on direct card hover or active touch/drag gesture
   useEffect(() => {
-    if (total <= 1 || isPaused) return;
+    if (total <= 1) return;
     const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (reducedQuery.matches) return;
 
     const timer = window.setInterval(() => {
-      if (!isInViewRef.current || document.hidden || reducedQuery.matches) return;
+      if (
+        !isInViewRef.current ||
+        isHoveredRef.current ||
+        isInteractingRef.current ||
+        document.hidden ||
+        reducedQuery.matches
+      ) {
+        return;
+      }
       setActiveIndex((prev) => {
         const next = (prev + 1) % total;
         scrollMobileTo(next);
@@ -235,15 +309,16 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     }, AUTO_SCROLL_INTERVAL_MS);
 
     return () => window.clearInterval(timer);
-  }, [total, isPaused, scrollMobileTo]);
+  }, [total, scrollMobileTo]);
 
-  // Track mobile native scroll-snap active slide passively
+  // Track mobile native scroll-snap active slide passively (ignored during programmatic glide)
   useEffect(() => {
     const track = mobileTrackRef.current;
     if (!track) return;
 
     const updateActiveFromScroll = () => {
       scrollRafRef.current = 0;
+      if (isGlidingRef.current) return;
       const trackCenter = track.scrollLeft + track.clientWidth / 2;
       let closestIdx = 0;
       let closestDist = Number.POSITIVE_INFINITY;
@@ -262,7 +337,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     };
 
     const onScroll = () => {
-      if (scrollRafRef.current) return;
+      if (scrollRafRef.current || isGlidingRef.current) return;
       scrollRafRef.current = window.requestAnimationFrame(updateActiveFromScroll);
     };
 
@@ -275,7 +350,13 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
     };
   }, []);
 
-  useEffect(() => () => clearResumeTimer(), [clearResumeTimer]);
+  useEffect(
+    () => () => {
+      clearResumeTimer();
+      cancelMobileGlide();
+    },
+    [clearResumeTimer, cancelMobileGlide]
+  );
 
   if (total === 0) return null;
 
@@ -303,27 +384,9 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
         aria-label="Past InspiHER{Tech} events"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        onMouseEnter={() => {
-          clearResumeTimer();
-          setIsPaused(true);
-        }}
-        onMouseLeave={() => {
-          clearResumeTimer();
-          setIsPaused(false);
-        }}
-        onFocus={() => {
-          clearResumeTimer();
-          setIsPaused(true);
-        }}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) {
-            clearResumeTimer();
-            setIsPaused(false);
-          }
-        }}
         data-past-events-carousel
       >
-        {/* Desktop 3-card centered stage (no arrows) */}
+        {/* Desktop 3-card centered stage (pauses only when hovering a visible card) */}
         <div className={styles.desktopStageWrap}>
           <div
             className={styles.desktopViewport}
@@ -334,6 +397,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
           >
             {items.map((item, idx) => {
               const pos = getRelativePosition(idx, activeIndex, total);
+              const isVisible = pos === "center" || pos === "prev" || pos === "next";
               const isSide = pos === "prev" || pos === "next";
               return (
                 <div
@@ -341,8 +405,10 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
                   className={styles.desktopSlide}
                   data-pos={pos}
                   data-slide-index={idx}
-                  aria-hidden={pos === "hidden-left" || pos === "hidden-right"}
-                  onClick={isSide ? () => goTo(idx, true) : undefined}
+                  aria-hidden={!isVisible}
+                  onPointerEnter={isVisible ? handleCardPointerEnter : undefined}
+                  onPointerLeave={isVisible ? handleCardPointerLeave : undefined}
+                  onClick={isSide ? () => goTo(idx) : undefined}
                 >
                   <figure className={styles.card}>
                     <PastEventVisual
@@ -361,11 +427,9 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
         <div
           ref={mobileTrackRef}
           className={styles.mobileTrack}
-          onTouchStart={() => {
-            clearResumeTimer();
-            setIsPaused(true);
-          }}
-          onTouchEnd={pauseTemporarily}
+          onTouchStart={pauseForGesture}
+          onTouchEnd={scheduleResumeAfterGesture}
+          onTouchCancel={scheduleResumeAfterGesture}
           data-past-events-mobile-track
         >
           {items.map((item, idx) => (
@@ -398,7 +462,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
               className={styles.indicator}
               aria-label={`Go to slide ${idx + 1}: ${item.edition}`}
               aria-current={idx === activeIndex ? "true" : undefined}
-              onClick={() => goTo(idx, true)}
+              onClick={() => goTo(idx)}
               data-past-events-dot={idx}
             />
           ))}
