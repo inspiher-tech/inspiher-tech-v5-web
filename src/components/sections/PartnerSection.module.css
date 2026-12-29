@@ -70,7 +70,7 @@
   min-height: 44px;
   align-content: center;
   background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
-  transition: background-size 0.4s;
+  transition: color 0.25s ease, background-size 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pmail small {
@@ -82,6 +82,7 @@
 
 .pmail:hover,
 .pmail:focus-visible {
+  color: var(--orchid);
   background-size: 100% 1px;
 }
 

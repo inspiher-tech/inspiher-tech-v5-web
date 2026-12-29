@@ -928,28 +928,50 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         pointerCleanups.push(() => partnerCard.removeEventListener("pointermove", onPartnerMove));
       }
 
-      document
-        .querySelectorAll<HTMLElement>(".btn:not([aria-disabled])")
-        .forEach((btn) => {
-          if (btn.closest("[data-hero-hcopy]")) return;
-          const bx = gsap.quickTo(btn, "x", { duration: 0.45, ease: "power3.out" });
-          const by = gsap.quickTo(btn, "y", { duration: 0.45, ease: "power3.out" });
-          const onMove = (event: PointerEvent) => {
-            const rect = btn.getBoundingClientRect();
-            bx((event.clientX - rect.left - rect.width / 2) * 0.16);
-            by((event.clientY - rect.top - rect.height / 2) * 0.22);
-          };
-          const onLeave = () => {
-            bx(0);
-            by(0);
-          };
-          btn.addEventListener("pointermove", onMove, { passive: true });
-          btn.addEventListener("pointerleave", onLeave, { passive: true });
-          pointerCleanups.push(() => {
-            btn.removeEventListener("pointermove", onMove);
-            btn.removeEventListener("pointerleave", onLeave);
-          });
+      const boundButtons = new WeakSet<HTMLElement>();
+      const bindMagneticButton = (btn: HTMLElement) => {
+        if (
+          boundButtons.has(btn) ||
+          btn.getAttribute("aria-disabled") === "true" ||
+          (btn as HTMLButtonElement).disabled
+        ) {
+          return;
+        }
+        boundButtons.add(btn);
+        const bx = gsap.quickTo(btn, "x", { duration: 0.45, ease: "power3.out" });
+        const by = gsap.quickTo(btn, "y", { duration: 0.45, ease: "power3.out" });
+        const clamp = (value: number, limit: number) =>
+          Math.max(-limit, Math.min(limit, value));
+        const onMove = (event: PointerEvent) => {
+          const rect = btn.getBoundingClientRect();
+          bx(clamp((event.clientX - rect.left - rect.width / 2) * 0.16, 9));
+          by(clamp((event.clientY - rect.top - rect.height / 2) * 0.22, 6));
+        };
+        const onLeave = () => {
+          bx(0);
+          by(0);
+        };
+        btn.addEventListener("pointermove", onMove, { passive: true });
+        btn.addEventListener("pointerleave", onLeave, { passive: true });
+        btn.addEventListener("pointercancel", onLeave, { passive: true });
+        pointerCleanups.push(() => {
+          btn.removeEventListener("pointermove", onMove);
+          btn.removeEventListener("pointerleave", onLeave);
+          btn.removeEventListener("pointercancel", onLeave);
         });
+      };
+
+      document
+        .querySelectorAll<HTMLElement>(".btn:not([aria-disabled='true']):not(:disabled)")
+        .forEach(bindMagneticButton);
+
+      const onPointerOver = (event: PointerEvent) => {
+        const target = event.target as HTMLElement | null;
+        const btn = target?.closest?.(".btn") as HTMLElement | null;
+        if (btn) bindMagneticButton(btn);
+      };
+      document.addEventListener("pointerover", onPointerOver, { passive: true });
+      pointerCleanups.push(() => document.removeEventListener("pointerover", onPointerOver));
     }
 
     const onRefresh = () => {

@@ -60,9 +60,9 @@
   transition: color 0.25s, background 0.25s;
 }
 
-.links a:hover {
-  color: var(--soft);
-  background: rgba(216, 180, 254, 0.09);
+.links a:not([aria-current="true"]):hover {
+  color: #ffffff;
+  background: rgba(240, 66, 255, 0.14);
 }
 
 .links a[aria-current="true"] {
@@ -86,6 +86,13 @@
   cursor: pointer;
   place-content: center;
   gap: 6px;
+  transition: border-color 0.26s ease, box-shadow 0.26s ease;
+}
+
+.burger:hover,
+.burger:focus-visible {
+  border-color: rgba(240, 66, 255, 0.6);
+  box-shadow: 0 0 20px -6px rgba(240, 66, 255, 0.52);
 }
 
 .burger span {

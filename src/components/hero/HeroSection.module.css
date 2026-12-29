@@ -566,7 +566,7 @@
   }
 }
 
-/* desktop hero left-card buttons: locked sizing and anchored hover */
+/* desktop hero left-card buttons: locked sizing, global orchid hover & magnetic shift */
 @media (min-aspect-ratio: 6/5) and (min-width: 960px) {
   .hcopy .acts {
     align-items: stretch;
@@ -577,20 +577,6 @@
     height: 44px;
     min-height: 44px;
     padding: 0 1em;
-    transition: background-position 0.35s ease, background-color 0.25s ease,
-      border-color 0.25s ease, box-shadow 0.25s ease;
-  }
-
-  .hcopy .acts :global(.btn:hover) {
-    transform: none;
-    border-color: rgba(245, 236, 255, 0.24);
-    box-shadow: 0 6px 22px -6px rgba(240, 66, 255, 0.52);
-  }
-
-  .hcopy .acts :global(.btn.ghost:hover) {
-    background: rgba(74, 26, 122, 0.5);
-    border-color: var(--lilac);
-    box-shadow: 0 6px 20px -8px rgba(182, 109, 255, 0.45);
   }
 }
 
