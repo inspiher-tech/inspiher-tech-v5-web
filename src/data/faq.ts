@@ -6,7 +6,11 @@ import {
   FAQ_TIMELINE_LINES,
 } from "./eventConfig";
 
-const PRIZE_TEXT = EVENT_PRIZES.map((p) => `${p.place} (${p.amount})`).join(", ");
+const PRIZE_LABELS = EVENT_PRIZES.map((p) => `${p.place} (${p.amount})`);
+const PRIZE_TEXT =
+  PRIZE_LABELS.length > 1
+    ? `${PRIZE_LABELS.slice(0, -1).join(", ")} and ${PRIZE_LABELS[PRIZE_LABELS.length - 1]}`
+    : (PRIZE_LABELS[0] ?? "");
 
 export const FAQ_EMPHASIS_RULES: readonly EmphasisRule[] = [
   { phrase: "InspiHER{Tech} V5.0", tone: "strong" },
@@ -40,6 +44,8 @@ export const FAQ_EMPHASIS_RULES: readonly EmphasisRule[] = [
   ),
   { phrase: EVENT_FINAL_VENUE, tone: "em" },
   { phrase: "laptops, chargers", tone: "strong" },
+  { phrase: "Every participant", tone: "strong" },
+  { phrase: "certificate", tone: "em" },
 ];
 
 export const FAQ_DATA: FaqData = {
@@ -71,7 +77,11 @@ export const FAQ_DATA: FaqData = {
     },
     {
       question: "What are the prizes and what should finalists bring?",
-      answer: `Cash prizes are awarded to ${PRIZE_TEXT}. Delegates shortlisted for Phase 3 (InspiHER{Agentrix}) at ${EVENT_FINAL_VENUE} must bring their own laptops, chargers, and any required equipment.`,
+      answerLines: [
+        `Cash prizes are awarded to ${PRIZE_TEXT}.`,
+        `Delegates shortlisted for Phase 3 (InspiHER{Agentrix}) at ${EVENT_FINAL_VENUE} must bring their own laptops, chargers, and any required equipment.`,
+        "Every participant will be awarded a certificate in recognition of their participation in InspiHER{Tech} V5.0.",
+      ],
     },
   ],
 };
