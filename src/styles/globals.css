@@ -42,6 +42,7 @@
   --dorchid: #7e22ce;
   --mute: #bfaed6;
   --line: rgba(216, 180, 254, 0.16);
+  --site-grid: clamp(56px, 8.333vw, 120px);
   --glass: rgba(27, 10, 46, 0.62);
   --display: "Shock", "Bebas Neue", sans-serif;
   --head: "Bebas Neue", Impact, sans-serif;

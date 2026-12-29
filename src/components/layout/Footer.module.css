@@ -93,7 +93,6 @@
 }
 
 .subtleGrid {
-  --grid-cell: clamp(56px, 4.8vw, 90px);
   position: absolute;
   inset: 1px 0 0;
   z-index: 0;
@@ -101,7 +100,7 @@
   background-image:
     linear-gradient(var(--line) 1px, transparent 1px),
     linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: var(--grid-cell) var(--grid-cell);
+  background-size: var(--site-grid) var(--site-grid);
   background-position: 50% 0;
   -webkit-mask-image:
     radial-gradient(84% 72% at 50% 48%, rgba(0, 0, 0, 0.88) 12%, transparent 94%),
@@ -317,8 +316,8 @@
 
 /* Exact baseline match with first link under CONNECT */
 .address {
-  font: 400 clamp(0.65rem, 2.7vw, 0.76rem) / 1.48 var(--body);
-  letter-spacing: -0.016em;
+  font: 400 clamp(0.76rem, 3.2vw, 0.88rem) / 1.48 var(--body);
+  letter-spacing: -0.01em;
   color: rgba(242, 232, 255, 0.9);
   white-space: nowrap;
 }
@@ -391,8 +390,8 @@
   }
 
   .address {
-    font-size: 0.65rem;
-    line-height: 1.44;
+    font-size: 0.76rem;
+    line-height: 1.45;
   }
 
   .dateMeta,
@@ -503,7 +502,7 @@
   }
 
   .address {
-    font-size: clamp(0.68rem, 2.75vw, 0.8rem);
+    font-size: clamp(0.82rem, 3.4vw, 0.94rem);
     line-height: 1.5;
   }
 
@@ -544,7 +543,7 @@
   }
 
   .address {
-    font-size: 0.82rem;
+    font-size: 0.9rem;
   }
 
   .dateMeta {
@@ -565,8 +564,7 @@
   }
 
   .subtleGrid {
-    --grid-cell: clamp(64px, 4.6vw, 94px);
-    background-size: var(--grid-cell) var(--grid-cell);
+    background-size: var(--site-grid) var(--site-grid);
     background-position: 50% 0;
     -webkit-mask-image:
       radial-gradient(84% 70% at 50% 48%, rgba(0, 0, 0, 0.9) 14%, transparent 95%),
@@ -638,7 +636,7 @@
   }
 
   .address {
-    font-size: clamp(0.8rem, 0.7rem + 0.16vw, 0.92rem);
+    font-size: clamp(0.88rem, 0.78rem + 0.18vw, 1rem);
     line-height: 1.52;
   }
 

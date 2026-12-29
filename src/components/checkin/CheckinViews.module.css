@@ -15,9 +15,8 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  --desk-grid: clamp(64px, 8.333vw, 128px);
-  background: linear-gradient(var(--line) 1px, transparent 1px) 50% 0 / var(--desk-grid) var(--desk-grid),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px) 50% 0 / var(--desk-grid) var(--desk-grid);
+  background: linear-gradient(var(--line) 1px, transparent 1px) 50% 0 / var(--site-grid) var(--site-grid),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 50% 0 / var(--site-grid) var(--site-grid);
   -webkit-mask: radial-gradient(64% 58% at 50% 35%, rgba(0, 0, 0, 0.65), transparent 88%);
   mask: radial-gradient(64% 58% at 50% 35%, rgba(0, 0, 0, 0.65), transparent 88%);
   opacity: 0.35;

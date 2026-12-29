@@ -24,8 +24,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 12.5%,
-    linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 8.333% 100%;
+  background: linear-gradient(var(--line) 1px, transparent 1px) 50% 0 / var(--site-grid) var(--site-grid),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 50% 0 / var(--site-grid) var(--site-grid);
   -webkit-mask: radial-gradient(60% 60% at 50% 45%, #000, transparent);
   mask: radial-gradient(60% 60% at 50% 45%, #000, transparent);
   opacity: 0.7;
@@ -295,7 +295,13 @@
   }
 
   .hero:before {
-    display: none;
+    display: block;
+    height: 100svh;
+    min-height: 540px;
+    bottom: auto;
+    -webkit-mask: radial-gradient(76% 62% at 50% 42%, rgba(0, 0, 0, 0.9) 10%, transparent 92%);
+    mask: radial-gradient(76% 62% at 50% 42%, rgba(0, 0, 0, 0.9) 10%, transparent 92%);
+    opacity: 0.52;
   }
 
   .first {

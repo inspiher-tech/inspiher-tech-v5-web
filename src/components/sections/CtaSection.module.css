@@ -51,10 +51,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  --cta-grid: clamp(56px, 7.2vw, 112px);
-  --cta-grid-line: rgba(216, 180, 254, 0.16);
-  background: linear-gradient(var(--cta-grid-line) 1px, transparent 1px) 50% 50% / var(--cta-grid) var(--cta-grid),
-    linear-gradient(90deg, var(--cta-grid-line) 1px, transparent 1px) 50% 50% / var(--cta-grid) var(--cta-grid);
+  background: linear-gradient(var(--line) 1px, transparent 1px) 50% 0 / var(--site-grid) var(--site-grid),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 50% 0 / var(--site-grid) var(--site-grid);
   -webkit-mask-image: radial-gradient(72% 68% at 50% 52%, rgba(0, 0, 0, 0.48) 0%, rgba(0, 0, 0, 0.92) 42%, rgba(0, 0, 0, 0.55) 72%, transparent 96%),
     linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   -webkit-mask-composite: source-in;

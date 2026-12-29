@@ -32,7 +32,7 @@ export const SITE_CONFIG: SiteConfig = {
     "An Agentic AI coding competition by the IEEE WIE Student Branch Affinity Group of SLTC.",
   footerDisclaimer: "The character and her voice are AI-generated.",
   footerAddressLines: [
-    "Sri Lanka Technological Campus",
+    "SLTC Premises",
     "Padukka, Sri Lanka",
   ],
   footerEmail: "insphiersltc@gmail.com",
