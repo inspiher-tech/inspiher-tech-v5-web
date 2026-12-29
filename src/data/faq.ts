@@ -78,7 +78,7 @@ export const FAQ_DATA: FaqData = {
       question: "What are the Phase 1 submission details and Phase 2 quiz format?",
       answerLines: [
         "For Phase 1 (InspiHER{Agent Forge}), exact challenge details, submission platform, schedule, judging criteria, and shortlisted team count are to be announced.",
-        "For Phase 2 (InspiHER{AgentPulse}), the quiz covers algorithmic thinking, logical reasoning, mathematical aptitude, and AI-driven decision-making — the exact quiz platform and format are to be announced.",
+        "For Phase 2 (InspiHER{AgentPulse}), the quiz covers algorithmic thinking, logical reasoning, mathematical aptitude, and AI-driven decision-making, the exact quiz platform and format are to be announced.",
         "Finalist teams will be selected based on their performance in the competition tasks and online quizzes conducted during the earlier phases. Check the Roadmap for the latest deadlines.",
       ],
     },
