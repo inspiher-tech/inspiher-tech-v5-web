@@ -98,8 +98,8 @@
   z-index: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(rgba(216, 180, 254, 0.22) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(216, 180, 254, 0.22) 1px, transparent 1px);
+    linear-gradient(rgba(216, 180, 254, 0.19) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(216, 180, 254, 0.19) 1px, transparent 1px);
   background-size: var(--site-grid) var(--site-grid);
   background-position: 50% 0;
   -webkit-mask-image:
@@ -110,7 +110,7 @@
     radial-gradient(84% 72% at 50% 48%, rgba(0, 0, 0, 0.88) 12%, transparent 94%),
     linear-gradient(180deg, transparent 0%, #000 14%, #000 76%, transparent 95%);
   mask-composite: intersect;
-  opacity: 0.72;
+  opacity: 0.58;
 }
 
 /* Open vertical frame — optical balance across short phones, tall phones, laptops & 2K+ */
@@ -605,7 +605,7 @@
       radial-gradient(84% 70% at 50% 48%, rgba(0, 0, 0, 0.9) 14%, transparent 95%),
       linear-gradient(180deg, transparent 0%, #000 16%, #000 72%, transparent 92%);
     mask-composite: intersect;
-    opacity: 0.82;
+    opacity: 0.66;
   }
 
   .upperStage {
