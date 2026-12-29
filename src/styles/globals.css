@@ -74,6 +74,8 @@ html {
   overflow-x: hidden;
   overflow-x: clip;
   overflow-anchor: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--ink0);
@@ -84,7 +86,16 @@ body {
   font: 400 var(--t-body) / 1.65 var(--body);
   overflow-x: hidden;
   overflow-x: clip;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   -webkit-font-smoothing: antialiased;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 a {
