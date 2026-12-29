@@ -610,6 +610,14 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let scrollingUntil = 0;
     let lastRenderAt = 0;
     const onAnyScroll = () => {
+      if (
+        wideQuery.matches &&
+        metrics &&
+        window.scrollY > metrics.roadTop + metrics.roadHeight + 120 &&
+        lastVisibility === "hidden"
+      ) {
+        return;
+      }
       const now = performance.now();
       lastActivityAt = now;
       if (isTouchOrMobile) {
@@ -618,8 +626,10 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (!mesh || disposed || contextLost || pageSuspended || document.hidden) {
         return;
       }
-      // Uses only cached metrics & window.scrollY; re-attaches WebGL on frame 1 when returning to Hero.
-      place();
+      // Uses only cached metrics & window.scrollY; skip duplicate desktop place() when rAF is already queued.
+      if (!wideQuery.matches || !loopRafId) {
+        place();
+      }
       if (isTouchOrMobile && !isAudioPlayingRef.current() && !isSpeakingRef.current) {
         if (scrollWakeTimer !== null) {
           window.clearTimeout(scrollWakeTimer);

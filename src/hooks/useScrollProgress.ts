@@ -39,6 +39,9 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
     let maxScroll = 0;
     let viewportHeight = window.innerHeight;
     let lastProgressCss = "";
+    let lastScrolledPast20 = false;
+    let activeBandMinY = -Infinity;
+    let activeBandMaxY = -Infinity;
 
     const measureMetrics = () => {
       const sy = window.scrollY;
@@ -59,29 +62,44 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
           top: measureEl.getBoundingClientRect().top + sy,
         };
       });
+      activeBandMinY = -Infinity;
+      activeBandMaxY = -Infinity;
     };
 
     const resolveActiveSection = (scrollY: number): string => {
       if (sectionTops.length === 0) {
+        activeBandMinY = -Infinity;
+        activeBandMaxY = Infinity;
         return "home";
       }
 
-      const handoffY = scrollY + viewportHeight * 0.46;
-      let activeId = sectionTops[0]?.id || "home";
+      const offset = viewportHeight * 0.46;
+      const handoffY = scrollY + offset;
+      let activeIndex = 0;
 
-      for (const section of sectionTops) {
-        if (section.top <= handoffY) {
-          activeId = section.id;
+      for (let i = 0; i < sectionTops.length; i += 1) {
+        if ((sectionTops[i]?.top ?? Infinity) <= handoffY) {
+          activeIndex = i;
         }
       }
 
-      return activeId;
+      activeBandMinY =
+        activeIndex > 0
+          ? (sectionTops[activeIndex]?.top ?? 0) - offset
+          : -Infinity;
+      activeBandMaxY =
+        activeIndex + 1 < sectionTops.length
+          ? (sectionTops[activeIndex + 1]?.top ?? Infinity) - offset
+          : Infinity;
+
+      return sectionTops[activeIndex]?.id || "home";
     };
 
     const updateScroll = () => {
       rafId = 0;
       const y = window.scrollY;
       const scrolledPast20 = y > 20;
+      lastScrolledPast20 = scrolledPast20;
       const activeSectionId = resolveActiveSection(y);
 
       if (!portraitQuery.matches) {
@@ -138,6 +156,16 @@ export function useScrollProgress(isMenuOpen: boolean): ScrollProgressState {
     };
 
     const scheduleUpdate = () => {
+      if (!portraitQuery.matches && sectionTops.length > 0) {
+        const y = window.scrollY;
+        if (
+          (y > 20) === lastScrolledPast20 &&
+          y >= activeBandMinY &&
+          y < activeBandMaxY
+        ) {
+          return;
+        }
+      }
       if (!rafId) {
         rafId = window.requestAnimationFrame(updateScroll);
       }
