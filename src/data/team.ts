@@ -25,7 +25,7 @@ export const TEAM_AND_CONTACT_DATA: TeamAndContactData = {
       index: 2,
       icon: "social",
       label: "Follow us",
-      lines: ["@ieee_wie_sltc"],
+      lines: ["@sltcwie"],
     },
   ],
   teamHeading: "Organising committee contacts",

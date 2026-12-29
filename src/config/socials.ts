@@ -22,22 +22,22 @@ export const SOCIAL_LINKS: readonly SocialLink[] = [
   {
     platform: "facebook",
     label: "Facebook",
-    href: "https://www.facebook.com/SLTC.IEEE.WIE",
+    href: "https://www.facebook.com/sltcwie",
   },
   {
     platform: "instagram",
     label: "Instagram",
-    href: "https://www.instagram.com/ieee_wie_sltc",
+    href: "https://www.instagram.com/sltcwie",
   },
   {
     platform: "linkedin",
     label: "LinkedIn",
-    href: "https://www.linkedin.com/company/ieee-wie-sltc",
+    href: "https://www.linkedin.com/company/ieee-wie-student-branch-affinity-group-of-sltc",
   },
   {
     platform: "whatsapp",
     label: "WhatsApp Channel",
-    href: "https://whatsapp.com/channel/0029Va",
+    href: "https://whatsapp.com/channel/0029Va4VPX18vd1Lbx3Voq2p",
   },
 ];
 

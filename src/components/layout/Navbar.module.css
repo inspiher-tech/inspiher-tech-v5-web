@@ -220,12 +220,6 @@
     font-size: 0.8rem;
   }
 
-  .nav .end :global(.btn):after {
-    content: "";
-    position: absolute;
-    inset: -5px 0;
-  }
-
   .nav .end :global(.btn) svg {
     display: none;
   }

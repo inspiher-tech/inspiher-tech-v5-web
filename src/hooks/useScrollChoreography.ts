@@ -929,7 +929,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       }
 
       const boundButtons = new WeakSet<HTMLElement>();
-      const bindMagneticButton = (btn: HTMLElement) => {
+      const bindButtonSpotlight = (btn: HTMLElement) => {
         if (
           boundButtons.has(btn) ||
           btn.getAttribute("aria-disabled") === "true" ||
@@ -938,18 +938,16 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           return;
         }
         boundButtons.add(btn);
-        const bx = gsap.quickTo(btn, "x", { duration: 0.45, ease: "power3.out" });
-        const by = gsap.quickTo(btn, "y", { duration: 0.45, ease: "power3.out" });
-        const clamp = (value: number, limit: number) =>
-          Math.max(-limit, Math.min(limit, value));
         const onMove = (event: PointerEvent) => {
           const rect = btn.getBoundingClientRect();
-          bx(clamp((event.clientX - rect.left - rect.width / 2) * 0.16, 9));
-          by(clamp((event.clientY - rect.top - rect.height / 2) * 0.22, 6));
+          const x = event.clientX - rect.left;
+          const y = event.clientY - rect.top;
+          btn.style.setProperty("--btn-mx", `${x.toFixed(1)}px`);
+          btn.style.setProperty("--btn-my", `${y.toFixed(1)}px`);
         };
         const onLeave = () => {
-          bx(0);
-          by(0);
+          btn.style.setProperty("--btn-mx", "50%");
+          btn.style.setProperty("--btn-my", "50%");
         };
         btn.addEventListener("pointermove", onMove, { passive: true });
         btn.addEventListener("pointerleave", onLeave, { passive: true });
@@ -963,12 +961,12 @@ export function useScrollChoreography(): ScrollChoreographyControls {
 
       document
         .querySelectorAll<HTMLElement>(".btn:not([aria-disabled='true']):not(:disabled)")
-        .forEach(bindMagneticButton);
+        .forEach(bindButtonSpotlight);
 
       const onPointerOver = (event: PointerEvent) => {
         const target = event.target as HTMLElement | null;
         const btn = target?.closest?.(".btn") as HTMLElement | null;
-        if (btn) bindMagneticButton(btn);
+        if (btn) bindButtonSpotlight(btn);
       };
       document.addEventListener("pointerover", onPointerOver, { passive: true });
       pointerCleanups.push(() => document.removeEventListener("pointerover", onPointerOver));

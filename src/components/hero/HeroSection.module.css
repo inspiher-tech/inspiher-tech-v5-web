@@ -566,7 +566,7 @@
   }
 }
 
-/* desktop hero left-card buttons: locked sizing, global orchid hover & magnetic shift */
+/* desktop hero left-card buttons: locked sizing, global stationary spotlight hover */
 @media (min-aspect-ratio: 6/5) and (min-width: 960px) {
   .hcopy .acts {
     align-items: stretch;
