@@ -28,6 +28,7 @@ type SlideSlot =
 
 const SLIDE_DURATION_MS = 1800;
 const RESUME_AFTER_TOUCH_MS = 900;
+const TAG_READ_PAUSE_MS = 1800;
 const SWIPE_THRESHOLD_PX = 36;
 
 function getSlideSlot(
@@ -90,6 +91,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
   const total = items.length;
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
+  const [revealedSlideId, setRevealedSlideId] = useState<string | null>(null);
   const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(
     () => new Set()
   );
@@ -99,6 +101,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
   const isInViewRef = useRef(false);
   const isHoveredRef = useRef(false);
   const isInteractingRef = useRef(false);
+  const wasSwipeRef = useRef(false);
   const elapsedMsRef = useRef(0);
   const lastTickRef = useRef(0);
   const resumeTimerRef = useRef<number | null>(null);
@@ -143,6 +146,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
       const forwardDist = (wrapped - activeIndex + total) % total;
       const backwardDist = (activeIndex - wrapped + total) % total;
       setDirection(explicitDir ?? (forwardDist <= backwardDist ? 1 : -1));
+      setRevealedSlideId(null);
       resetProgressVisual();
       setActiveIndex(wrapped);
     },
@@ -206,7 +210,8 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
       dragDeltaXRef.current = 0;
       dragAxisRef.current = "none";
 
-      if (Math.abs(dx) >= SWIPE_THRESHOLD_PX) {
+      wasSwipeRef.current = Math.abs(dx) >= SWIPE_THRESHOLD_PX;
+      if (wasSwipeRef.current) {
         if (dx < 0) goNext();
         else goPrev();
       }
@@ -243,6 +248,32 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
       }
     },
     []
+  );
+
+  const handleCenterCardClick = useCallback(
+    (itemId: string) => {
+      if (wasSwipeRef.current) {
+        wasSwipeRef.current = false;
+        return;
+      }
+      setRevealedSlideId((prev) => {
+        const opening = prev !== itemId;
+        clearResumeTimer();
+        if (opening) {
+          isInteractingRef.current = true;
+          resumeTimerRef.current = window.setTimeout(() => {
+            resumeTimerRef.current = null;
+            isInteractingRef.current = false;
+            lastTickRef.current = performance.now();
+          }, TAG_READ_PAUSE_MS);
+        } else {
+          isInteractingRef.current = false;
+          lastTickRef.current = performance.now();
+        }
+        return opening ? itemId : null;
+      });
+    },
+    [clearResumeTimer]
   );
 
   // Track section visibility so progress loop only runs while in view
@@ -306,6 +337,7 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
         if (elapsedMsRef.current >= SLIDE_DURATION_MS) {
           elapsedMsRef.current = 0;
           setDirection(1);
+          setRevealedSlideId(null);
           setActiveIndex((prev) => (prev + 1) % total);
         }
       }
@@ -362,14 +394,17 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
           >
             {items.map((item, idx) => {
               const pos = getSlideSlot(idx, activeIndex, total, direction);
-              const isVisible =
-                pos === "center" || pos === "prev" || pos === "next";
+              const isCenter = pos === "center";
+              const isVisible = isCenter || pos === "prev" || pos === "next";
               const isSide = pos === "prev" || pos === "next";
               return (
                 <div
                   key={item.id}
                   className={styles.slide}
                   data-pos={pos}
+                  data-tag-open={
+                    isCenter && revealedSlideId === item.id ? "true" : "false"
+                  }
                   data-slide-index={idx}
                   aria-hidden={!isVisible}
                   onPointerEnter={isVisible ? handleCardPointerEnter : undefined}
@@ -377,7 +412,9 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
                   onClick={
                     isSide
                       ? () => goTo(idx, pos === "next" ? 1 : -1)
-                      : undefined
+                      : isCenter
+                        ? () => handleCenterCardClick(item.id)
+                        : undefined
                   }
                 >
                   <figure className={styles.card}>
