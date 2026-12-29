@@ -63,14 +63,23 @@ export function HeroSection({ data }: HeroSectionProps) {
     };
 
     const wake = () => {
-      if (!rafId) {
+      if (!rafId && !document.hidden) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    const stopRaf = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+        lastTs = 0;
+      }
+    };
+
     const setTargetFromPoint = (clientX: number, clientY: number) => {
-      const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
+      if (window.scrollY > vh) return;
+      const vw = Math.max(1, window.innerWidth);
       tx = clamp((clientX / vw - 0.5) * 2);
       ty = clamp((clientY / vh - 0.5) * 2);
       wake();
@@ -80,6 +89,10 @@ export function HeroSection({ data }: HeroSectionProps) {
       tx = 0;
       ty = 0;
       wake();
+    };
+
+    const onVisibilityOrPageHide = () => {
+      if (document.hidden) stopRaf();
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -114,9 +127,11 @@ export function HeroSection({ data }: HeroSectionProps) {
     heroEl.addEventListener("touchmove", onTouch, { passive: true });
     heroEl.addEventListener("touchend", onTouchEnd, { passive: true });
     heroEl.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityOrPageHide);
+    window.addEventListener("pagehide", stopRaf, { passive: true });
 
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
+      stopRaf();
       heroEl.removeEventListener("pointermove", onPointerMove);
       heroEl.removeEventListener("pointerdown", onPointerDown);
       heroEl.removeEventListener("pointerup", onPointerRelease);
@@ -126,6 +141,8 @@ export function HeroSection({ data }: HeroSectionProps) {
       heroEl.removeEventListener("touchmove", onTouch);
       heroEl.removeEventListener("touchend", onTouchEnd);
       heroEl.removeEventListener("touchcancel", onTouchEnd);
+      document.removeEventListener("visibilitychange", onVisibilityOrPageHide);
+      window.removeEventListener("pagehide", stopRaf);
       heroEl.style.removeProperty("--plx-x");
       heroEl.style.removeProperty("--plx-y");
     };

@@ -448,3 +448,11 @@
   display: none;
 }
 
+@media (max-aspect-ratio: 6/5) and (pointer: coarse) {
+  .console {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(168deg, rgba(56, 20, 96, 0.88), rgba(14, 5, 26, 0.95) 64%);
+  }
+}
+

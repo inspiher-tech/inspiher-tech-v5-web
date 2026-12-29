@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import Lenis from "lenis";
 import {
   FINE_POINTER_QUERY,
   PORTRAIT_PHONE_QUERY,
@@ -23,7 +22,6 @@ export interface ScrollChoreographyControls {
 }
 
 export function useScrollChoreography(): ScrollChoreographyControls {
-  const lenisRef = useRef<Lenis | null>(null);
   const introRef = useRef<gsap.core.Timeline | null>(null);
   const introStartedRef = useRef(false);
 
@@ -37,26 +35,27 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     ScrollTrigger.config({ ignoreMobileResize: true });
 
     const isTouchOrMobile = window.matchMedia(TOUCH_OR_MOBILE_QUERY).matches;
-
-    let lenis: Lenis | null = null;
-    const onLenisScroll = () => ScrollTrigger.update();
-    const rafLenis = (timeSec: number) => {
-      lenis?.raf(timeSec * 1000);
-    };
-
-    if (!isTouchOrMobile) {
-      lenis = new Lenis({
-        lerp: 0.095,
-        wheelMultiplier: 0.95,
-        autoRaf: false,
-      });
-      lenisRef.current = lenis;
-      lenis.on("scroll", onLenisScroll);
-      gsap.ticker.add(rafLenis);
-      gsap.ticker.lagSmoothing(0);
-    }
-
     const pointerCleanups: Array<() => void> = [];
+
+    const setPageHiddenAttr = (hidden: boolean) => {
+      if (hidden) {
+        document.documentElement.dataset.pageHidden = "true";
+      } else {
+        delete document.documentElement.dataset.pageHidden;
+      }
+    };
+    const onGlobalVisibility = () => setPageHiddenAttr(document.hidden);
+    const onGlobalPageHide = () => setPageHiddenAttr(true);
+    const onGlobalPageShow = () => setPageHiddenAttr(document.hidden);
+    document.addEventListener("visibilitychange", onGlobalVisibility);
+    window.addEventListener("pagehide", onGlobalPageHide, { passive: true });
+    window.addEventListener("pageshow", onGlobalPageShow, { passive: true });
+    pointerCleanups.push(() => {
+      document.removeEventListener("visibilitychange", onGlobalVisibility);
+      window.removeEventListener("pagehide", onGlobalPageHide);
+      window.removeEventListener("pageshow", onGlobalPageShow);
+      delete document.documentElement.dataset.pageHidden;
+    });
 
     const ctx = gsap.context(() => {
       const isPortrait = window.matchMedia(PORTRAIT_PHONE_QUERY).matches;
@@ -358,17 +357,22 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           marqueeTrack.style.transform = `translate3d(${x}px,0,0)`;
         };
 
+        let marqueeSuspended = false;
+        const syncMarqueeTicker = () => {
+          if (active && !document.hidden && !marqueeSuspended) {
+            gsap.ticker.add(tickMarquee);
+          } else {
+            gsap.ticker.remove(tickMarquee);
+          }
+        };
+
         ScrollTrigger.create({
           trigger: marqueeEl,
           start: "top bottom",
           end: "bottom top",
           onToggle: (self) => {
             active = self.isActive;
-            if (self.isActive) {
-              gsap.ticker.add(tickMarquee);
-            } else {
-              gsap.ticker.remove(tickMarquee);
-            }
+            syncMarqueeTicker();
           },
           onUpdate: (self) => {
             if (isTouchOrMobile) return;
@@ -377,14 +381,32 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           },
         });
 
+        const onMarqueeVisibility = () => {
+          marqueeSuspended = document.hidden;
+          syncMarqueeTicker();
+        };
+        const onMarqueePageHide = () => {
+          marqueeSuspended = true;
+          syncMarqueeTicker();
+        };
+        const onMarqueePageShow = () => {
+          marqueeSuspended = document.hidden;
+          syncMarqueeTicker();
+        };
         const resetHalf = () => {
           half = 0;
         };
+        document.addEventListener("visibilitychange", onMarqueeVisibility);
+        window.addEventListener("pagehide", onMarqueePageHide, { passive: true });
+        window.addEventListener("pageshow", onMarqueePageShow, { passive: true });
         window.addEventListener("resize", resetHalf, { passive: true });
-        pointerCleanups.push(() =>
-          window.removeEventListener("resize", resetHalf)
-        );
-        pointerCleanups.push(() => gsap.ticker.remove(tickMarquee));
+        pointerCleanups.push(() => {
+          document.removeEventListener("visibilitychange", onMarqueeVisibility);
+          window.removeEventListener("pagehide", onMarqueePageHide);
+          window.removeEventListener("pageshow", onMarqueePageShow);
+          window.removeEventListener("resize", resetHalf);
+          gsap.ticker.remove(tickMarquee);
+        });
       }
 
       // Responsive matchMedia choreography
@@ -995,7 +1017,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     }
 
     const onRefresh = () => {
-      lenis?.resize();
       ScrollTrigger.refresh();
     };
     let lastWidth = window.innerWidth;
@@ -1014,7 +1035,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       }
       resizeTimer = window.setTimeout(() => {
         resizeTimer = null;
-        lenis?.resize();
         ScrollTrigger.refresh();
       }, 140);
     };
@@ -1026,7 +1046,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       resizeTimer = window.setTimeout(() => {
         resizeTimer = null;
         lastWidth = window.innerWidth;
-        lenis?.resize();
         ScrollTrigger.refresh();
       }, 180);
     };
@@ -1047,12 +1066,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       window.removeEventListener("load", onRefresh);
       pointerCleanups.forEach((fn) => fn());
       ctx.revert();
-      if (lenis) {
-        gsap.ticker.remove(rafLenis);
-        lenis.off("scroll", onLenisScroll);
-        lenis.destroy();
-        lenisRef.current = null;
-      }
       introRef.current = null;
     };
   }, []);
@@ -1062,7 +1075,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
-    lenisRef.current?.scrollTo(0, { immediate: true, force: true });
     if (!window.matchMedia(REDUCED_MOTION_QUERY).matches) {
       ScrollTrigger.refresh();
     }
@@ -1070,13 +1082,9 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     introRef.current?.play();
   }, []);
 
-  const stopLenis = useCallback(() => {
-    lenisRef.current?.stop();
-  }, []);
+  const stopLenis = useCallback(() => {}, []);
 
-  const startLenis = useCallback(() => {
-    lenisRef.current?.start();
-  }, []);
+  const startLenis = useCallback(() => {}, []);
 
   const scrollToHash = useCallback((hash: string) => {
     if (!hash.startsWith("#")) return;
@@ -1088,38 +1096,25 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         ? (document.querySelector<HTMLElement>("[data-cta-stage]") ?? rawTarget)
         : rawTarget;
 
-    const lenis = lenisRef.current;
     const wide = window.matchMedia(WIDE_JOURNEY_QUERY).matches;
     const navEl = document.querySelector<HTMLElement>("nav[data-main-nav]");
     const navOffset = navEl ? navEl.offsetHeight : 0;
-
-    if (lenis) {
-      lenis.resize();
-      lenis.start();
-      lenis.scrollTo(target, {
-        duration: 1.4,
-        force: true,
-        offset:
-          hash === "#registration" || (target.id === "roadmap" && wide)
-            ? 0
-            : -10,
-      });
-    } else {
-      const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
-      const offset = hash === "#registration" ? 0 : navOffset + 8;
-      const top = Math.max(
-        0,
-        target.getBoundingClientRect().top + window.scrollY - offset
-      );
-      window.scrollTo({
-        top,
-        behavior: reduced ? "auto" : "smooth",
-      });
-    }
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    const offset =
+      hash === "#registration" || (target.id === "roadmap" && wide)
+        ? 0
+        : navOffset + 8;
+    const top = Math.max(
+      0,
+      target.getBoundingClientRect().top + window.scrollY - offset
+    );
+    window.scrollTo({
+      top,
+      behavior: reduced ? "auto" : "smooth",
+    });
   }, []);
 
   const refreshTriggers = useCallback(() => {
-    lenisRef.current?.resize();
     ScrollTrigger.refresh();
   }, []);
 
