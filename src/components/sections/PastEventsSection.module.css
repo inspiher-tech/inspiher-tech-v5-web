@@ -27,8 +27,6 @@
 }
 
 .header :global(h2.title) {
-  font-size: clamp(2.25rem, 0.9rem + 5.6vw, 7.4rem);
-  line-height: 0.96;
   white-space: nowrap;
   text-wrap: nowrap;
   text-align: center;
