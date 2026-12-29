@@ -57,6 +57,8 @@
 .links a {
   padding: 7px clamp(10px, 0.8vw, 18px);
   border-radius: 99px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   transition: color 0.25s, background 0.25s;
 }
 
