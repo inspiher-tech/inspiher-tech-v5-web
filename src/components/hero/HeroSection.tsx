@@ -32,8 +32,6 @@ export function HeroSection({ data }: HeroSectionProps) {
     let ty = 0;
     let cx = 0;
     let cy = 0;
-    let targetAmp = 0;
-    let curAmp = 0;
     let rafId = 0;
     let lastTs = 0;
 
@@ -42,9 +40,6 @@ export function HeroSection({ data }: HeroSectionProps) {
     const writeVars = () => {
       heroEl.style.setProperty("--plx-x", cx.toFixed(4));
       heroEl.style.setProperty("--plx-y", cy.toFixed(4));
-      heroEl.style.setProperty("--veil-x", `${(50 + cx * 36).toFixed(2)}%`);
-      heroEl.style.setProperty("--veil-y", `${(44 + cy * 30).toFixed(2)}%`);
-      heroEl.style.setProperty("--veil-on", curAmp.toFixed(4));
     };
 
     const tick = (ts: number) => {
@@ -54,13 +49,11 @@ export function HeroSection({ data }: HeroSectionProps) {
 
       cx += (tx - cx) * alpha;
       cy += (ty - cy) * alpha;
-      curAmp += (targetAmp - curAmp) * alpha;
       writeVars();
 
-      if (Math.hypot(tx - cx, ty - cy) < 0.001 && Math.abs(targetAmp - curAmp) < 0.005) {
+      if (Math.hypot(tx - cx, ty - cy) < 0.001) {
         cx = tx;
         cy = ty;
-        curAmp = targetAmp;
         writeVars();
         rafId = 0;
         lastTs = 0;
@@ -75,30 +68,27 @@ export function HeroSection({ data }: HeroSectionProps) {
       }
     };
 
-    const setTargetFromPoint = (clientX: number, clientY: number, amp: number) => {
+    const setTargetFromPoint = (clientX: number, clientY: number) => {
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
       tx = clamp((clientX / vw - 0.5) * 2);
       ty = clamp((clientY / vh - 0.5) * 2);
-      targetAmp = amp;
       wake();
     };
 
     const resetTarget = () => {
       tx = 0;
       ty = 0;
-      targetAmp = 0;
       wake();
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      const amp = event.pointerType === "mouse" ? 0.72 : 1;
-      setTargetFromPoint(event.clientX, event.clientY, amp);
+      setTargetFromPoint(event.clientX, event.clientY);
     };
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === "mouse") return;
-      setTargetFromPoint(event.clientX, event.clientY, 1);
+      setTargetFromPoint(event.clientX, event.clientY);
     };
 
     const onPointerRelease = () => {
@@ -108,7 +98,7 @@ export function HeroSection({ data }: HeroSectionProps) {
     const onTouch = (event: TouchEvent) => {
       const touch = event.touches[0];
       if (!touch) return;
-      setTargetFromPoint(touch.clientX, touch.clientY, 1);
+      setTargetFromPoint(touch.clientX, touch.clientY);
     };
 
     const onTouchEnd = () => {
@@ -138,18 +128,12 @@ export function HeroSection({ data }: HeroSectionProps) {
       heroEl.removeEventListener("touchcancel", onTouchEnd);
       heroEl.style.removeProperty("--plx-x");
       heroEl.style.removeProperty("--plx-y");
-      heroEl.style.removeProperty("--veil-x");
-      heroEl.style.removeProperty("--veil-y");
-      heroEl.style.removeProperty("--veil-on");
     };
   }, []);
 
   return (
     <section ref={heroRef} className={styles.hero} id="home">
       <div className={styles.first} data-hero-first>
-        <div className={styles.stageBg} aria-hidden="true" data-hero-stage-bg>
-          <div className={styles.touchVeil} data-hero-touch-veil />
-        </div>
         <div className={styles.lock} data-hero-lock>
           <h1 aria-label={data.ariaLabel}>
             <span className={styles.kicker} aria-hidden="true" data-hero-kicker>
