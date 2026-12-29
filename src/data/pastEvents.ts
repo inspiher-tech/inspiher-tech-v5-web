@@ -54,7 +54,7 @@ export const PAST_EVENTS_ITEMS: readonly PastEventItem[] = [
     shortEdition: "V4.0",
     year: "2026",
     imageSrc: "/images/past-events/v4-finals.webp",
-    alt: "InspiHER{Tech} V4.0 delegates and organising committee group photo",
+    alt: "InspiHER{Tech} V4.0 delegates and organizing committee group photo",
     objectPosition: "50% 48%",
   },
   {
@@ -90,7 +90,7 @@ export const PAST_EVENTS_ITEMS: readonly PastEventItem[] = [
     shortEdition: "V3.0",
     year: "2025",
     imageSrc: "/images/past-events/v3-community.webp",
-    alt: "InspiHER{Tech} V3.0 delegates, guests, and organising committee",
+    alt: "InspiHER{Tech} V3.0 delegates, guests, and organizing committee",
     objectPosition: "50% 45%",
   },
   {

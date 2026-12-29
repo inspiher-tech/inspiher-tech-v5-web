@@ -3,10 +3,10 @@ import type { TeamAndContactData } from "@/types/site";
 export const TEAM_AND_CONTACT_DATA: TeamAndContactData = {
   id: "contact",
   badge: "Contact",
-  eyebrowMeta: "ORGANISING COMMITTEE CONTACTS",
+  eyebrowMeta: "ORGANIZING COMMITTEE CONTACTS",
   titleLead: "Talk to",
   titleEm: "our team.",
-  lead: "Reach the organising committee for delegate support, competition clarifications, or participation.",
+  lead: "Reach the organizing committee for delegate support, competition clarifications, or participation.",
   orgHeading: "IEEE WIE SLTC",
   contactCards: [
     {
@@ -28,8 +28,8 @@ export const TEAM_AND_CONTACT_DATA: TeamAndContactData = {
       lines: ["@sltcwie"],
     },
   ],
-  teamHeading: "Organising committee contacts",
-  teamAriaLabel: "Organising committee contacts",
+  teamHeading: "Organizing committee contacts",
+  teamAriaLabel: "Organizing committee contacts",
   teamMembers: [
     {
       role: "CHAIRPERSON",
