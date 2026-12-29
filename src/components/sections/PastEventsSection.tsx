@@ -328,9 +328,13 @@ export function PastEventsSection({ meta, items }: PastEventsSectionProps) {
       id={meta.id}
       aria-label="Past events"
     >
+      <div className="eyebrow centered wrap">
+        <i aria-hidden="true" />
+        <b>{meta.badge}</b>
+        <i aria-hidden="true" />
+      </div>
       <div className="wrap">
         <header className={styles.header}>
-          <span className={styles.badgePill}>{meta.badge}</span>
           <TitleWords lead={meta.titleLead} em={meta.titleEm} />
           <p className={`lead ${styles.subtitle}`} data-rise>
             {meta.subtitle}

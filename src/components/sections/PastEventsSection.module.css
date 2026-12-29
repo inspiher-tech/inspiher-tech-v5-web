@@ -12,20 +12,6 @@
   margin-inline: auto;
 }
 
-.badgePill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 14px;
-  border-radius: 99px;
-  background: var(--lilac);
-  color: var(--ink0);
-  font: 700 var(--t-label) / 1 var(--mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  margin-bottom: clamp(18px, 2.2vw, 28px);
-}
-
 .header :global(h2.title) {
   white-space: nowrap;
   text-wrap: nowrap;
