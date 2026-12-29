@@ -214,7 +214,7 @@
 .metaCols {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  column-gap: clamp(20px, 6.2vw, 44px);
+  column-gap: clamp(28px, calc(12vw - 14px), 48px);
   row-gap: 24px;
   align-items: start;
 }
@@ -382,7 +382,7 @@
   }
 
   .metaCols {
-    column-gap: 18px;
+    column-gap: 28px;
   }
 
   .metaLink {
@@ -586,7 +586,7 @@
 
   .upperGrid {
     display: grid;
-    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: clamp(36px, 6vw, 110px);
     align-items: start;
   }
@@ -614,7 +614,7 @@
   .metaCols {
     justify-self: end;
     grid-template-columns: auto auto;
-    column-gap: clamp(44px, 5.2vw, 96px);
+    column-gap: clamp(56px, 6.8vw, 124px);
     padding-top: 4px;
   }
 
