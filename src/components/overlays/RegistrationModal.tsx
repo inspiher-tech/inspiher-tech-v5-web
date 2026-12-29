@@ -1059,7 +1059,6 @@ export function RegistrationModal() {
       hidden={isHidden}
       tabIndex={-1}
       data-registration-modal
-      data-lenis-prevent
       onClick={(event) => {
         if (event.target === event.currentTarget && !isSubmitting) {
           closeRegistration();
@@ -1134,7 +1133,6 @@ export function RegistrationModal() {
                 ref={cardBodyRef}
                 className={styles.cardBody}
                 data-registration-body
-                data-lenis-prevent
               >
                 {formError && (
                   <div className={styles.bannerError} role="alert">
@@ -1299,7 +1297,6 @@ export function RegistrationModal() {
                 ref={cardBodyRef}
                 className={styles.cardBody}
                 data-registration-body
-                data-lenis-prevent
               >
                 {formError && (
                   <div className={styles.bannerError} role="alert">

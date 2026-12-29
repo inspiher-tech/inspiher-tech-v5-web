@@ -15,8 +15,6 @@ const DESKTOP_SCRUB_QUERY = "(min-width: 1024px) and (pointer: fine)";
 
 export interface ScrollChoreographyControls {
   readonly startIntro: () => void;
-  readonly stopLenis: () => void;
-  readonly startLenis: () => void;
   readonly scrollToHash: (hash: string) => void;
   readonly refreshTriggers: () => void;
 }
@@ -1082,10 +1080,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     introRef.current?.play();
   }, []);
 
-  const stopLenis = useCallback(() => {}, []);
-
-  const startLenis = useCallback(() => {}, []);
-
   const scrollToHash = useCallback((hash: string) => {
     if (!hash.startsWith("#")) return;
     const rawTarget = document.getElementById(hash.slice(1));
@@ -1120,8 +1114,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
 
   return {
     startIntro,
-    stopLenis,
-    startLenis,
     scrollToHash,
     refreshTriggers,
   };

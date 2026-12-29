@@ -165,17 +165,11 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
       aria-labelledby="lp-t"
       hidden={!isRendered}
       tabIndex={-1}
-      data-lenis-prevent=""
-      data-lenis-prevent-wheel=""
-      data-lenis-prevent-touch=""
       onClick={handleBackdropClick}
     >
       <div
         ref={sheetRef}
         className={styles.lpSheet}
-        data-lenis-prevent=""
-        data-lenis-prevent-wheel=""
-        data-lenis-prevent-touch=""
       >
         <div className={styles.lpTopBar}>
           <div className={styles.sheetHandle} aria-hidden="true" />
@@ -198,9 +192,6 @@ export function LegalOverlay({ data }: LegalOverlayProps) {
         <div
           ref={scrollBodyRef}
           className={styles.lpScrollBody}
-          data-lenis-prevent=""
-          data-lenis-prevent-wheel=""
-          data-lenis-prevent-touch=""
           onScroll={handleScroll}
         >
           <div className={styles.lpIn}>
