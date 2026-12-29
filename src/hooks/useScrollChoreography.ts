@@ -59,38 +59,64 @@ export function useScrollChoreography(): ScrollChoreographyControls {
     const pointerCleanups: Array<() => void> = [];
 
     const ctx = gsap.context(() => {
+      const isPortrait = window.matchMedia(PORTRAIT_PHONE_QUERY).matches;
+      const sliceOffsets = isPortrait
+        ? [-34, 28, -24, 38, -20]
+        : [-64, 52, -44, 68, -36];
+      const wordStage = document.querySelector<HTMLElement>("[data-hero-wordstage]");
+
       const intro = gsap.timeline({ paused: true });
 
       intro
+        .set("[data-hero-giant], [data-hero-tick]", { opacity: 0 }, 0)
+        .set("[data-hero-slices]", { opacity: 1, display: "block" }, 0)
         .fromTo(
-          "[data-hero-giant] i:not([data-giant-br])",
+          "[data-hero-slice]",
           {
-            x: (index: number) =>
-              (index % 2 === 0 ? -1 : 1) * (20 + (index % 3) * 14),
+            x: (index: number) => sliceOffsets[index] ?? 0,
             opacity: 0,
             force3D: true,
           },
           {
-            x: 0,
-            opacity: 1,
-            duration: 0.36,
-            stagger: 0.016,
+            keyframes: [
+              {
+                x: (index: number) => -(sliceOffsets[index] ?? 0) * 0.22,
+                opacity: 1,
+                duration: 0.23,
+              },
+              {
+                x: 0,
+                opacity: 1,
+                duration: 0.15,
+              },
+            ],
+            stagger: 0.02,
             ease: "steps(5)",
             force3D: true,
-            clearProps: "transform,opacity",
           },
-          0.04
+          0.02
+        )
+        .set("[data-hero-giant], [data-hero-tick]", { opacity: 1, clearProps: "opacity" }, 0.49)
+        .set("[data-hero-slices]", { display: "none", opacity: 0 }, 0.49)
+        .call(
+          () => {
+            if (wordStage) {
+              wordStage.dataset.sheen = "play";
+            }
+          },
+          [],
+          0.49
         )
         .fromTo(
           "[data-anchor='hero'] picture",
           {
             opacity: 0,
-            filter: "brightness(1.55) contrast(0.76)",
+            filter: "brightness(1.5) contrast(0.78)",
           },
           {
             opacity: 1,
             filter: "brightness(1) contrast(1)",
-            duration: 0.42,
+            duration: 0.44,
             ease: "power2.out",
             clearProps: "filter,opacity",
           },
@@ -99,14 +125,15 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         .fromTo(
           "[data-hero-echo]",
           {
-            xPercent: (index: number) => (index ? 8 : -8),
+            xPercent: (index: number) => (index ? 6 : -6),
             opacity: 0,
             force3D: true,
           },
           {
             xPercent: 0,
             opacity: 1,
-            duration: 0.5,
+            duration: 0.52,
+            stagger: 0.06,
             ease: "power3.out",
             force3D: true,
             clearProps: "transform,opacity",
@@ -114,18 +141,24 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           0.16
         )
         .fromTo(
+          "[data-kicker-lead-line]",
+          { scaleX: 0, transformOrigin: "100% 50%" },
+          { scaleX: 1, duration: 0.48, ease: "power3.out", clearProps: "transform" },
+          0.2
+        )
+        .fromTo(
           "[data-hero-kicker] i:not([data-kicker-lead-line])",
           { scaleX: 0, transformOrigin: "0 50%" },
-          { scaleX: 1, duration: 0.46, ease: "power3.out", clearProps: "transform" },
+          { scaleX: 1, duration: 0.48, ease: "power3.out", clearProps: "transform" },
           0.2
         )
         .fromTo(
           "[data-hero-kicker] b, [data-hero-kicker] small",
-          { opacity: 0, y: 8, force3D: true },
+          { opacity: 0, y: 10, force3D: true },
           {
             opacity: 1,
             y: 0,
-            duration: 0.5,
+            duration: 0.52,
             stagger: 0.05,
             ease: "power4.out",
             force3D: true,
@@ -138,11 +171,11 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           { opacity: 0 },
           {
             opacity: 1,
-            duration: 0.56,
+            duration: 0.54,
             ease: "power3.out",
             clearProps: "opacity",
           },
-          0.38
+          0.36
         )
         .fromTo(
           "[data-hero-intro] > div",
@@ -158,7 +191,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           0.52
         );
 
-      if (!window.matchMedia(PORTRAIT_PHONE_QUERY).matches) {
+      if (!isPortrait) {
         intro
           .fromTo(
             "[data-hero-hcopy]",
@@ -171,7 +204,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               force3D: true,
               clearProps: "transform,opacity",
             },
-            0.5
+            0.48
           )
           .fromTo(
             "[data-hero-hcopy] > div",
@@ -185,7 +218,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               force3D: true,
               clearProps: "transform,opacity",
             },
-            0.58
+            0.56
           )
           .fromTo(
             "[data-hero-count]",
@@ -198,7 +231,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               force3D: true,
               clearProps: "transform,opacity",
             },
-            0.64
+            0.62
           );
       }
 
@@ -650,35 +683,35 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         if (!intro.progress()) {
           intro
             .fromTo(
-              "[data-hero-tick], [data-hero-mloop] p",
+              "[data-hero-mloop] p",
               {
-                x: (index: number) => (index % 2 === 0 ? -24 : 24),
+                xPercent: (index: number) => (index ? 6 : -6),
                 opacity: 0,
                 force3D: true,
               },
               {
-                x: 0,
+                xPercent: 0,
                 opacity: 1,
-                duration: 0.36,
-                stagger: 0.03,
-                ease: "steps(5)",
+                duration: 0.52,
+                stagger: 0.06,
+                ease: "power3.out",
                 force3D: true,
                 clearProps: "transform,opacity",
               },
-              0.06
+              0.16
             )
             .fromTo(
               "[data-hero-console]",
-              { y: 18, opacity: 0, force3D: true },
+              { y: 16, opacity: 0, force3D: true },
               {
                 y: 0,
                 opacity: 1,
-                duration: 0.62,
+                duration: 0.64,
                 ease: "power4.out",
                 force3D: true,
                 clearProps: "transform,opacity",
               },
-              0.52
+              0.48
             );
         }
 
@@ -903,17 +936,6 @@ export function useScrollChoreography(): ScrollChoreographyControls {
 
     // Pointer depth on fine pointers (clean up listeners on unmount)
     if (window.matchMedia(FINE_POINTER_QUERY).matches) {
-      const heroEl = document.querySelector<HTMLElement>("#home");
-      const giantEl = document.querySelector<HTMLElement>("[data-hero-giant]");
-      if (heroEl && giantEl) {
-        const hx = gsap.quickTo(giantEl, "x", { duration: 0.9, ease: "power3.out" });
-        const onHeroMove = (event: PointerEvent) => {
-          hx((event.clientX / window.innerWidth - 0.5) * -26);
-        };
-        heroEl.addEventListener("pointermove", onHeroMove, { passive: true });
-        pointerCleanups.push(() => heroEl.removeEventListener("pointermove", onHeroMove));
-      }
-
       const partnerCard = document.querySelector<HTMLElement>("[data-partner-card]");
       const braceEl = document.querySelector<HTMLElement>("[data-partner-brace]");
       if (partnerCard && braceEl) {
