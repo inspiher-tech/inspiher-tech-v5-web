@@ -432,7 +432,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                   trigger: em,
                   start: "top 80%",
                   end: "top 45%",
-                  scrub: 0.12,
+                  scrub: 0.16,
                 },
               }
             );
@@ -452,7 +452,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: statementP,
                 start: "top 82%",
                 end: "bottom 52%",
-                scrub: 0.12,
+                scrub: 0.16,
               },
             }
           );
@@ -471,7 +471,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger,
               start: "top bottom",
               end: "bottom top",
-              scrub: 0.12,
+              scrub: 0.16,
               invalidateOnRefresh: true,
             },
           });
@@ -492,7 +492,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: ctaSection,
                 start: "top bottom",
                 end: "bottom top",
-                scrub: 0.12,
+                scrub: 0.16,
                 invalidateOnRefresh: true,
               },
             }
@@ -522,7 +522,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: partnerCard,
                 start: "top bottom",
                 end: "top 45%",
-                scrub: 0.12,
+                scrub: 0.16,
               },
             }
           );
@@ -549,7 +549,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
                 trigger: ctaStage,
                 start: "top 88%",
                 end: "top 6%",
-                scrub: 0.12,
+                scrub: 0.16,
                 invalidateOnRefresh: true,
               },
             }
@@ -626,7 +626,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
           trigger: "#home",
           start: "top top",
           end: "bottom top",
-          scrub: 0.12,
+          scrub: 0.16,
           invalidateOnRefresh: true,
         };
         gsap.fromTo(
@@ -689,7 +689,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger: "#guideline",
               start: "top bottom",
               end: "bottom top",
-              scrub: 0.12,
+              scrub: 0.16,
             },
           }
         );
@@ -705,7 +705,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
               trigger: "[data-guide-wrap]",
               start: "top 92%",
               end: "top 40%",
-              scrub: 0.12,
+              scrub: 0.16,
             },
           }
         );
@@ -1140,7 +1140,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
 
         const isNotchedWheel = event.deltaMode !== 0 || Math.abs(rawDelta) >= 40;
         const multiplier = isNotchedWheel ? 1.35 : 1.2;
-        activeTau = isNotchedWheel ? 48 : 26;
+        activeTau = isNotchedWheel ? 56 : 28;
         const impulse = Math.max(-420, Math.min(420, rawDelta * multiplier));
 
         event.preventDefault();

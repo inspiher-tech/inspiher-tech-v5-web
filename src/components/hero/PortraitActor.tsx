@@ -40,7 +40,8 @@ interface AnchorMetrics {
 const clamp = (value: number, min = 0, max = 1): number =>
   Math.max(min, Math.min(max, value));
 
-const easeSmoothstep = (t: number): number => t * t * (3 - 2 * t);
+const easeSmootherstep = (t: number): number =>
+  t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 const IDENTITY_FACE_MAP = new THREE.Vector4(1, 1, 0, 0);
@@ -193,7 +194,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let revealFailsafeTimer: number | null = null;
     let loopRafId = 0;
     let idleTimerId: number | null = null;
-    let scrollWakeTimer: number | null = null;
     let lastActivityAt = performance.now();
     let lastFrameAt = 0;
     let emaOverrun = 0;
@@ -204,6 +204,12 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let isBlinkingUntil = 0;
     let heroInView = true;
     let soloInView = false;
+    let smoothSy = window.scrollY;
+    let prevJourneyCx = 0;
+    let targetJourneyYaw = 0;
+    let targetJourneyTilt = 0;
+    let journeyYaw = 0;
+    let journeyTilt = 0;
 
     const getMinDprFloor = () => {
       const deviceDpr = Math.max(1, window.devicePixelRatio || 1);
@@ -315,6 +321,10 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (Math.abs(nextHeroW - prevHeroW) >= 1 || Math.abs(nextHeroH - prevHeroH) >= 1) {
         aw = 0;
       }
+      smoothSy = window.scrollY;
+      prevJourneyCx = 0;
+      targetJourneyYaw = 0;
+      targetJourneyTilt = 0;
     };
 
     const fit = (w: number, h: number) => {
@@ -384,17 +394,21 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       needsPaint = true;
     };
 
-    const place = () => {
+    const place = (overrideSy?: number) => {
       if (!metrics) {
         measureMetrics();
       }
       let m = metrics;
       if (!m) return;
 
-      const sy = window.scrollY;
+      const rawSy = window.scrollY;
       const vh = window.innerHeight || m.vh;
+      const sy = wideQuery.matches ? (overrideSy ?? smoothSy) : rawSy;
 
       if (!wideQuery.matches) {
+        targetJourneyYaw = 0;
+        targetJourneyTilt = 0;
+        prevJourneyCx = 0;
         const visibleHeight = (docTop: number, height: number) =>
           Math.max(0, Math.min(docTop - sy + height, vh) - Math.max(docTop - sy, 0));
         const soloScore = visibleHeight(m.soloDocTop, m.soloHeight);
@@ -482,8 +496,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
       const w0 = m.heroWidth;
       const h0 = m.heroHeight;
-      const t1 = easeSmoothstep(clamp(sy / Math.max(1, m.aboutTop * 0.92)));
-      const t2 = easeSmoothstep(
+      const t1 = easeSmootherstep(clamp(sy / Math.max(1, m.aboutTop * 0.92)));
+      const t2 = easeSmootherstep(
         clamp((sy - (m.roadTop - vh)) / Math.max(1, vh * 0.92))
       );
       const w = mix(mix(w0, m.aboutWidth, t1), m.roadWidth, t2);
@@ -494,13 +508,20 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         t2
       );
 
+      const dx = prevJourneyCx ? cx - prevJourneyCx : 0;
+      prevJourneyCx = cx;
+      targetJourneyYaw = clamp(dx * 0.0022, -0.14, 0.14);
+      targetJourneyTilt = clamp(-dx * 0.0007, -0.035, 0.035);
+
       const cross = Math.sin(Math.PI * t2);
       const end = m.roadTop + m.roadHeight - sy;
-      const y = Math.min(vh, end) - h + h * 0.3 * cross;
+      const y = Math.min(vh, end) - h + h * 0.24 * cross;
       const x = cx - w / 2;
 
-      seen = sy < 120 || (y < vh && y + h > 0);
+      seen = sy < 120 || rawSy < 120 || (y < vh && y + h > 0);
       if (!seen) {
+        targetJourneyYaw = 0;
+        targetJourneyTilt = 0;
         if (lastVisibility !== "hidden") {
           lastVisibility = "hidden";
           actor.style.visibility = "hidden";
@@ -508,7 +529,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         return;
       }
 
-      const nextOpacity = (1 - 0.93 * Math.pow(cross, 0.6)).toFixed(4);
+      const nextOpacity = (1 - 0.86 * Math.pow(cross, 0.72)).toFixed(4);
       fit(w0, h0);
       actorBoxLeft = x;
       actorBoxTop = y;
@@ -614,6 +635,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         wideQuery.matches &&
         metrics &&
         window.scrollY > metrics.roadTop + metrics.roadHeight + 120 &&
+        Math.abs(window.scrollY - smoothSy) < 0.5 &&
         lastVisibility === "hidden"
       ) {
         return;
@@ -626,20 +648,19 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (!mesh || disposed || contextLost || pageSuspended || document.hidden) {
         return;
       }
-      // Uses only cached metrics & window.scrollY; skip duplicate desktop place() when rAF is already queued.
-      if (!wideQuery.matches || !loopRafId) {
-        place();
-      }
-      if (isTouchOrMobile && !isAudioPlayingRef.current() && !isSpeakingRef.current) {
-        if (scrollWakeTimer !== null) {
-          window.clearTimeout(scrollWakeTimer);
+      if (wideQuery.matches) {
+        const jumpLimit = Math.max(1200, window.innerHeight * 1.8);
+        if (Math.abs(window.scrollY - smoothSy) > jumpLimit) {
+          smoothSy = window.scrollY;
+          prevJourneyCx = 0;
         }
-        scrollWakeTimer = window.setTimeout(() => {
-          scrollWakeTimer = null;
-          place();
-          wakeLoop();
-        }, 150);
+        if (!loopRafId) {
+          place(smoothSy);
+        }
+        wakeLoop();
       } else {
+        // Uses only cached metrics & window.scrollY; keep mobile portrait alive & crisp immediately.
+        place();
         wakeLoop();
       }
     };
@@ -726,7 +747,10 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       }
       const m = metrics;
       if (!m) return true;
-      return window.scrollY <= m.roadTop + m.roadHeight + 120;
+      return (
+        Math.abs(window.scrollY - smoothSy) > 0.5 ||
+        window.scrollY <= m.roadTop + m.roadHeight + 120
+      );
     };
 
     const ensureBlinkScheduled = () => {
@@ -794,34 +818,57 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         stopLoop();
         return;
       }
-      place();
+
+      const now = nowTs || performance.now();
+      const frameDt =
+        lastFrameAt > 0 ? Math.min(50, Math.max(4, now - lastFrameAt)) : 16.67;
+
+      let journeyGliding = false;
+      if (wideQuery.matches) {
+        const rawSy = window.scrollY;
+        const syDiff = rawSy - smoothSy;
+        const jumpLimit = Math.max(1200, window.innerHeight * 1.8);
+        if (Math.abs(syDiff) < 0.35 || Math.abs(syDiff) > jumpLimit) {
+          smoothSy = rawSy;
+        } else {
+          smoothSy += syDiff * (1 - Math.exp(-frameDt / 52));
+          journeyGliding = true;
+        }
+        place(smoothSy);
+      } else {
+        place();
+      }
+
       if (!wideQuery.matches && !heroInView && !soloInView) {
         stopLoop();
         return;
       }
-      if (!seen) {
+      if (!seen && !journeyGliding) {
         stopLoop();
         return;
       }
 
-      const now = nowTs || performance.now();
       const t = now / 1000;
       const audioPlaying = isAudioPlayingRef.current();
       const speechActive = audioPlaying || isSpeakingRef.current;
       const talking = audioPlaying;
       const isBlinking = now < isBlinkingUntil;
       const isScrollingNow = isTouchOrMobile && now < scrollingUntil;
-      if (speechActive) {
+      if (speechActive || journeyGliding) {
         lastActivityAt = now;
       }
 
-      const mobileInterval = speechActive || isBlinking ? 16 : isLowTierMobile ? 40 : 32;
+      const mobileInterval =
+        speechActive || isBlinking
+          ? 16
+          : isScrollingNow
+            ? isLowTierMobile
+              ? 42
+              : 30
+            : isLowTierMobile
+              ? 40
+              : 32;
       if (isTouchOrMobile && !needsPaint) {
-        if (isScrollingNow && !speechActive && !isBlinking) {
-          lastFrameAt = 0;
-          scheduleNextFrame(true);
-          return;
-        }
         if (now - lastRenderAt < mobileInterval) {
           scheduleNextFrame(false);
           return;
@@ -833,6 +880,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         !isTouchOrMobile &&
         !speechActive &&
         !isBlinking &&
+        !journeyGliding &&
         now - lastActivityAt > 4000;
       const targetInterval = isTouchOrMobile ? mobileInterval : 16.67;
 
@@ -887,8 +935,9 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       const tx = idle ? Math.sin(t * 0.5) * (talking ? 0.18 : 0.4) : aim.x;
       const ty = idle ? Math.sin(t * 0.37) * 0.16 : aim.y;
 
-      cur.x += (tx - cur.x) * 0.05;
-      cur.y += (ty - cur.y) * 0.05;
+      const curAlpha = 1 - Math.exp(-frameDt / 320);
+      cur.x += (tx - cur.x) * curAlpha;
+      cur.y += (ty - cur.y) * curAlpha;
 
       const mouthSample = sampleMouthRef.current();
       const mo = mouthSample[0];
@@ -934,20 +983,26 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       }
 
       targetBrow -= 1.3 * uniforms.blink.value;
-      browCur += (targetBrow - browCur) * 0.14;
+      const browAlpha = 1 - Math.exp(-frameDt / 110);
+      const empAlpha = 1 - Math.exp(-frameDt / 200);
+      const journeyAlpha = 1 - Math.exp(-frameDt / 140);
+      browCur += (targetBrow - browCur) * browAlpha;
       uniforms.brow.value = browCur;
 
-      empX += (targetEmpX - empX) * 0.08;
-      empY += (targetEmpY - empY) * 0.08;
-      empZ += (targetEmpZ - empZ) * 0.08;
-      empLight += (targetEmpLight - empLight) * 0.08;
+      empX += (targetEmpX - empX) * empAlpha;
+      empY += (targetEmpY - empY) * empAlpha;
+      empZ += (targetEmpZ - empZ) * empAlpha;
+      empLight += (targetEmpLight - empLight) * empAlpha;
 
-      mesh.rotation.y = cur.x * 0.17 + empY;
+      journeyYaw += (targetJourneyYaw - journeyYaw) * journeyAlpha;
+      journeyTilt += (targetJourneyTilt - journeyTilt) * journeyAlpha;
+
+      mesh.rotation.y = cur.x * 0.17 + empY + journeyYaw;
       mesh.rotation.x =
         cur.y * 0.06 +
         empX +
         (talking ? Math.sin(t * 2.7) * 0.012 + uniforms.mo.value * 0.008 : 0);
-      mesh.rotation.z = empZ + (talking ? Math.sin(t * 1.1) * 0.006 : 0);
+      mesh.rotation.z = empZ + journeyTilt + (talking ? Math.sin(t * 1.1) * 0.006 : 0);
       mesh.position.set(
         cur.x * aw * 0.008,
         (mesh.userData.y as number) + Math.sin(t * 1.3) * ah * 0.003,
@@ -960,10 +1015,11 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         nextSaccade = now + 900 + Math.random() * 1800;
       }
 
-      uniforms.gaze.value.x +=
-        ((talking ? 0 : tx * 5) + sx - uniforms.gaze.value.x) * 0.28;
-      uniforms.gaze.value.y +=
-        ((talking ? 0 : ty * 2.5) + sy2 - uniforms.gaze.value.y) * 0.28;
+      const gazeAlpha = 1 - Math.exp(-frameDt / 50);
+      const targetGazeX = (talking ? 0 : tx * 5 + journeyYaw * 14) + sx;
+      const targetGazeY = (talking ? 0 : ty * 2.5) + sy2;
+      uniforms.gaze.value.x += (targetGazeX - uniforms.gaze.value.x) * gazeAlpha;
+      uniforms.gaze.value.y += (targetGazeY - uniforms.gaze.value.y) * gazeAlpha;
       uniforms.light.value = cur.x + empLight * 0.6;
       uniforms.lightY.value = cur.y - empLight * 0.45;
       uniforms.time.value = t;
@@ -1345,7 +1401,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (blinkTimer !== null) window.clearTimeout(blinkTimer);
       if (revealFailsafeTimer !== null) window.clearTimeout(revealFailsafeTimer);
       if (resizeDebounceTimer !== null) window.clearTimeout(resizeDebounceTimer);
-      if (scrollWakeTimer !== null) window.clearTimeout(scrollWakeTimer);
       stopLoop();
       soloObserver?.disconnect();
       resizeObserver?.disconnect();
