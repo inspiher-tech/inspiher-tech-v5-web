@@ -55,18 +55,27 @@ const MOBILE_CHEST_QUERY = "(max-aspect-ratio: 6/5) and (max-width: 768px)";
 export function PortraitActor({ assets }: PortraitActorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const { isReady, welcomeAudio } = useSiteExperience();
-  const { sampleMouth, isAudioPlaying, getVoiceCueState } = welcomeAudio;
+  const { isSpeaking, sampleMouth, isAudioPlaying, getVoiceCueState } = welcomeAudio;
   const isReadyRef = useRef(isReady);
+  const isSpeakingRef = useRef(isSpeaking);
   const sampleMouthRef = useRef(sampleMouth);
   const isAudioPlayingRef = useRef(isAudioPlaying);
   const getVoiceCueStateRef = useRef(getVoiceCueState);
   const startRevealRef = useRef<(() => void) | null>(null);
+  const wakeForAudioRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     sampleMouthRef.current = sampleMouth;
     isAudioPlayingRef.current = isAudioPlaying;
     getVoiceCueStateRef.current = getVoiceCueState;
   }, [sampleMouth, isAudioPlaying, getVoiceCueState]);
+
+  useEffect(() => {
+    isSpeakingRef.current = isSpeaking;
+    if (isSpeaking) {
+      wakeForAudioRef.current?.();
+    }
+  }, [isSpeaking]);
 
   useEffect(() => {
     isReadyRef.current = isReady;
@@ -109,6 +118,9 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       actor.remove();
       return;
     }
+
+    const maxAnisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    const supportsNpotMipmaps = renderer.capabilities.isWebGL2;
 
     const root = document.documentElement;
     const wideQuery = window.matchMedia(WIDE_JOURNEY_QUERY);
@@ -184,12 +196,20 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let scrollWakeTimer: number | null = null;
     let lastActivityAt = performance.now();
     let lastFrameAt = 0;
-    let emaDt = 16.67;
+    let emaOverrun = 0;
     let slowStreak = 0;
     let fastStreak = 0;
+    let lastScaleChangeAt = 0;
     let isBlinkingUntil = 0;
     let heroInView = true;
     let soloInView = false;
+
+    const getMinDprFloor = () => {
+      const deviceDpr = Math.max(1, window.devicePixelRatio || 1);
+      return isTouchOrMobile
+        ? Math.min(deviceDpr, 1.25)
+        : Math.min(deviceDpr, 1.5);
+    };
 
     const loader = new THREE.TextureLoader();
     const loadTex = (src: string) =>
@@ -198,8 +218,16 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       );
 
     const configurePortraitTexture = (tex: THREE.Texture) => {
-      tex.generateMipmaps = false;
-      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      if (supportsNpotMipmaps) {
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.anisotropy = maxAnisotropy;
+      } else {
+        tex.generateMipmaps = false;
+        tex.minFilter = THREE.LinearFilter;
+      }
+      tex.needsUpdate = true;
       return tex;
     };
 
@@ -301,24 +329,26 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       ah = h;
       const cw = w * 1.16;
       const ch = h * 1.1;
-      const maxDpr = isLowTierMobile
-        ? 1.15
-        : isTouchOrMobile
+      const deviceDpr = Math.max(1, window.devicePixelRatio || 1);
+      const minDprFloor = getMinDprFloor();
+      const maxDpr = isTouchOrMobile
+        ? isLowTierMobile
           ? 1.5
-          : cores >= 8
-            ? 2
-            : 1.75;
-      const maxPixels = isLowTierMobile
-        ? 1.35e6
-        : isTouchOrMobile
-          ? 2.0e6
-          : 3.6e6;
-      baseDpr = Math.min(
-        window.devicePixelRatio || 1,
-        maxDpr,
-        Math.sqrt(maxPixels / Math.max(1, cw * ch))
+          : 1.75
+        : cores >= 6
+          ? 2
+          : 1.75;
+      const maxPixels = isTouchOrMobile
+        ? isLowTierMobile
+          ? 2.6e6
+          : 3.4e6
+        : 6.5e6;
+      baseDpr = Math.max(
+        minDprFloor,
+        Math.min(deviceDpr, maxDpr, Math.sqrt(maxPixels / Math.max(1, cw * ch)))
       );
-      renderer.setPixelRatio(Math.max(0.6, baseDpr * perfScale));
+      const effectiveDpr = Math.max(minDprFloor, baseDpr * perfScale);
+      renderer.setPixelRatio(effectiveDpr);
       renderer.setSize(cw, ch, false);
       cam.aspect = cw / ch;
       cam.fov = (2 * Math.atan(ch / 2 / D) * 180) / Math.PI;
@@ -368,8 +398,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
           Math.max(0, Math.min(docTop - sy + height, vh) - Math.max(docTop - sy, 0));
         const soloScore = visibleHeight(m.soloDocTop, m.soloHeight);
         const heroScore = visibleHeight(m.heroDocTop, m.heroHeight);
-        heroInView = heroScore > 0;
-        soloInView = soloScore > 0;
+        heroInView = m.heroDocTop - sy + m.heroHeight > -240 && m.heroDocTop - sy < vh + 240;
+        soloInView = m.soloDocTop - sy + m.soloHeight > -240 && m.soloDocTop - sy < vh + 240;
 
         if (mobileChestQuery.matches) {
           const useSolo = soloScore > heroScore && soloScore > 0;
@@ -585,12 +615,13 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (wideQuery.matches) {
         place();
       }
-      if (isTouchOrMobile && !isAudioPlayingRef.current()) {
+      if (isTouchOrMobile && !isAudioPlayingRef.current() && !isSpeakingRef.current) {
         if (scrollWakeTimer !== null) {
           window.clearTimeout(scrollWakeTimer);
         }
         scrollWakeTimer = window.setTimeout(() => {
           scrollWakeTimer = null;
+          place();
           wakeLoop();
         }, 150);
       } else {
@@ -651,9 +682,11 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       if (Math.abs(nextScale - perfScale) < 0.01) return;
       perfScale = nextScale;
       if (aw > 0 && ah > 0) {
-        renderer.setPixelRatio(Math.max(0.6, baseDpr * perfScale));
+        const effectiveDpr = Math.max(getMinDprFloor(), baseDpr * perfScale);
+        renderer.setPixelRatio(effectiveDpr);
         renderer.setSize(aw * 1.16, ah * 1.1, false);
         needsPaint = true;
+        paintNow();
       }
     };
 
@@ -681,11 +714,25 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       return window.scrollY <= m.roadTop + m.roadHeight + 120;
     };
 
+    const ensureBlinkScheduled = () => {
+      if (
+        blinkTimer === null &&
+        !disposed &&
+        !document.hidden &&
+        !pageSuspended &&
+        !contextLost &&
+        shouldRunLoop()
+      ) {
+        scheduleBlink();
+      }
+    };
+
     const scheduleNextFrame = (quietIdle: boolean) => {
       if (!shouldRunLoop() || loopRafId || idleTimerId !== null) return;
       if (quietIdle) {
         idleTimerId = window.setTimeout(() => {
           idleTimerId = null;
+          lastFrameAt = 0;
           if (shouldRunLoop() && !loopRafId) {
             loopRafId = window.requestAnimationFrame(frame);
           }
@@ -697,6 +744,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     function wakeLoop() {
       if (!shouldRunLoop()) return;
+      ensureBlinkScheduled();
       if (idleTimerId !== null) {
         window.clearTimeout(idleTimerId);
         idleTimerId = null;
@@ -706,6 +754,23 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         loopRafId = window.requestAnimationFrame(frame);
       }
     }
+
+    wakeForAudioRef.current = () => {
+      if (disposed || document.hidden || pageSuspended || contextLost) return;
+      markActive();
+      slowStreak = 0;
+      emaOverrun = 0;
+      if (perfScale < 1) {
+        lastScaleChangeAt = performance.now();
+        applyPerfScale(1);
+      }
+      needsPaint = true;
+      if (mesh) {
+        place();
+        wakeLoop();
+        ensureBlinkScheduled();
+      }
+    };
 
     const frame = (nowTs: number) => {
       loopRafId = 0;
@@ -725,18 +790,23 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
       const now = nowTs || performance.now();
       const t = now / 1000;
-      const talking = isAudioPlayingRef.current();
-      if (talking) {
+      const audioPlaying = isAudioPlayingRef.current();
+      const speechActive = audioPlaying || isSpeakingRef.current;
+      const talking = audioPlaying;
+      const isBlinking = now < isBlinkingUntil;
+      const isScrollingNow = isTouchOrMobile && now < scrollingUntil;
+      if (speechActive) {
         lastActivityAt = now;
       }
 
+      const mobileInterval = speechActive || isBlinking ? 16 : isLowTierMobile ? 40 : 32;
       if (isTouchOrMobile && !needsPaint) {
-        if (now < scrollingUntil && !talking) {
+        if (isScrollingNow && !speechActive && !isBlinking) {
+          lastFrameAt = 0;
           scheduleNextFrame(true);
           return;
         }
-        const minInterval = talking ? 16 : isLowTierMobile ? 48 : 36;
-        if (now - lastRenderAt < minInterval) {
+        if (now - lastRenderAt < mobileInterval) {
           scheduleNextFrame(false);
           return;
         }
@@ -745,32 +815,47 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
       const isQuietDesktopIdle =
         !isTouchOrMobile &&
-        !talking &&
-        now > isBlinkingUntil &&
+        !speechActive &&
+        !isBlinking &&
         now - lastActivityAt > 4000;
+      const targetInterval = isTouchOrMobile ? mobileInterval : 16.67;
 
-      if (lastFrameAt > 0 && !isQuietDesktopIdle) {
+      if (speechActive) {
+        slowStreak = 0;
+        emaOverrun = 0;
+        if (perfScale < 1) {
+          lastScaleChangeAt = now;
+          applyPerfScale(1);
+        }
+      } else if (lastFrameAt > 0 && !isQuietDesktopIdle && !isScrollingNow) {
         const dt = now - lastFrameAt;
-        if (dt > 4 && dt < 120) {
-          emaDt = emaDt * 0.88 + dt * 0.12;
-          if (emaDt > 28) {
+        if (dt > 4 && dt < 140) {
+          const overrun = Math.max(0, dt - targetInterval);
+          emaOverrun = emaOverrun * 0.88 + overrun * 0.12;
+          const cooldownElapsed = now - lastScaleChangeAt >= 2500;
+          if (emaOverrun > 18) {
             slowStreak += 1;
             fastStreak = 0;
-            if (slowStreak >= 18) {
+            if (slowStreak >= 24 && cooldownElapsed) {
               slowStreak = 0;
-              if (perfScale > 0.65) {
-                applyPerfScale(perfScale > 0.85 ? 0.8 : 0.65);
+              if (perfScale > 0.82) {
+                lastScaleChangeAt = now;
+                applyPerfScale(perfScale > 0.92 ? 0.9 : 0.82);
               }
             }
-          } else if (emaDt < 18) {
+          } else if (emaOverrun < 5) {
             fastStreak += 1;
             slowStreak = 0;
-            if (fastStreak >= 60) {
+            if (fastStreak >= 40 && cooldownElapsed) {
               fastStreak = 0;
               if (perfScale < 1) {
-                applyPerfScale(perfScale < 0.75 ? 0.8 : 1);
+                lastScaleChangeAt = now;
+                applyPerfScale(perfScale < 0.88 ? 0.9 : 1);
               }
             }
+          } else {
+            slowStreak = Math.max(0, slowStreak - 1);
+            fastStreak = Math.max(0, fastStreak - 1);
           }
         }
       }
@@ -1104,13 +1189,28 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     const onContextRestored = () => {
       if (disposed || !mesh) return;
       contextLost = false;
+      [
+        bustTexture,
+        mobileChestTexture,
+        uniforms.dep.value,
+        uniforms.lids.value,
+        uniforms.lashes.value,
+      ].forEach((tex) => {
+        if (tex) tex.needsUpdate = true;
+      });
+      perfScale = 1;
+      emaOverrun = 0;
+      slowStreak = 0;
+      fastStreak = 0;
+      aw = 0;
+      ah = 0;
       root.classList.add("gl");
       needsPaint = true;
       measureMetrics();
       place();
       paintNow();
       wakeLoop();
-      scheduleBlink();
+      ensureBlinkScheduled();
     };
     const onVisibilityChange = () => {
       if (disposed || !mesh) return;
@@ -1129,7 +1229,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       place();
       paintNow();
       wakeLoop();
-      scheduleBlink();
+      ensureBlinkScheduled();
     };
     const onPageHide = () => {
       pageSuspended = true;
@@ -1148,7 +1248,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       place();
       paintNow();
       wakeLoop();
-      scheduleBlink();
+      ensureBlinkScheduled();
     };
 
     let soloObserver: IntersectionObserver | null = null;
@@ -1167,6 +1267,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
             if (heroInView || soloInView) {
               markActive();
               wakeLoop();
+              ensureBlinkScheduled();
             } else {
               stopLoop();
             }
@@ -1216,6 +1317,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     return () => {
       disposed = true;
       startRevealRef.current = null;
+      wakeForAudioRef.current = null;
       if (blinkTimer !== null) window.clearTimeout(blinkTimer);
       if (revealFailsafeTimer !== null) window.clearTimeout(revealFailsafeTimer);
       if (resizeDebounceTimer !== null) window.clearTimeout(resizeDebounceTimer);
