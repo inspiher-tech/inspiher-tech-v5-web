@@ -101,24 +101,35 @@
 
 .ambientAura {
   position: absolute;
-  top: 0;
-  left: 0;
+  left: -20%;
+  right: -20%;
+  bottom: -14%;
+  height: 48%;
   z-index: 0;
-  width: clamp(340px, 52vw, 720px);
-  aspect-ratio: 1;
-  border-radius: 50%;
   pointer-events: none;
-  opacity: 0.55;
-  transform: translate3d(50vw, 74svh, 0) translate(-50%, -50%);
-  will-change: transform, opacity;
   background: radial-gradient(
-    circle at 50% 50%,
-    rgba(218, 92, 255, 0.34) 0%,
-    rgba(146, 74, 255, 0.2) 26%,
-    rgba(98, 38, 214, 0.09) 52%,
-    rgba(52, 16, 118, 0.025) 70%,
-    transparent 82%
+    46% 68% at 50% 82%,
+    rgba(156, 76, 255, 0.16) 0%,
+    rgba(196, 82, 255, 0.07) 34%,
+    rgba(82, 28, 172, 0.025) 60%,
+    transparent 80%
   );
+  will-change: transform, opacity;
+  animation: footerFloorDrift 16s ease-in-out infinite alternate;
+}
+
+@keyframes footerFloorDrift {
+  0% {
+    transform: translate3d(-11%, 0, 0);
+    opacity: 0.58;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(11%, 0, 0);
+    opacity: 0.58;
+  }
 }
 
 .subtleGrid {
@@ -1127,9 +1138,10 @@
   }
 
   .ambientAura {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0.6;
     will-change: auto;
-    opacity: 0.45;
-    transform: translate3d(50vw, 74svh, 0) translate(-50%, -50%);
   }
 
   .megaViewport {
