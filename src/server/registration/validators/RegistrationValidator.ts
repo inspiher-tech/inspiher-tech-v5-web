@@ -32,6 +32,8 @@ interface RawPayloadShape {
   readonly university?: unknown;
   readonly customUniversityName?: unknown;
   readonly sameUniversityConfirmed?: unknown;
+  readonly confirmStemEligibility?: unknown;
+  readonly confirmPrivacyPolicy?: unknown;
   readonly members?: unknown;
 }
 
@@ -128,6 +130,16 @@ export class RegistrationValidator {
     for (const role of expectedRoles) {
       const member = membersByRole.get(role);
       Object.assign(errors, validateMemberFields(role, member));
+    }
+
+    if (raw.confirmStemEligibility !== true) {
+      errors.confirmStemEligibility =
+        "Confirm that every member is a female STEM/IT undergraduate and details are accurate.";
+    }
+
+    if (raw.confirmPrivacyPolicy !== true) {
+      errors.confirmPrivacyPolicy =
+        "Confirm that you have read and accepted the privacy policy.";
     }
 
     Object.assign(errors, validateDuplicateMembers(expectedRoles, membersByRole));

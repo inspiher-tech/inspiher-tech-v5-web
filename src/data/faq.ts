@@ -23,7 +23,7 @@ export const FAQ_EMPHASIS_RULES: readonly EmphasisRule[] = [
   { phrase: "InspiHER{AgentXplore}", tone: "strong" },
   { phrase: "male and female undergraduates in STEM and IT", tone: "strong" },
   { phrase: "female undergraduates in STEM and IT", tone: "strong" },
-  { phrase: "teams of three students", tone: "strong" },
+  { phrase: "teams of 2 or 3 members", tone: "strong" },
   { phrase: "same university", tone: "em" },
   { phrase: "no member changes", tone: "em" },
   { phrase: "Registrations:", tone: "strong" },
@@ -67,7 +67,7 @@ export const FAQ_DATA: FaqData = {
     {
       question: "Who is eligible to join workshops and competition phases?",
       answerLines: [
-        "The InspiHER{AgentXplore} workshop series is open to both male and female undergraduates in STEM and IT. Competition phases are open exclusively to female undergraduates in STEM and IT, competing in teams of three students from the same university (with one designated team leader, one team per participant, and no member changes after registration confirmation).",
+        "The InspiHER{AgentXplore} workshop series is open to both male and female undergraduates in STEM and IT. Competition phases are open exclusively to female undergraduates in STEM and IT, competing in teams of 2 or 3 members from the same university (with one designated team leader, one team per participant, and no member changes after registration confirmation).",
         "Finalist teams will be selected based on their performance in the competition tasks and online quizzes conducted during the earlier phases.",
       ],
     },

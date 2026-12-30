@@ -11,10 +11,54 @@ import type {
   RecentScanItem,
 } from "@/types/checkin";
 import type {
+  MemberEmailDeliveryStatus,
   RegistrationFieldErrors,
   RegistrationMemberRole,
+  TeamEmailDeliveryStatus,
+  TeamSize,
 } from "@/types/registration";
+import type { NormalizedMemberInput } from "@/lib/registrationValidation";
 import { ConfigurationError, ConflictError } from "../errors";
+
+export interface MemberEmailStatusUpdate {
+  readonly memberCode: string;
+  readonly status: MemberEmailDeliveryStatus;
+  readonly sentAtIso: string | null;
+}
+
+export interface MemberPassResendContext {
+  readonly teamId: string;
+  readonly teamCode: string;
+  readonly memberCode: string;
+  readonly targetMember: NormalizedMemberInput;
+  readonly registration: NormalizedRegistrationData;
+}
+
+interface ResendTeamRow {
+  readonly id: string;
+  readonly team_code: string;
+  readonly team_name: string;
+  readonly team_name_normalized: string;
+  readonly team_size: TeamSize;
+  readonly university_selection: string;
+  readonly university_name: string;
+  readonly university_name_normalized: string;
+}
+
+interface ResendMemberRow {
+  readonly role: RegistrationMemberRole;
+  readonly member_order: 1 | 2 | 3;
+  readonly member_code: string;
+  readonly preferred_name: string;
+  readonly personal_email: string;
+  readonly whatsapp_number: string;
+  readonly campus_id: string;
+  readonly campus_id_normalized: string;
+}
+
+function isMissingColumnError(code: string | undefined): boolean {
+  return code === "42703" || code === "PGRST204";
+}
 
 export interface PersistedMemberTicket {
   readonly role: RegistrationMemberRole;
@@ -356,6 +400,199 @@ export class RegistrationRepository {
         message: error instanceof Error ? error.message : "unknown",
       });
     }
+  }
+
+  public async updateEmailDeliveryStatuses(
+    teamId: string,
+    teamEmailStatus: "sent" | "partial" | "failed",
+    memberUpdates: readonly MemberEmailStatusUpdate[]
+  ): Promise<void> {
+    await this.updateEmailStatus(teamId, teamEmailStatus);
+    if (memberUpdates.length === 0) return;
+
+    try {
+      const supabase = this.getClient();
+      for (const update of memberUpdates) {
+        const patch: { email_status: MemberEmailDeliveryStatus; email_sent_at?: string | null } = {
+          email_status: update.status,
+        };
+        if (update.status === "sent") {
+          patch.email_sent_at = update.sentAtIso ?? new Date().toISOString();
+        }
+        const { error } = await supabase
+          .from("team_members")
+          .update(patch)
+          .eq("team_id", teamId)
+          .eq("member_code", update.memberCode);
+
+        if (error) {
+          if (isMissingColumnError(error.code)) {
+            console.warn(
+              "[registration] Per-member email_status columns not yet migrated; skipped member update",
+              { teamId, code: error.code }
+            );
+            return;
+          }
+          console.warn("[registration] Failed updating member email_status", {
+            teamId,
+            memberCode: update.memberCode,
+            code: error.code,
+          });
+        }
+      }
+    } catch (error) {
+      console.warn("[registration] Unexpected member email_status update error", {
+        teamId,
+        message: error instanceof Error ? error.message : "unknown",
+      });
+    }
+  }
+
+  public async getMemberPassContextByCode(
+    memberCode: string
+  ): Promise<MemberPassResendContext | null> {
+    const supabase = this.getClient();
+    const upperCode = memberCode.trim().toUpperCase();
+
+    const { data: targetRows, error: targetErr } = await supabase
+      .from("team_members")
+      .select("team_id, member_code")
+      .eq("member_code", upperCode)
+      .limit(1);
+
+    if (targetErr) {
+      throw new Error(
+        `Supabase member resend lookup failed: ${targetErr.code ?? "unknown"}`
+      );
+    }
+
+    const teamId = (
+      (targetRows ?? []) as Array<{ readonly team_id: string }>
+    )[0]?.team_id;
+    if (!teamId) {
+      return null;
+    }
+
+    const [teamRes, membersRes] = await Promise.all([
+      supabase
+        .from("teams")
+        .select(
+          "id, team_code, team_name, team_name_normalized, team_size, university_selection, university_name, university_name_normalized"
+        )
+        .eq("id", teamId)
+        .limit(1),
+      supabase
+        .from("team_members")
+        .select(
+          "role, member_order, member_code, preferred_name, personal_email, whatsapp_number, campus_id, campus_id_normalized"
+        )
+        .eq("team_id", teamId)
+        .order("member_order", { ascending: true }),
+    ]);
+
+    if (teamRes.error || membersRes.error) {
+      throw new Error("Supabase resend context lookup failed.");
+    }
+
+    const team = ((teamRes.data ?? []) as ResendTeamRow[])[0];
+    const memberRows = (membersRes.data ?? []) as ResendMemberRow[];
+    if (!team || memberRows.length === 0) {
+      return null;
+    }
+
+    const members: NormalizedMemberInput[] = memberRows.map((row) => ({
+      role: row.role,
+      roleLabel: MEMBER_ROLE_LABELS[row.role],
+      memberOrder: row.member_order,
+      preferredName: row.preferred_name,
+      personalEmail: row.personal_email,
+      whatsappNumber: row.whatsapp_number,
+      campusId: row.campus_id,
+      campusIdNormalized: row.campus_id_normalized,
+    }));
+
+    const targetRow = memberRows.find((r) => r.member_code === upperCode);
+    const targetMember = targetRow
+      ? members.find((m) => m.role === targetRow.role)
+      : undefined;
+    if (!targetMember) {
+      return null;
+    }
+
+    return {
+      teamId: team.id,
+      teamCode: team.team_code,
+      memberCode: upperCode,
+      targetMember,
+      registration: {
+        teamName: team.team_name,
+        teamNameNormalized: team.team_name_normalized,
+        teamSize: team.team_size,
+        universitySelection: team.university_selection,
+        customUniversityName:
+          team.university_selection === "Other" ? team.university_name : "",
+        universityName: team.university_name,
+        universityNameNormalized: team.university_name_normalized,
+        members,
+      },
+    };
+  }
+
+  public async recordMemberResendOutcome(options: {
+    readonly teamId: string;
+    readonly memberCode: string;
+    readonly status: "sent" | "failed";
+    readonly sentAtIso: string | null;
+  }): Promise<TeamEmailDeliveryStatus> {
+    const supabase = this.getClient();
+    const patch: { email_status: "sent" | "failed"; email_sent_at?: string | null } = {
+      email_status: options.status,
+    };
+    if (options.status === "sent") {
+      patch.email_sent_at = options.sentAtIso ?? new Date().toISOString();
+    }
+
+    const { error: memberErr } = await supabase
+      .from("team_members")
+      .update(patch)
+      .eq("team_id", options.teamId)
+      .eq("member_code", options.memberCode);
+
+    if (memberErr) {
+      if (isMissingColumnError(memberErr.code)) {
+        console.warn(
+          "[registration] Per-member email_status columns not yet migrated; updating team aggregate only",
+          { teamId: options.teamId, code: memberErr.code }
+        );
+        await this.updateEmailStatus(options.teamId, options.status);
+        return options.status;
+      }
+      console.warn("[registration] Failed updating resent member email_status", {
+        teamId: options.teamId,
+        memberCode: options.memberCode,
+        code: memberErr.code,
+      });
+      await this.updateEmailStatus(options.teamId, options.status);
+      return options.status;
+    }
+
+    const { data: siblingStatuses, error: siblingsErr } = await supabase
+      .from("team_members")
+      .select("email_status")
+      .eq("team_id", options.teamId);
+
+    if (siblingsErr || !Array.isArray(siblingStatuses) || siblingStatuses.length === 0) {
+      await this.updateEmailStatus(options.teamId, options.status);
+      return options.status;
+    }
+
+    const rows = siblingStatuses as Array<{ readonly email_status: string }>;
+    const sentCount = rows.filter((r) => r.email_status === "sent").length;
+    const aggregate: "sent" | "partial" | "failed" =
+      sentCount === rows.length ? "sent" : sentCount > 0 ? "partial" : "failed";
+
+    await this.updateEmailStatus(options.teamId, aggregate);
+    return aggregate;
   }
 
   public async performMemberCheckin(options: {

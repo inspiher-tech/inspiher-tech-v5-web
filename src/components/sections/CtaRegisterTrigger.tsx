@@ -3,6 +3,8 @@
 import { ArrowUpRightIcon } from "@/components/layout/Icons";
 import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
 import {
+  REGISTRATION_CLOSED_CTA_LABEL,
+  REGISTRATION_CLOSED_MESSAGE,
   REGISTRATION_LOCKED_CTA_LABEL,
   REGISTRATION_LOCKED_MESSAGE,
 } from "@/data/site";
@@ -12,7 +14,15 @@ interface CtaRegisterTriggerProps {
 }
 
 export function CtaRegisterTrigger({ label }: CtaRegisterTriggerProps) {
-  const { isRegistrationLive, openRegistration } = useSiteExperience();
+  const { isRegistrationLive, registrationWindowState, openRegistration } =
+    useSiteExperience();
+  const isClosed = registrationWindowState === "closed";
+  const lockedLabel = isClosed
+    ? REGISTRATION_CLOSED_CTA_LABEL
+    : REGISTRATION_LOCKED_CTA_LABEL;
+  const lockedMessage = isClosed
+    ? REGISTRATION_CLOSED_MESSAGE
+    : REGISTRATION_LOCKED_MESSAGE;
 
   return (
     <button
@@ -20,7 +30,7 @@ export function CtaRegisterTrigger({ label }: CtaRegisterTriggerProps) {
       className="btn light"
       disabled={!isRegistrationLive}
       aria-disabled={!isRegistrationLive ? "true" : undefined}
-      title={!isRegistrationLive ? REGISTRATION_LOCKED_MESSAGE : undefined}
+      title={!isRegistrationLive ? lockedMessage : undefined}
       onClick={isRegistrationLive ? openRegistration : undefined}
       data-open-registration
     >
@@ -29,7 +39,7 @@ export function CtaRegisterTrigger({ label }: CtaRegisterTriggerProps) {
           {label} <ArrowUpRightIcon />
         </>
       ) : (
-        REGISTRATION_LOCKED_CTA_LABEL
+        lockedLabel
       )}
     </button>
   );

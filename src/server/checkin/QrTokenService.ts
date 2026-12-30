@@ -14,11 +14,6 @@ const SignedQrPayloadSchema = z.object({
   mo: z.union([z.literal(1), z.literal(2), z.literal(3)]),
 });
 
-const LegacyQrJsonSchema = z.object({
-  ticketCode: z.string().trim().regex(MEMBER_CODE_REGEX),
-  teamCode: z.string().trim().regex(TEAM_CODE_REGEX),
-});
-
 export type SignedQrPayload = z.infer<typeof SignedQrPayloadSchema>;
 
 export interface VerifiedCheckinTarget {
@@ -186,22 +181,11 @@ export class QrTokenService {
       };
     }
 
-    // 4. Backward compatibility for legacy JSON QR payloads
+    // 4. Reject unsigned legacy JSON QR payloads — only HMAC-signed tokens are accepted
     if (trimmed.startsWith("{")) {
-      let jsonVal: unknown;
-      try {
-        jsonVal = JSON.parse(trimmed) as unknown;
-      } catch {
-        throw new InvalidQrTokenError("Invalid legacy QR payload JSON.");
-      }
-      const legacy = LegacyQrJsonSchema.safeParse(jsonVal);
-      if (legacy.success && legacy.data.ticketCode.startsWith(`${legacy.data.teamCode}#`)) {
-        return {
-          memberCode: legacy.data.ticketCode,
-          teamCode: legacy.data.teamCode,
-          source: "qr_legacy",
-        };
-      }
+      throw new InvalidQrTokenError(
+        "Unsigned legacy QR passes are disabled. Please scan an official signed QR pass or use manual lookup."
+      );
     }
 
     throw new InvalidQrTokenError("Unrecognized QR pass or ticket format.");

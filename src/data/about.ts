@@ -77,7 +77,7 @@ export const ABOUT_DATA: AboutData = {
   ],
   audienceLabel: "Eligibility & teams",
   audienceHeading:
-    "Workshops are open to male and female STEM/IT undergraduates; competition phases require teams of three female undergraduates from the same university, with finalist teams selected based on performance in earlier phase tasks and online quizzes.",
+    "Workshops are open to male and female STEM/IT undergraduates; competition phases require teams of 2 or 3 female undergraduates from the same university, with finalist teams selected based on performance in earlier phase tasks and online quizzes.",
   audienceChips: ["STEM", "IT", "Sustainability", "Responsible AI"],
   dockBgWord: "V5.0",
 };

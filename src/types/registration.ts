@@ -24,6 +24,9 @@ export interface RegistrationSubmissionPayload {
   readonly university: string;
   readonly customUniversityName?: string;
   readonly sameUniversityConfirmed: boolean;
+  readonly confirmStemEligibility: boolean;
+  readonly confirmPrivacyPolicy: boolean;
+  readonly website?: string;
   readonly members: readonly RegistrationMemberInput[];
 }
 
@@ -94,4 +97,18 @@ export interface CheckEmailSuccessResponse {
 
 export type CheckEmailApiResponse =
   | CheckEmailSuccessResponse
+  | RegistrationApiErrorResponse;
+
+export interface ResendPassSuccessResponse {
+  readonly ok: true;
+  readonly memberCode: string;
+  readonly teamCode: string;
+  readonly memberEmailStatus: MemberEmailDeliveryStatus;
+  readonly teamEmailStatus: TeamEmailDeliveryStatus;
+  readonly attemptId: string;
+  readonly message: string;
+}
+
+export type ResendPassApiResponse =
+  | ResendPassSuccessResponse
   | RegistrationApiErrorResponse;

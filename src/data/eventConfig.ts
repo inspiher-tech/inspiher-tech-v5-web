@@ -1,4 +1,4 @@
-import { REGISTRATION_OPEN_AT } from "@/data/site";
+import { REGISTRATION_CLOSE_AT, REGISTRATION_OPEN_AT } from "@/data/site";
 import type {
   ActiveCountdownLabel,
   MilestoneStatus,
@@ -41,7 +41,7 @@ const RAW_MILESTONES: readonly MilestoneConfig[] = [
   {
     id: "registrations",
     startAt: REGISTRATION_OPEN_AT,
-    endAt: "2027-01-07T23:59:59+05:30",
+    endAt: REGISTRATION_CLOSE_AT,
     activeCountdownLabel: "ENDS IN",
     mode: "Online",
     venue: "Official Registration Portal",
@@ -50,7 +50,7 @@ const RAW_MILESTONES: readonly MilestoneConfig[] = [
     stageLabel: "Registrations",
     outcomeTitle: "Register Your Team",
     description:
-      "Form teams of 3 female STEM/IT undergraduates from the same university for the competition. Workshops are open to male and female STEM/IT undergraduates.",
+      "Form teams of 2 or 3 female STEM/IT undergraduates from the same university for the competition. Workshops are open to male and female STEM/IT undergraduates.",
   },
   {
     id: "agentxplore-1",
@@ -353,7 +353,7 @@ export const EVENT_FINAL_DATE_LABEL = formatColomboDateShort(finalMilestone.star
 export const EVENT_FINAL_VENUE = finalMilestone.venue;
 
 export const FAQ_TIMELINE_LINES: readonly string[] = [
-  "Registrations: Female STEM/IT undergraduates register in teams of three from the same university; workshops are open to both male and female undergraduates.",
+  "Registrations: Female STEM/IT undergraduates register in teams of 2 or 3 members from the same university; workshops are open to both male and female undergraduates.",
   "AgentXplore Workshops: Guided online learning sessions covering AI agent foundations, building and testing workflows, and quiz preparation.",
   "Phase 1 (Agent Forge): Preliminary online challenge where teams build and submit a beginner-level AI agent.",
   "Phase 2 (AgentPulse): Online quiz evaluating algorithmic thinking, logical reasoning, mathematical aptitude, and AI-driven decision-making.",

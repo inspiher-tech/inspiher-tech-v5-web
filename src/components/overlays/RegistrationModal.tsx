@@ -9,7 +9,10 @@ import {
   REGISTRATION_MODAL_COPY,
   UNIVERSITY_OPTIONS,
 } from "@/data/registration";
-import { REGISTRATION_LOCKED_MESSAGE } from "@/data/site";
+import {
+  REGISTRATION_CLOSED_MESSAGE,
+  REGISTRATION_LOCKED_MESSAGE,
+} from "@/data/site";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useKeydown } from "@/hooks/useKeydown";
 import {
@@ -132,6 +135,13 @@ function findStepForFieldErrors(
   if (teamSize === 3 && keys.some((k) => k.startsWith("members.member_02"))) {
     return "member_02";
   }
+  if (
+    keys.some(
+      (k) => k === "confirmStemEligibility" || k === "confirmPrivacyPolicy"
+    )
+  ) {
+    return "review";
+  }
   return "team";
 }
 
@@ -146,6 +156,7 @@ export function RegistrationModal() {
   const {
     isRegistrationOpen,
     isRegistrationLive,
+    registrationWindowState,
     closeRegistration,
     activeLegalTab,
     isReducedMotion,
@@ -172,6 +183,8 @@ export function RegistrationModal() {
   const [confirmStemEligibility, setConfirmStemEligibility] = useState(false);
   const [confirmPrivacyPolicy, setConfirmPrivacyPolicy] = useState(false);
   const [reviewCheckError, setReviewCheckError] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  const honeypotRef = useRef("");
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmation, setConfirmation] =
@@ -264,7 +277,10 @@ export function RegistrationModal() {
         const res = await fetch("/api/v1/registrations/check-email", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: targetEmail }),
+          body: JSON.stringify({
+            email: targetEmail,
+            website: honeypotRef.current,
+          }),
           signal: controller.signal,
         });
         const body = (await res.json()) as CheckEmailApiResponse;
@@ -566,7 +582,11 @@ export function RegistrationModal() {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!isRegistrationLive) {
-      setFormError(REGISTRATION_LOCKED_MESSAGE);
+      setFormError(
+        registrationWindowState === "closed"
+          ? REGISTRATION_CLOSED_MESSAGE
+          : REGISTRATION_LOCKED_MESSAGE
+      );
       return;
     }
     if (isSubmitting) return;
@@ -635,6 +655,9 @@ export function RegistrationModal() {
           ? { customUniversityName: cleanText(draft.customUniversityName) }
           : {}),
         sameUniversityConfirmed: draft.sameUniversityConfirmed,
+        confirmStemEligibility,
+        confirmPrivacyPolicy,
+        website: honeypotRef.current,
         members: roles.map((role) => ({
           role,
           preferredName: cleanText(draft[role].preferredName),
@@ -707,6 +730,8 @@ export function RegistrationModal() {
     setConfirmStemEligibility(false);
     setConfirmPrivacyPolicy(false);
     setReviewCheckError(false);
+    honeypotRef.current = "";
+    setHoneypot("");
     setReturnToReview(false);
     setFormError("");
     setConfirmation(null);
@@ -1022,9 +1047,13 @@ export function RegistrationModal() {
               and that registration is final.
             </span>
           </label>
-          {reviewCheckError && (
+          {(reviewCheckError ||
+            fieldErrors.confirmStemEligibility ||
+            fieldErrors.confirmPrivacyPolicy) && (
             <span className={styles.errorText} role="alert">
-              Please tick both boxes to submit your registration.
+              {fieldErrors.confirmStemEligibility ||
+                fieldErrors.confirmPrivacyPolicy ||
+                "Please tick both boxes to submit your registration."}
             </span>
           )}
         </div>
@@ -1299,6 +1328,21 @@ export function RegistrationModal() {
             </div>
           ) : (
             <form className={styles.form} onSubmit={handleSubmit} noValidate>
+              <div className={styles.hpTrap} aria-hidden="true">
+                <label htmlFor="reg-website">Website</label>
+                <input
+                  id="reg-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={(e) => {
+                    honeypotRef.current = e.target.value;
+                    setHoneypot(e.target.value);
+                  }}
+                />
+              </div>
               <div
                 ref={cardBodyRef}
                 className={styles.cardBody}

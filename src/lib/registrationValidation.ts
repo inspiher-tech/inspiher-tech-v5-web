@@ -9,7 +9,9 @@ import type {
 const UNIVERSITY_SET = new Set<string>(UNIVERSITY_OPTIONS);
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CAMPUS_ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9/_ -]{1,38}[A-Za-z0-9]$/;
-const WHATSAPP_DIGITS_REGEX = /^\+?[1-9]\d{8,14}$/;
+const SL_LOCAL_MOBILE_REGEX = /^07[01245678]\d{7}$/;
+const SL_INTL_MOBILE_REGEX = /^\+947[01245678]\d{7}$/;
+const INTL_E164_REGEX = /^\+[1-9]\d{7,14}$/;
 
 export interface NormalizedMemberInput {
   readonly role: RegistrationMemberRole;
@@ -45,21 +47,24 @@ export function normalizeWhatsappNumber(value: unknown): string {
   const cleaned = cleanText(value);
   if (!cleaned) return "";
   const stripped = cleaned.replace(/[\s()-]/g, "");
-  // Convert Sri Lankan local 07XXXXXXXX format to E.164 +947XXXXXXXX
-  if (/^0\d{9}$/.test(stripped)) {
+  // Convert Sri Lankan local mobile 07XXXXXXXX format to E.164 +947XXXXXXXX
+  if (SL_LOCAL_MOBILE_REGEX.test(stripped)) {
     return `+94${stripped.slice(1)}`;
   }
-  return stripped.startsWith("+") ? stripped : `+${stripped}`;
+  return stripped;
 }
 
 export function isValidWhatsappNumber(raw: unknown): boolean {
   const cleaned = cleanText(raw);
   if (!cleaned) return false;
   const compact = cleaned.replace(/[\s()-]/g, "");
-  if (/^0\d{9}$/.test(compact)) {
+  if (SL_LOCAL_MOBILE_REGEX.test(compact)) {
     return true;
   }
-  return WHATSAPP_DIGITS_REGEX.test(compact);
+  if (compact.startsWith("+94")) {
+    return SL_INTL_MOBILE_REGEX.test(compact);
+  }
+  return INTL_E164_REGEX.test(compact);
 }
 
 export function getExpectedRoles(teamSize: TeamSize): readonly RegistrationMemberRole[] {
@@ -137,7 +142,7 @@ export function validateMemberFields(
     errors[`${prefix}.whatsappNumber`] = "WhatsApp number is required.";
   } else if (!isValidWhatsappNumber(whatsappRaw)) {
     errors[`${prefix}.whatsappNumber`] =
-      "Enter a valid WhatsApp number (e.g. +94 77 123 4567 or 0771234567).";
+      "Enter a valid Sri Lankan mobile number (e.g. 0771234567 or +94 77 123 4567) or an international number starting with +.";
   }
 
   const campusId = cleanText(member?.campusId);
