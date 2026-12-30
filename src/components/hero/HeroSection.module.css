@@ -1463,3 +1463,21 @@
   }
 }
 
+/* Constrained graphics tier: cut GPU filter/backdrop overdraw while preserving identity */
+:global(html[data-graphics-tier="constrained"]) .tick,
+:global(html[data-graphics-tier="constrained"]) .giant {
+  filter: none;
+}
+
+:global(html[data-graphics-tier="constrained"]) .intro .acts,
+:global(html[data-graphics-tier="constrained"]) .hcopy {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(15, 5, 28, 0.92);
+}
+
+:global(html[data-graphics-tier="constrained"]) .sliceLayer,
+:global(html[data-graphics-tier="constrained"]) .sheenLayer {
+  display: none !important;
+}
+

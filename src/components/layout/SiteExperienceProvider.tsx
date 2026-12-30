@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { HERO_DATA } from "@/data/hero";
@@ -15,9 +16,19 @@ import {
   COMPACT_NAV_QUERY,
   PORTRAIT_PHONE_QUERY,
   REDUCED_MOTION_QUERY,
+  TOUCH_OR_MOBILE_QUERY,
   WIDE_JOURNEY_QUERY,
   useMediaQuery,
 } from "@/hooks/useMediaQuery";
+import {
+  detectInitialGraphicsTier,
+  readStoredGraphicsPreference,
+  resolveEffectiveGraphicsTier,
+  writeStoredGraphicsPreference,
+  type GraphicsDowngradeReason,
+  type GraphicsPreference,
+  type GraphicsTier,
+} from "@/lib/graphicsCapability";
 import { useScrollChoreography } from "@/hooks/useScrollChoreography";
 import {
   useScrollProgress,
@@ -35,6 +46,10 @@ interface SiteExperienceContextValue {
   readonly isWideJourney: boolean;
   readonly isPortraitPhone: boolean;
   readonly isReducedMotion: boolean;
+  readonly graphicsTier: GraphicsTier;
+  readonly graphicsPreference: GraphicsPreference;
+  readonly setGraphicsPreference: (pref: GraphicsPreference) => void;
+  readonly reportRuntimeDowngrade: (reason: GraphicsDowngradeReason) => void;
   readonly isReady: boolean;
   readonly onPreloaderStart: () => void;
   readonly isMenuOpen: boolean;
@@ -110,11 +125,26 @@ function ScrollNavProvider({
   );
 }
 
+const noopSubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 export function SiteExperienceProvider({ children }: { children: ReactNode }) {
+  const isHydrated = useSyncExternalStore(
+    noopSubscribe,
+    getClientSnapshot,
+    getServerSnapshot
+  );
   const isWideJourney = useMediaQuery(WIDE_JOURNEY_QUERY);
   const isPortraitPhone = useMediaQuery(PORTRAIT_PHONE_QUERY);
   const isCompactNav = useMediaQuery(COMPACT_NAV_QUERY);
   const isReducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
+  const isTouchOrMobile = useMediaQuery(TOUCH_OR_MOBILE_QUERY);
+
+  const [overridePreference, setOverridePreference] =
+    useState<GraphicsPreference | null>(null);
+  const [runtimeDowngradeReason, setRuntimeDowngradeReason] =
+    useState<GraphicsDowngradeReason | null>(null);
 
   const [isReady, setIsReady] = useState(false);
   const [menuOpenState, setMenuOpenState] = useState(false);
@@ -138,8 +168,58 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
     isRegistrationOpenRef.current = isRegistrationOpen;
   }, [isRegistrationOpen]);
 
+  const graphicsPreference: GraphicsPreference =
+    overridePreference ?? (isHydrated ? readStoredGraphicsPreference() : "auto");
+
+  const detectedTier = useMemo<GraphicsTier>(
+    () =>
+      isHydrated
+        ? detectInitialGraphicsTier({ isTouchOrMobile, isReducedMotion })
+        : "high",
+    [isHydrated, isTouchOrMobile, isReducedMotion]
+  );
+
+  const graphicsTier = useMemo<GraphicsTier>(
+    () =>
+      resolveEffectiveGraphicsTier(
+        graphicsPreference,
+        detectedTier,
+        runtimeDowngradeReason !== null,
+        isTouchOrMobile,
+        isReducedMotion
+      ),
+    [
+      graphicsPreference,
+      detectedTier,
+      runtimeDowngradeReason,
+      isTouchOrMobile,
+      isReducedMotion,
+    ]
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.graphicsTier = graphicsTier;
+  }, [graphicsTier]);
+
+  const setGraphicsPreference = useCallback((pref: GraphicsPreference) => {
+    setOverridePreference(pref);
+    writeStoredGraphicsPreference(pref);
+    if (pref === "standard") {
+      setRuntimeDowngradeReason((prev) =>
+        prev === "context-lost" || prev === "webgl-limits" ? prev : null
+      );
+    }
+  }, []);
+
+  const reportRuntimeDowngrade = useCallback(
+    (reason: GraphicsDowngradeReason) => {
+      setRuntimeDowngradeReason((prev) => prev ?? reason);
+    },
+    []
+  );
+
   const { startIntro, scrollToHash, refreshTriggers } =
-    useScrollChoreography();
+    useScrollChoreography(graphicsTier);
   const welcomeAudio = useWelcomeAudio(HERO_DATA.speech, getAudioElement);
 
   useStackedCards();
@@ -308,6 +388,10 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       isWideJourney,
       isPortraitPhone,
       isReducedMotion,
+      graphicsTier,
+      graphicsPreference,
+      setGraphicsPreference,
+      reportRuntimeDowngrade,
       isReady,
       onPreloaderStart,
       isMenuOpen,
@@ -328,6 +412,10 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       isWideJourney,
       isPortraitPhone,
       isReducedMotion,
+      graphicsTier,
+      graphicsPreference,
+      setGraphicsPreference,
+      reportRuntimeDowngrade,
       isReady,
       onPreloaderStart,
       isMenuOpen,

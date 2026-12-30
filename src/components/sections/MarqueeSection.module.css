@@ -17,6 +17,29 @@
   white-space: nowrap;
 }
 
+.marquee[data-marquee-mode="css"] [data-marquee-track] {
+  animation: marqueeDrift 28s linear infinite;
+  animation-play-state: paused;
+  backface-visibility: hidden;
+}
+
+.marquee[data-marquee-mode="css"][data-in-view="true"] [data-marquee-track] {
+  animation-play-state: running;
+}
+
+:global(html[data-page-hidden="true"]) .marquee[data-marquee-mode="css"] [data-marquee-track] {
+  animation-play-state: paused !important;
+}
+
+@keyframes marqueeDrift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
 .marquee span {
   padding-right: 0.5em;
   padding-top: 0.06em;
@@ -40,3 +63,9 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .marquee[data-marquee-mode="css"] [data-marquee-track] {
+    animation: none;
+    transform: none;
+  }
+}

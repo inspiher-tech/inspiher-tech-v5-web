@@ -60,6 +60,8 @@ export interface PortraitAssets {
   readonly lashSrc: string;
   readonly vertexShader: string;
   readonly fragmentShader: string;
+  readonly vertexShaderLite: string;
+  readonly fragmentShaderLite: string;
 }
 
 export interface HeroData {

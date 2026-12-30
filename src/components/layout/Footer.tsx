@@ -3,6 +3,10 @@
 import { useEffect, useRef } from "react";
 import type { DeveloperCredit, SocialLink } from "@/config/socials";
 import { EVENT_FINAL_DATE_LABEL } from "@/data/eventConfig";
+import {
+  cycleGraphicsPreference,
+  getGraphicsPreferenceLabel,
+} from "@/lib/graphicsCapability";
 import type { NavLinkItem } from "@/types/site";
 import { ArrowUpRightIcon } from "./Icons";
 import { useSiteExperience } from "./SiteExperienceProvider";
@@ -55,8 +59,17 @@ export function Footer({
   void disclaimer;
   void motto;
 
-  const { isOverlayBlockingContent } = useSiteExperience();
+  const {
+    isOverlayBlockingContent,
+    graphicsPreference,
+    graphicsTier,
+    setGraphicsPreference,
+  } = useSiteExperience();
   const footerRef = useRef<HTMLElement | null>(null);
+  const gfxLabel = getGraphicsPreferenceLabel(graphicsPreference);
+  const handleCycleGraphics = () => {
+    setGraphicsPreference(cycleGraphicsPreference(graphicsPreference));
+  };
   const { main: copyMain, org: copyOrg } = splitCopyright(copyright);
   const formattedDescription = description
     .replace(/\bIEEE WIE\b/g, "IEEE\u00a0WIE")
@@ -117,6 +130,7 @@ export function Footer({
     };
 
     const WARMUP_MARGIN = 450;
+    let footerNearViewport = false;
 
     const syncReveal = () => {
       rafId = 0;
@@ -124,7 +138,11 @@ export function Footer({
 
       const sy = window.scrollY;
       const exposed = sy + cachedVh - curtainBottomDoc;
-      if (curtainBottomDoc > cachedVh + 120 && exposed <= -WARMUP_MARGIN) {
+      if (
+        !footerNearViewport &&
+        curtainBottomDoc > cachedVh + 120 &&
+        exposed <= -WARMUP_MARGIN
+      ) {
         if (footerEl.dataset.curtainState !== "dormant") {
           footerEl.dataset.curtainState = "dormant";
         }
@@ -135,7 +153,13 @@ export function Footer({
         return;
       }
 
-      const progress = Math.max(0, Math.min(1, exposed / lastFooterHeight));
+      const effectiveExposed = footerNearViewport
+        ? Math.max(0, exposed)
+        : exposed;
+      const progress = Math.max(
+        0,
+        Math.min(1, effectiveExposed / lastFooterHeight)
+      );
       const revealStr = progress.toFixed(4);
       if (revealStr !== lastRevealStr) {
         lastRevealStr = revealStr;
@@ -143,7 +167,11 @@ export function Footer({
       }
 
       const nextState =
-        progress >= 0.08 ? "interactive" : exposed > -80 ? "revealing" : "armed";
+        progress >= 0.08
+          ? "interactive"
+          : exposed > -80
+            ? "revealing"
+            : "armed";
       if (footerEl.dataset.curtainState !== nextState) {
         footerEl.dataset.curtainState = nextState;
       }
@@ -229,6 +257,27 @@ export function Footer({
       resizeObserver.observe(curtainEl);
     }
 
+    let visibilityObserver: IntersectionObserver | null = null;
+    const footerTriggerEl =
+      curtainEl.querySelector<HTMLElement>("#contact") ?? curtainEl.lastElementChild;
+    if (typeof IntersectionObserver !== "undefined" && footerTriggerEl) {
+      visibilityObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          if (entry.isIntersecting) {
+            measureLayout();
+            footerNearViewport = true;
+          } else {
+            footerNearViewport = false;
+          }
+          syncReveal();
+        },
+        { rootMargin: `${WARMUP_MARGIN}px 0px` }
+      );
+      visibilityObserver.observe(footerTriggerEl);
+    }
+
     evaluateMode();
     syncReveal();
 
@@ -249,6 +298,7 @@ export function Footer({
       document.removeEventListener("visibilitychange", onVisibilityOrPageHide);
       reducedQuery.removeEventListener("change", onReducedChange);
       resizeObserver?.disconnect();
+      visibilityObserver?.disconnect();
     };
   }, []);
 
@@ -396,6 +446,21 @@ export function Footer({
                     </a>
                   ))}
                 </nav>
+                <span className={styles.sep} aria-hidden="true">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  className={styles.gfxBtn}
+                  onClick={handleCycleGraphics}
+                  data-graphics-toggle
+                  data-graphics-pref={graphicsPreference}
+                  data-graphics-active={graphicsTier}
+                  aria-label={`Graphics mode: ${graphicsPreference} (active tier: ${graphicsTier}). Click to cycle Auto, Standard, Lite.`}
+                  title={`Graphics: ${graphicsPreference} (active: ${graphicsTier})`}
+                >
+                  {gfxLabel}
+                </button>
                 <span className={styles.sep} aria-hidden="true">
                   ·
                 </span>

@@ -10,6 +10,7 @@ import {
   TOUCH_OR_MOBILE_QUERY,
   WIDE_JOURNEY_QUERY,
 } from "./useMediaQuery";
+import type { GraphicsTier } from "@/lib/graphicsCapability";
 
 const DESKTOP_SCRUB_QUERY = "(min-width: 1024px) and (pointer: fine)";
 
@@ -19,19 +20,19 @@ export interface ScrollChoreographyControls {
   readonly refreshTriggers: () => void;
 }
 
-export function useScrollChoreography(): ScrollChoreographyControls {
+export function useScrollChoreography(
+  graphicsTier: GraphicsTier = "high"
+): ScrollChoreographyControls {
   const introRef = useRef<gsap.core.Timeline | null>(null);
   const introStartedRef = useRef(false);
   const cancelWheelGlideRef = useRef<(() => void) | null>(null);
+  const isConstrainedTier = graphicsTier === "constrained";
 
   useEffect(() => {
     const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY).matches;
     if (reducedMotion) {
       return;
     }
-
-    gsap.registerPlugin(ScrollTrigger);
-    ScrollTrigger.config({ ignoreMobileResize: true, limitCallbacks: true });
 
     const isTouchOrMobile = window.matchMedia(TOUCH_OR_MOBILE_QUERY).matches;
     const pointerCleanups: Array<() => void> = [];
@@ -55,6 +56,136 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       window.removeEventListener("pageshow", onGlobalPageShow);
       delete document.documentElement.dataset.pageHidden;
     });
+
+    if (isConstrainedTier) {
+      // Constrained tier: pure compositor CSS marquee + lightweight IO reveals (zero ScrollTrigger stalls)
+      document.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
+        const target = Number(el.dataset.count ?? 0);
+        el.textContent = String(Math.round(target)).padStart(2, "0");
+      });
+
+      const clearHeroInline = () => {
+        document
+          .querySelectorAll<HTMLElement>(
+            "[data-hero-giant], [data-hero-tick], [data-hero-echo], [data-hero-kicker] b, [data-hero-kicker] small, [data-main-nav], [data-hero-intro] > div, [data-hero-hcopy], [data-hero-hcopy] > div, [data-hero-count]"
+          )
+          .forEach((el) => {
+            el.style.opacity = "";
+            el.style.transform = "";
+          });
+      };
+
+      const marqueeEl = document.querySelector<HTMLElement>("[data-marquee]");
+      const marqueeTrack = document.querySelector<HTMLElement>("[data-marquee-track]");
+      if (marqueeEl && marqueeTrack) {
+        marqueeEl.dataset.marqueeMode = "css";
+        marqueeEl.dataset.inView = "false";
+        marqueeTrack.style.transform = "";
+        if (typeof IntersectionObserver !== "undefined") {
+          const marqueeObs = new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              marqueeEl.dataset.inView =
+                entry.isIntersecting && !document.hidden ? "true" : "false";
+            },
+            { rootMargin: "160px 0px" }
+          );
+          marqueeObs.observe(marqueeEl);
+          const onMarqueeVis = () => {
+            if (document.hidden) marqueeEl.dataset.inView = "false";
+          };
+          document.addEventListener("visibilitychange", onMarqueeVis);
+          pointerCleanups.push(() => {
+            marqueeObs.disconnect();
+            document.removeEventListener("visibilitychange", onMarqueeVis);
+            delete marqueeEl.dataset.marqueeMode;
+            delete marqueeEl.dataset.inView;
+          });
+        } else {
+          marqueeEl.dataset.inView = "true";
+        }
+      }
+
+      const revealTargets = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "h2.title, [data-rise], [data-stats] li, [data-partner-card] .label, [data-partner-card] h3, [data-partner-card] [data-partner-row]"
+        )
+      );
+      revealTargets.forEach((el) => {
+        el.style.opacity = "1";
+        el.style.transform = "";
+      });
+
+      let constrainedObs: IntersectionObserver | null = null;
+      if (typeof IntersectionObserver !== "undefined") {
+        const vh = window.innerHeight || 800;
+        const pending = new Set<HTMLElement>();
+        revealTargets.forEach((el) => {
+          if (window.getComputedStyle(el).position === "sticky") return;
+          const rect = el.getBoundingClientRect();
+          if (rect.top > vh * 1.05) {
+            el.style.opacity = "0";
+            el.style.transform = "translate3d(0, 14px, 0)";
+            el.style.transition = "opacity 0.45s ease-out, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)";
+            pending.add(el);
+          }
+        });
+
+        const revealEl = (el: HTMLElement) => {
+          if (!pending.has(el)) return;
+          pending.delete(el);
+          el.style.opacity = "1";
+          el.style.transform = "translate3d(0, 0, 0)";
+          constrainedObs?.unobserve(el);
+          window.setTimeout(() => {
+            el.style.transition = "";
+            el.style.transform = "";
+          }, 520);
+        };
+
+        constrainedObs = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                revealEl(entry.target as HTMLElement);
+              }
+            }
+          },
+          { rootMargin: "140px 0px", threshold: 0.01 }
+        );
+        pending.forEach((el) => constrainedObs?.observe(el));
+
+        const failsafeReveal = () => {
+          const curVh = window.innerHeight || 800;
+          pending.forEach((el) => {
+            const rect = el.getBoundingClientRect();
+            if (rect.top < curVh + 160) {
+              revealEl(el);
+            }
+          });
+        };
+        window.addEventListener("scroll", failsafeReveal, { passive: true });
+        pointerCleanups.push(() => {
+          window.removeEventListener("scroll", failsafeReveal);
+          constrainedObs?.disconnect();
+          revealTargets.forEach((el) => {
+            el.style.opacity = "";
+            el.style.transform = "";
+            el.style.transition = "";
+          });
+        });
+      }
+
+      clearHeroInline();
+      introRef.current = null;
+      return () => {
+        pointerCleanups.forEach((fn) => fn());
+      };
+    }
+
+    gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ ignoreMobileResize: true, limitCallbacks: true });
 
     const ctx = gsap.context(() => {
       const isPortrait = window.matchMedia(PORTRAIT_PHONE_QUERY).matches;
@@ -339,75 +470,178 @@ export function useScrollChoreography(): ScrollChoreographyControls {
         });
       }
 
-      // Marquee scroll velocity & direction (no velocity boost on touch/mobile)
+      // Marquee: pure CSS compositor mode on touch/mobile so JS stalls never freeze it;
+      // velocity-boosted JS ticker on desktop, gated by IntersectionObserver.
       const marqueeEl = document.querySelector<HTMLElement>("[data-marquee]");
       const marqueeTrack = document.querySelector<HTMLElement>("[data-marquee-track]");
       if (marqueeEl && marqueeTrack) {
-        let x = 0;
-        let dir = -1;
-        let boost = 0;
-        let half = 0;
-        let active = false;
-
-        const tickMarquee = () => {
-          if (!active || document.hidden) return;
-          half = half || marqueeTrack.scrollWidth / 2;
-          x += dir * (0.8 + boost);
-          boost *= 0.93;
-          if (x < -half) x += half;
-          if (x > 0) x -= half;
-          marqueeTrack.style.transform = `translate3d(${x}px,0,0)`;
-        };
-
-        let marqueeSuspended = false;
-        const syncMarqueeTicker = () => {
-          if (active && !document.hidden && !marqueeSuspended) {
-            gsap.ticker.add(tickMarquee);
+        if (isTouchOrMobile) {
+          marqueeEl.dataset.marqueeMode = "css";
+          marqueeEl.dataset.inView = "false";
+          marqueeTrack.style.transform = "";
+          if (typeof IntersectionObserver !== "undefined") {
+            const marqueeObs = new IntersectionObserver(
+              (entries) => {
+                const entry = entries[0];
+                if (!entry) return;
+                marqueeEl.dataset.inView =
+                  entry.isIntersecting && !document.hidden ? "true" : "false";
+              },
+              { rootMargin: "160px 0px" }
+            );
+            marqueeObs.observe(marqueeEl);
+            const onMarqueeVis = () => {
+              if (document.hidden) marqueeEl.dataset.inView = "false";
+            };
+            document.addEventListener("visibilitychange", onMarqueeVis);
+            pointerCleanups.push(() => {
+              marqueeObs.disconnect();
+              document.removeEventListener("visibilitychange", onMarqueeVis);
+              delete marqueeEl.dataset.marqueeMode;
+              delete marqueeEl.dataset.inView;
+            });
           } else {
-            gsap.ticker.remove(tickMarquee);
+            marqueeEl.dataset.inView = "true";
           }
-        };
+        } else {
+          marqueeEl.dataset.marqueeMode = "js";
+          let x = 0;
+          let dir = -1;
+          let boost = 0;
+          let half = 0;
+          let active = false;
 
-        ScrollTrigger.create({
-          trigger: marqueeEl,
-          start: "top bottom",
-          end: "bottom top",
-          onToggle: (self) => {
-            active = self.isActive;
+          const tickMarquee = () => {
+            if (!active || document.hidden) return;
+            half = half || marqueeTrack.scrollWidth / 2;
+            x += dir * (0.8 + boost);
+            boost *= 0.93;
+            if (x < -half) x += half;
+            if (x > 0) x -= half;
+            marqueeTrack.style.transform = `translate3d(${x}px,0,0)`;
+          };
+
+          let marqueeSuspended = false;
+          const syncMarqueeTicker = () => {
+            if (active && !document.hidden && !marqueeSuspended) {
+              gsap.ticker.add(tickMarquee);
+            } else {
+              gsap.ticker.remove(tickMarquee);
+            }
+          };
+
+          let marqueeObs: IntersectionObserver | null = null;
+          if (typeof IntersectionObserver !== "undefined") {
+            marqueeObs = new IntersectionObserver(
+              (entries) => {
+                const entry = entries[0];
+                if (!entry) return;
+                active = entry.isIntersecting;
+                syncMarqueeTicker();
+              },
+              { rootMargin: "160px 0px" }
+            );
+            marqueeObs.observe(marqueeEl);
+          }
+
+          ScrollTrigger.create({
+            trigger: marqueeEl,
+            start: "top bottom",
+            end: "bottom top",
+            onToggle: (self) => {
+              active = self.isActive;
+              syncMarqueeTicker();
+            },
+            onUpdate: (self) => {
+              dir = self.direction > 0 ? -1 : 1;
+              boost = Math.min(14, Math.abs(self.getVelocity()) / 160);
+            },
+          });
+
+          const onMarqueeVisibility = () => {
+            marqueeSuspended = document.hidden;
             syncMarqueeTicker();
-          },
-          onUpdate: (self) => {
-            if (isTouchOrMobile) return;
-            dir = self.direction > 0 ? -1 : 1;
-            boost = Math.min(14, Math.abs(self.getVelocity()) / 160);
-          },
-        });
+          };
+          const onMarqueePageHide = () => {
+            marqueeSuspended = true;
+            syncMarqueeTicker();
+          };
+          const onMarqueePageShow = () => {
+            marqueeSuspended = document.hidden;
+            syncMarqueeTicker();
+          };
+          const resetHalf = () => {
+            half = 0;
+          };
+          document.addEventListener("visibilitychange", onMarqueeVisibility);
+          window.addEventListener("pagehide", onMarqueePageHide, { passive: true });
+          window.addEventListener("pageshow", onMarqueePageShow, { passive: true });
+          window.addEventListener("resize", resetHalf, { passive: true });
+          pointerCleanups.push(() => {
+            marqueeObs?.disconnect();
+            document.removeEventListener("visibilitychange", onMarqueeVisibility);
+            window.removeEventListener("pagehide", onMarqueePageHide);
+            window.removeEventListener("pageshow", onMarqueePageShow);
+            window.removeEventListener("resize", resetHalf);
+            gsap.ticker.remove(tickMarquee);
+            delete marqueeEl.dataset.marqueeMode;
+          });
+        }
+      }
 
-        const onMarqueeVisibility = () => {
-          marqueeSuspended = document.hidden;
-          syncMarqueeTicker();
-        };
-        const onMarqueePageHide = () => {
-          marqueeSuspended = true;
-          syncMarqueeTicker();
-        };
-        const onMarqueePageShow = () => {
-          marqueeSuspended = document.hidden;
-          syncMarqueeTicker();
-        };
-        const resetHalf = () => {
-          half = 0;
-        };
-        document.addEventListener("visibilitychange", onMarqueeVisibility);
-        window.addEventListener("pagehide", onMarqueePageHide, { passive: true });
-        window.addEventListener("pageshow", onMarqueePageShow, { passive: true });
-        window.addEventListener("resize", resetHalf, { passive: true });
+      // Visibility failsafe so fast flicks or mobile viewport shifts never leave reveals stuck at opacity 0
+      if (typeof IntersectionObserver !== "undefined") {
+        const timers = new Map<HTMLElement, number>();
+        const failsafeObs = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              const el = entry.target as HTMLElement;
+              if (!entry.isIntersecting) continue;
+              if (timers.has(el)) continue;
+              const id = window.setTimeout(() => {
+                timers.delete(el);
+                if (!el.isConnected) return;
+                const spans = el.matches("h2.title")
+                  ? el.querySelectorAll<HTMLElement>(".w > span")
+                  : null;
+                if (spans && spans.length > 0) {
+                  spans.forEach((sp) => {
+                    if (parseFloat(window.getComputedStyle(sp).opacity) < 0.1) {
+                      gsap.to(sp, {
+                        opacity: 1,
+                        yPercent: 0,
+                        duration: 0.4,
+                        ease: "power2.out",
+                        clearProps: "transform,opacity",
+                      });
+                    }
+                  });
+                } else if (parseFloat(window.getComputedStyle(el).opacity) < 0.1) {
+                  gsap.to(el, {
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    duration: 0.4,
+                    ease: "power2.out",
+                    clearProps: "transform,opacity",
+                  });
+                }
+                failsafeObs.unobserve(el);
+              }, 850);
+              timers.set(el, id);
+            }
+          },
+          { rootMargin: "60px 0px", threshold: 0.01 }
+        );
+        document
+          .querySelectorAll<HTMLElement>(
+            "h2.title, [data-rise], [data-stats] li, [data-partner-card] .label, [data-partner-card] h3, [data-partner-card] [data-partner-row]"
+          )
+          .forEach((el) => failsafeObs.observe(el));
         pointerCleanups.push(() => {
-          document.removeEventListener("visibilitychange", onMarqueeVisibility);
-          window.removeEventListener("pagehide", onMarqueePageHide);
-          window.removeEventListener("pageshow", onMarqueePageShow);
-          window.removeEventListener("resize", resetHalf);
-          gsap.ticker.remove(tickMarquee);
+          timers.forEach((id) => window.clearTimeout(id));
+          timers.clear();
+          failsafeObs.disconnect();
         });
       }
 
@@ -1239,7 +1473,7 @@ export function useScrollChoreography(): ScrollChoreographyControls {
       ctx.revert();
       introRef.current = null;
     };
-  }, []);
+  }, [isConstrainedTier]);
 
   const startIntro = useCallback(() => {
     // Ensure preloader reveals always land squarely on the hero.

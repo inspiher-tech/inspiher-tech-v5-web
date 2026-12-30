@@ -1057,7 +1057,8 @@
 }
 
 .lnks a,
-.devCredit {
+.devCredit,
+.gfxBtn {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
@@ -1070,13 +1071,31 @@
     text-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.gfxBtn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
 .lnks a:hover,
 .lnks a:focus-visible,
 .devCredit:hover,
-.devCredit:focus-visible {
+.devCredit:focus-visible,
+.gfxBtn:hover,
+.gfxBtn:focus-visible {
   color: var(--orchid);
   text-decoration-color: var(--orchid);
   text-shadow: 0 0 16px rgba(240, 66, 255, 0.32);
+}
+
+.gfxBtn:focus-visible {
+  outline: 2px solid var(--orchid);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .sep {
@@ -1205,6 +1224,29 @@
 :global(html[data-page-hidden="true"]) .ambientAura,
 :global(html[data-page-hidden="true"]) .legal::before {
   animation-play-state: paused !important;
+}
+
+:global(html[data-graphics-tier="constrained"]) .ambientAura {
+  animation: none;
+  transform: none;
+  opacity: 0.62;
+  will-change: auto;
+}
+
+:global(html[data-graphics-tier="constrained"]) .megaTrack,
+:global(html[data-graphics-tier="constrained"]) .legal::before {
+  will-change: auto;
+}
+
+@media (max-width: 419px) {
+  .legalRight {
+    gap: 7px;
+  }
+
+  .legal {
+    letter-spacing: 0.055em;
+    font-size: 0.54rem;
+  }
 }
 
 @media (min-width: 900px) {
