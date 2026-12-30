@@ -4,6 +4,10 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { resolveMilestoneTiming } from "@/data/eventConfig";
+import {
+  REGISTRATION_OPEN,
+  REGISTRATION_OPENING_TIME_LABEL,
+} from "@/data/site";
 import { MOBILE_FLOW_QUERY, REDUCED_MOTION_QUERY } from "@/hooks/useMediaQuery";
 import type { MilestoneStatus, RoadmapStep } from "@/types/site";
 import styles from "./RoadmapSection.module.css";
@@ -258,12 +262,23 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
   return (
     <ol ref={listRef} className={styles.sessions}>
       {steps.map((step) => {
+        const isRegistrationLocked =
+          step.id === "registrations" && !REGISTRATION_OPEN;
         const timing =
-          nowMs !== null ? resolveMilestoneTiming(step, nowMs) : null;
-        const status: MilestoneStatus = timing?.status ?? "upcoming";
-        const statusLabel = timing?.statusLabel ?? "UPCOMING";
-        const countdownLabel = timing?.countdownLabel ?? "STARTS IN";
-        const isCompleted = timing?.isCompleted ?? false;
+          !isRegistrationLocked && nowMs !== null
+            ? resolveMilestoneTiming(step, nowMs)
+            : null;
+        const status: MilestoneStatus = isRegistrationLocked
+          ? "upcoming"
+          : (timing?.status ?? "upcoming");
+        const statusAttr = isRegistrationLocked ? "scheduled" : status;
+        const statusLabel = isRegistrationLocked
+          ? "SCHEDULED"
+          : (timing?.statusLabel ?? "UPCOMING");
+        const countdownLabel = isRegistrationLocked
+          ? "OPENING TIME"
+          : (timing?.countdownLabel ?? "STARTS IN");
+        const isCompleted = !isRegistrationLocked && (timing?.isCompleted ?? false);
 
         return (
           <li
@@ -274,8 +289,8 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
             data-milestone-id={step.id}
             data-start-at={step.startAt}
             data-end-at={step.endAt}
-            data-status={status}
-            data-hydrated={timing ? "true" : "false"}
+            data-status={statusAttr}
+            data-hydrated={isRegistrationLocked || timing ? "true" : "false"}
           >
             <article
               className={`${styles.step} ${step.isFinal ? styles.stepFinal : ""} card spot`}
@@ -314,7 +329,21 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
                   <time dateTime={step.startAt}>{step.dateRangeLabel}</time>
                 </p>
 
-                {isCompleted ? (
+                {isRegistrationLocked ? (
+                  <div
+                    className={styles.timerGroup}
+                    data-registration-locked-schedule
+                  >
+                    <span className={styles.countdownLabel}>
+                      {countdownLabel}
+                    </span>
+                    <span
+                      className={`${styles.countdownStatePill} ${styles.countdownScheduled}`}
+                    >
+                      {REGISTRATION_OPENING_TIME_LABEL}
+                    </span>
+                  </div>
+                ) : isCompleted ? (
                   <span
                     className={`${styles.countdownStatePill} ${styles.countdownCompleted}`}
                   >

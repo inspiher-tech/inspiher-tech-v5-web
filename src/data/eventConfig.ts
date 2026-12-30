@@ -39,7 +39,7 @@ export interface MilestoneConfig {
 const RAW_MILESTONES: readonly MilestoneConfig[] = [
   {
     id: "registrations",
-    startAt: "2026-12-30T00:00:00+05:30",
+    startAt: "2026-12-31T00:00:00+05:30",
     endAt: "2027-01-07T23:59:59+05:30",
     activeCountdownLabel: "ENDS IN",
     mode: "Online",

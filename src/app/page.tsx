@@ -65,7 +65,7 @@ const EVENT_OFFERS = {
   price: "0",
   priceCurrency: "LKR",
   availability: "https://schema.org/InStock",
-  validFrom: "2026-12-30T00:00:00+05:30",
+  validFrom: "2026-12-31T00:00:00+05:30",
 };
 
 const EVENT_JSON_LD = {
