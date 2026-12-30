@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import {
+  REGISTRATION_LOCKED_MESSAGE,
+  REGISTRATION_LOCKED_NAV_LABEL,
+} from "@/data/site";
 import type { NavLinkItem } from "@/types/site";
 import { useKeydown } from "@/hooks/useKeydown";
 import { ArrowUpRightIcon } from "./Icons";
@@ -19,6 +23,7 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
     isMenuOpen,
     setIsMenuOpen,
     isPortraitPhone,
+    isRegistrationLive,
     openRegistration,
   } = useSiteExperience();
   const { isNavSolid, isNavAway, activeSectionId } = useScrollNavState();
@@ -85,13 +90,26 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
         <button
           type="button"
           className="btn"
-          onClick={() => {
-            setIsMenuOpen(false);
-            openRegistration();
-          }}
+          disabled={!isRegistrationLive}
+          aria-disabled={!isRegistrationLive ? "true" : undefined}
+          title={!isRegistrationLive ? REGISTRATION_LOCKED_MESSAGE : undefined}
+          onClick={
+            isRegistrationLive
+              ? () => {
+                  setIsMenuOpen(false);
+                  openRegistration();
+                }
+              : undefined
+          }
           data-open-registration
         >
-          {registerCta.label} <ArrowUpRightIcon />
+          {isRegistrationLive ? (
+            <>
+              {registerCta.label} <ArrowUpRightIcon />
+            </>
+          ) : (
+            REGISTRATION_LOCKED_NAV_LABEL
+          )}
         </button>
         <button
           ref={burgerRef}

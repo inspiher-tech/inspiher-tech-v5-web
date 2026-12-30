@@ -1,5 +1,31 @@
 import type { SiteConfig } from "@/types/site";
 
+/**
+ * Authoritative registration opening timestamp (Asia/Colombo, UTC+05:30).
+ */
+export const REGISTRATION_OPEN_AT = "2026-12-31T20:00:00+05:30";
+export const REGISTRATION_OPEN_AT_MS = Date.parse(REGISTRATION_OPEN_AT);
+
+/**
+ * Emergency manual kill-switch. Keep `true` for normal scheduled auto-open at
+ * `REGISTRATION_OPEN_AT`; set to `false` only to force-lock registrations manually.
+ */
+export const REGISTRATION_OPEN = true;
+
+export const REGISTRATION_LOCKED_NAV_LABEL = "Opening Soon";
+export const REGISTRATION_LOCKED_CTA_LABEL = "Opens 31 Dec · 8:00 PM SLST";
+export const REGISTRATION_LOCKED_MESSAGE =
+  "Registrations open on 31 Dec 2026 at 8:00 PM SLST (UTC+05:30).";
+
+export function isRegistrationOpenAt(nowMs: number): boolean {
+  return (
+    REGISTRATION_OPEN &&
+    Number.isFinite(nowMs) &&
+    Number.isFinite(REGISTRATION_OPEN_AT_MS) &&
+    nowMs >= REGISTRATION_OPEN_AT_MS
+  );
+}
+
 export const SITE_CONFIG: SiteConfig = {
   title: "InspiHER{Tech} V5.0 — Code the unwritten",
   tagline: "An Agentic AI coding competition for female undergraduates, organized by IEEE WIE SLTC.",

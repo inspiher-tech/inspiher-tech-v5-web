@@ -9,6 +9,7 @@ import {
   REGISTRATION_MODAL_COPY,
   UNIVERSITY_OPTIONS,
 } from "@/data/registration";
+import { REGISTRATION_LOCKED_MESSAGE } from "@/data/site";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useKeydown } from "@/hooks/useKeydown";
 import {
@@ -144,6 +145,7 @@ function resolveDisplayUniversity(draft: FormDraftState): string {
 export function RegistrationModal() {
   const {
     isRegistrationOpen,
+    isRegistrationLive,
     closeRegistration,
     activeLegalTab,
     isReducedMotion,
@@ -563,6 +565,10 @@ export function RegistrationModal() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!isRegistrationLive) {
+      setFormError(REGISTRATION_LOCKED_MESSAGE);
+      return;
+    }
     if (isSubmitting) return;
 
     if (currentStep !== "review") {

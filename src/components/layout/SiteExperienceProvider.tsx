@@ -13,6 +13,11 @@ import {
 } from "react";
 import { HERO_DATA } from "@/data/hero";
 import {
+  REGISTRATION_OPEN,
+  REGISTRATION_OPEN_AT_MS,
+  isRegistrationOpenAt,
+} from "@/data/site";
+import {
   COMPACT_NAV_QUERY,
   PORTRAIT_PHONE_QUERY,
   REDUCED_MOTION_QUERY,
@@ -20,6 +25,7 @@ import {
   WIDE_JOURNEY_QUERY,
   useMediaQuery,
 } from "@/hooks/useMediaQuery";
+import { useServerClock } from "@/hooks/useServerNow";
 import {
   detectInitialGraphicsTier,
   readStoredGraphicsPreference,
@@ -29,6 +35,7 @@ import {
   type GraphicsPreference,
   type GraphicsTier,
 } from "@/lib/graphicsCapability";
+import { getServerNowMs } from "@/lib/serverClock";
 import { useScrollChoreography } from "@/hooks/useScrollChoreography";
 import {
   useScrollProgress,
@@ -59,6 +66,7 @@ interface SiteExperienceContextValue {
   readonly openLegal: (tab: LegalTabId, push?: boolean) => void;
   readonly closeLegal: (push?: boolean) => void;
   readonly isRegistrationOpen: boolean;
+  readonly isRegistrationLive: boolean;
   readonly openRegistration: () => void;
   readonly closeRegistration: () => void;
   readonly isOverlayBlockingContent: boolean;
@@ -140,6 +148,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   const isCompactNav = useMediaQuery(COMPACT_NAV_QUERY);
   const isReducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
   const isTouchOrMobile = useMediaQuery(TOUCH_OR_MOBILE_QUERY);
+  const serverClock = useServerClock();
 
   const [overridePreference, setOverridePreference] =
     useState<GraphicsPreference | null>(null);
@@ -149,12 +158,17 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   const [isReady, setIsReady] = useState(false);
   const [menuOpenState, setMenuOpenState] = useState(false);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(false);
+  const [isRegistrationLiveState, setIsRegistrationLiveState] = useState(false);
   const [activeLegalTab, setActiveLegalTab] = useState<LegalTabId | null>(null);
   const [lastLegalTab, setLastLegalTab] = useState<LegalTabId>("privacy");
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const activeLegalTabRef = useRef<LegalTabId | null>(null);
   const isRegistrationOpenRef = useRef(false);
+  const isRegistrationLiveRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const isRegistrationLive =
+    serverClock.isReady && REGISTRATION_OPEN && isRegistrationLiveState;
 
   const getAudioElement = useCallback(() => audioRef.current, []);
 
@@ -167,6 +181,37 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     isRegistrationOpenRef.current = isRegistrationOpen;
   }, [isRegistrationOpen]);
+
+  useEffect(() => {
+    isRegistrationLiveRef.current = isRegistrationLive;
+  }, [isRegistrationLive]);
+
+  useEffect(() => {
+    if (!serverClock.isReady || !REGISTRATION_OPEN) {
+      return;
+    }
+
+    let timerId = 0;
+    let disposed = false;
+
+    const evaluateAndSchedule = () => {
+      if (disposed) return;
+      const now = getServerNowMs();
+      const openNow = isRegistrationOpenAt(now);
+      setIsRegistrationLiveState(openNow);
+      if (!openNow && Number.isFinite(REGISTRATION_OPEN_AT_MS)) {
+        const remaining = REGISTRATION_OPEN_AT_MS - now;
+        const delay = Math.max(50, Math.min(2_147_483_647, remaining + 50));
+        timerId = window.setTimeout(evaluateAndSchedule, delay);
+      }
+    };
+
+    timerId = window.setTimeout(evaluateAndSchedule, 0);
+    return () => {
+      disposed = true;
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, [serverClock.isReady, serverClock.syncGeneration]);
 
   const graphicsPreference: GraphicsPreference =
     overridePreference ?? (isHydrated ? readStoredGraphicsPreference() : "auto");
@@ -265,6 +310,9 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   }, [shouldLockDocumentScroll]);
 
   const openRegistration = useCallback(() => {
+    if (!isRegistrationLiveRef.current) {
+      return;
+    }
     if (!isRegistrationOpenRef.current) {
       previousFocusRef.current = document.activeElement as HTMLElement | null;
     }
@@ -401,6 +449,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       openLegal,
       closeLegal,
       isRegistrationOpen,
+      isRegistrationLive,
       openRegistration,
       closeRegistration,
       isOverlayBlockingContent,
@@ -425,6 +474,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       openLegal,
       closeLegal,
       isRegistrationOpen,
+      isRegistrationLive,
       openRegistration,
       closeRegistration,
       isOverlayBlockingContent,

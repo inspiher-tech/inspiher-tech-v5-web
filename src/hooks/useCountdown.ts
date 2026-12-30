@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
+import { useServerNow } from "./useServerNow";
 
 export interface CountdownParts {
   readonly days: string;
@@ -11,10 +12,13 @@ export interface CountdownParts {
   readonly inlineLabel: string;
 }
 
-function computeCountdown(targetTimestamp: number): CountdownParts {
+function computeCountdown(
+  targetTimestamp: number,
+  nowTimestamp: number
+): CountdownParts {
   const remainingSeconds = Math.max(
     0,
-    Math.floor((targetTimestamp - Date.now()) / 1000)
+    Math.floor((targetTimestamp - nowTimestamp) / 1000)
   );
   const daysNum = Math.floor(remainingSeconds / 86400);
   const hoursNum = Math.floor(remainingSeconds / 3600) % 24;
@@ -43,51 +47,16 @@ export function useCountdown(
   targetIso: string,
   active = true
 ): CountdownParts | null {
-  const [parts, setParts] = useState<CountdownParts | null>(null);
+  const serverNow = useServerNow(active);
 
-  useEffect(() => {
+  return useMemo(() => {
+    if (serverNow === null) {
+      return null;
+    }
     const targetTimestamp = Date.parse(targetIso);
     if (Number.isNaN(targetTimestamp)) {
-      return;
+      return null;
     }
-
-    let intervalId: number | null = null;
-    const update = () => setParts(computeCountdown(targetTimestamp));
-
-    const stopTimer = () => {
-      if (intervalId !== null) {
-        window.clearInterval(intervalId);
-        intervalId = null;
-      }
-    };
-
-    const startTimer = () => {
-      stopTimer();
-      if (!active || document.hidden) return;
-      update();
-      intervalId = window.setInterval(() => {
-        if (document.hidden) return;
-        update();
-      }, 1000);
-    };
-
-    update();
-    startTimer();
-
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        stopTimer();
-      } else {
-        startTimer();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    return () => {
-      stopTimer();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [targetIso, active]);
-
-  return parts;
+    return computeCountdown(targetTimestamp, serverNow);
+  }, [targetIso, serverNow]);
 }
