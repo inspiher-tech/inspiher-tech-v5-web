@@ -4,7 +4,7 @@ import { ArrowUpRightIcon } from "@/components/layout/Icons";
 import { useSiteExperience } from "@/components/layout/SiteExperienceProvider";
 import {
   REGISTRATION_LOCKED_CTA_LABEL,
-  REGISTRATION_OPEN,
+  REGISTRATION_LOCKED_MESSAGE,
 } from "@/data/site";
 
 interface CtaRegisterTriggerProps {
@@ -12,23 +12,19 @@ interface CtaRegisterTriggerProps {
 }
 
 export function CtaRegisterTrigger({ label }: CtaRegisterTriggerProps) {
-  const { openRegistration } = useSiteExperience();
+  const { isRegistrationLive, openRegistration } = useSiteExperience();
 
   return (
     <button
       type="button"
       className="btn light"
-      disabled={!REGISTRATION_OPEN}
-      aria-disabled={!REGISTRATION_OPEN ? "true" : undefined}
-      title={
-        !REGISTRATION_OPEN
-          ? "Registrations open on 31 Dec 2026 (time TBA)"
-          : undefined
-      }
-      onClick={REGISTRATION_OPEN ? openRegistration : undefined}
+      disabled={!isRegistrationLive}
+      aria-disabled={!isRegistrationLive ? "true" : undefined}
+      title={!isRegistrationLive ? REGISTRATION_LOCKED_MESSAGE : undefined}
+      onClick={isRegistrationLive ? openRegistration : undefined}
       data-open-registration
     >
-      {REGISTRATION_OPEN ? (
+      {isRegistrationLive ? (
         <>
           {label} <ArrowUpRightIcon />
         </>

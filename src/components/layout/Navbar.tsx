@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import {
+  REGISTRATION_LOCKED_MESSAGE,
   REGISTRATION_LOCKED_NAV_LABEL,
-  REGISTRATION_OPEN,
 } from "@/data/site";
 import type { NavLinkItem } from "@/types/site";
 import { useKeydown } from "@/hooks/useKeydown";
@@ -23,6 +23,7 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
     isMenuOpen,
     setIsMenuOpen,
     isPortraitPhone,
+    isRegistrationLive,
     openRegistration,
   } = useSiteExperience();
   const { isNavSolid, isNavAway, activeSectionId } = useScrollNavState();
@@ -89,15 +90,11 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
         <button
           type="button"
           className="btn"
-          disabled={!REGISTRATION_OPEN}
-          aria-disabled={!REGISTRATION_OPEN ? "true" : undefined}
-          title={
-            !REGISTRATION_OPEN
-              ? "Registrations open on 31 Dec 2026 (time TBA)"
-              : undefined
-          }
+          disabled={!isRegistrationLive}
+          aria-disabled={!isRegistrationLive ? "true" : undefined}
+          title={!isRegistrationLive ? REGISTRATION_LOCKED_MESSAGE : undefined}
           onClick={
-            REGISTRATION_OPEN
+            isRegistrationLive
               ? () => {
                   setIsMenuOpen(false);
                   openRegistration();
@@ -106,7 +103,7 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
           }
           data-open-registration
         >
-          {REGISTRATION_OPEN ? (
+          {isRegistrationLive ? (
             <>
               {registerCta.label} <ArrowUpRightIcon />
             </>

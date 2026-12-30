@@ -27,9 +27,9 @@ export const PARTNER_DATA: PartnerData = {
     "Support an inclusive Agentic AI competition and connect your organization with emerging technology talent.",
   sponsorCtaLabel: "Become a sponsor",
   sponsorMailHref:
-    "mailto:insphiersltc@gmail.com?subject=Sponsorship%20-%20InspiHER%20Tech%20V5.0",
+    "mailto:sltcieeewie@gmail.com?subject=Sponsorship%20-%20InspiHER%20Tech%20V5.0",
   contactLead: "Or write to",
-  contactEmail: "insphiersltc@gmail.com",
+  contactEmail: "sltcieeewie@gmail.com",
 };
 
 export const CTA_DATA: CtaData = {

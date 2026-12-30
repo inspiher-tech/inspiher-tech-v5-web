@@ -1,3 +1,4 @@
+import { REGISTRATION_OPEN_AT } from "@/data/site";
 import type {
   ActiveCountdownLabel,
   MilestoneStatus,
@@ -39,7 +40,7 @@ export interface MilestoneConfig {
 const RAW_MILESTONES: readonly MilestoneConfig[] = [
   {
     id: "registrations",
-    startAt: "2026-12-31T00:00:00+05:30",
+    startAt: REGISTRATION_OPEN_AT,
     endAt: "2027-01-07T23:59:59+05:30",
     activeCountdownLabel: "ENDS IN",
     mode: "Online",

@@ -35,7 +35,7 @@ import { HERO_DATA } from "@/data/hero";
 import { LEGAL_DATA } from "@/data/legal";
 import { PAST_EVENTS_ITEMS, PAST_EVENTS_META } from "@/data/pastEvents";
 import { ROADMAP_DATA } from "@/data/roadmap";
-import { SITE_CONFIG } from "@/data/site";
+import { REGISTRATION_OPEN_AT, SITE_CONFIG } from "@/data/site";
 import { TEAM_AND_CONTACT_DATA } from "@/data/team";
 import { resolvePastEvents } from "@/lib/resolvePastEvents";
 
@@ -65,7 +65,7 @@ const EVENT_OFFERS = {
   price: "0",
   priceCurrency: "LKR",
   availability: "https://schema.org/InStock",
-  validFrom: "2026-12-31T00:00:00+05:30",
+  validFrom: REGISTRATION_OPEN_AT,
 };
 
 const EVENT_JSON_LD = {

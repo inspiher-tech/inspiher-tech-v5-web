@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import {
   REGISTRATION_LOCKED_MESSAGE,
-  REGISTRATION_OPEN,
+  isRegistrationOpenAt,
 } from "@/data/site";
 import { ServerEnvConfig } from "@/server/config/env";
 import type {
@@ -267,7 +267,7 @@ export class RegistrationGateway {
     const previewBypass =
       process.env.NODE_ENV !== "production" &&
       process.env.ALLOW_PREVIEW_REGISTRATION === "true";
-    if (!REGISTRATION_OPEN && !previewBypass) {
+    if (!previewBypass && !isRegistrationOpenAt(Date.now())) {
       throw new ServiceUnavailableError(REGISTRATION_LOCKED_MESSAGE);
     }
   }

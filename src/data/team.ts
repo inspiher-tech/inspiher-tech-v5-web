@@ -19,7 +19,7 @@ export const TEAM_AND_CONTACT_DATA: TeamAndContactData = {
       index: 1,
       icon: "mail",
       label: "Email us",
-      emails: ["insphiersltc@gmail.com", "ieeestudentbranch@sltc.ac.lk"],
+      emails: ["sltcieeewie@gmail.com", "ieeestudentbranch@sltc.ac.lk"],
     },
     {
       index: 2,

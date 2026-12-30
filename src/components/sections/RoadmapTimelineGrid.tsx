@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { resolveMilestoneTiming } from "@/data/eventConfig";
-import {
-  REGISTRATION_OPEN,
-  REGISTRATION_OPENING_TIME_LABEL,
-} from "@/data/site";
+import { REGISTRATION_OPEN } from "@/data/site";
 import { MOBILE_FLOW_QUERY, REDUCED_MOTION_QUERY } from "@/hooks/useMediaQuery";
+import { useServerNow } from "@/hooks/useServerNow";
 import type { MilestoneStatus, RoadmapStep } from "@/types/site";
 import styles from "./RoadmapSection.module.css";
 
@@ -23,81 +21,28 @@ const STATUS_CLASS: Record<MilestoneStatus, string> = {
   completed: styles.statusCompleted ?? "",
 };
 
-function useSharedSecondClock(
-  targetRef: RefObject<HTMLOListElement | null>
-): number | null {
-  const [nowMs, setNowMs] = useState<number | null>(null);
-
-  useEffect(() => {
-    let timerId = 0;
-    let disposed = false;
-    let isInView = true;
-
-    const clearTimer = () => {
-      if (timerId) {
-        window.clearTimeout(timerId);
-        timerId = 0;
-      }
-    };
-
-    const tick = () => {
-      if (disposed || document.hidden || !isInView) return;
-      const current = Date.now();
-      setNowMs(current);
-      const delay = 1000 - (current % 1000) + 15;
-      timerId = window.setTimeout(tick, delay);
-    };
-
-    const initFrame = window.requestAnimationFrame(() => {
-      if (disposed) return;
-      const current = Date.now();
-      setNowMs(current);
-      if (!document.hidden && isInView) {
-        const delay = 1000 - (current % 1000) + 15;
-        timerId = window.setTimeout(tick, delay);
-      }
-    });
-
-    let observer: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== "undefined" && targetRef.current) {
-      observer = new IntersectionObserver(
-        (entries) => {
-          const entry = entries[0];
-          if (!entry) return;
-          isInView = entry.isIntersecting;
-          clearTimer();
-          if (isInView && !document.hidden && !disposed) {
-            tick();
-          }
-        },
-        { rootMargin: "200px 0px" }
-      );
-      observer.observe(targetRef.current);
-    }
-
-    const onVisibilityChange = () => {
-      clearTimer();
-      if (!document.hidden && isInView && !disposed) {
-        tick();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    return () => {
-      disposed = true;
-      window.cancelAnimationFrame(initFrame);
-      clearTimer();
-      observer?.disconnect();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [targetRef]);
-
-  return nowMs;
-}
-
 export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
   const listRef = useRef<HTMLOListElement | null>(null);
-  const nowMs = useSharedSecondClock(listRef);
+  const [isInView, setIsInView] = useState(true);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setIsInView(entry.isIntersecting);
+      },
+      { rootMargin: "200px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const nowMs = useServerNow(isInView);
 
   useEffect(() => {
     const listEl = listRef.current;
@@ -262,23 +207,22 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
   return (
     <ol ref={listRef} className={styles.sessions}>
       {steps.map((step) => {
-        const isRegistrationLocked =
-          step.id === "registrations" && !REGISTRATION_OPEN;
+        const isForceLocked = step.id === "registrations" && !REGISTRATION_OPEN;
         const timing =
-          !isRegistrationLocked && nowMs !== null
+          !isForceLocked && nowMs !== null
             ? resolveMilestoneTiming(step, nowMs)
             : null;
-        const status: MilestoneStatus = isRegistrationLocked
+        const status: MilestoneStatus = isForceLocked
           ? "upcoming"
           : (timing?.status ?? "upcoming");
-        const statusAttr = isRegistrationLocked ? "scheduled" : status;
-        const statusLabel = isRegistrationLocked
+        const statusAttr = isForceLocked ? "scheduled" : status;
+        const statusLabel = isForceLocked
           ? "SCHEDULED"
           : (timing?.statusLabel ?? "UPCOMING");
-        const countdownLabel = isRegistrationLocked
+        const countdownLabel = isForceLocked
           ? "OPENING TIME"
           : (timing?.countdownLabel ?? "STARTS IN");
-        const isCompleted = !isRegistrationLocked && (timing?.isCompleted ?? false);
+        const isCompleted = !isForceLocked && (timing?.isCompleted ?? false);
 
         return (
           <li
@@ -290,7 +234,7 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
             data-start-at={step.startAt}
             data-end-at={step.endAt}
             data-status={statusAttr}
-            data-hydrated={isRegistrationLocked || timing ? "true" : "false"}
+            data-hydrated={isForceLocked || timing ? "true" : "false"}
           >
             <article
               className={`${styles.step} ${step.isFinal ? styles.stepFinal : ""} card spot`}
@@ -329,7 +273,7 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
                   <time dateTime={step.startAt}>{step.dateRangeLabel}</time>
                 </p>
 
-                {isRegistrationLocked ? (
+                {isForceLocked ? (
                   <div
                     className={styles.timerGroup}
                     data-registration-locked-schedule
@@ -340,7 +284,7 @@ export function RoadmapTimelineGrid({ steps }: RoadmapTimelineGridProps) {
                     <span
                       className={`${styles.countdownStatePill} ${styles.countdownScheduled}`}
                     >
-                      {REGISTRATION_OPENING_TIME_LABEL}
+                      TBA
                     </span>
                   </div>
                 ) : isCompleted ? (
