@@ -61,7 +61,7 @@ export const SITE_CONFIG: SiteConfig = {
     "SLTC Premises",
     "Padukka, Sri Lanka",
   ],
-  footerEmail: "insphiersltc@gmail.com",
+  footerEmail: "sltcieeewie@gmail.com",
   megaWordmark: "InspiHER",
   copyright: "© 2026 InspiHER{Tech} V5.0 · IEEE WIE Student Branch Affinity Group of SLTC",
   legalLinks: [
