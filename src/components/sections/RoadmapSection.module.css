@@ -407,6 +407,12 @@
   border: 1px solid rgba(196, 175, 224, 0.32);
 }
 
+.countdownScheduled {
+  color: var(--lilac);
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(192, 132, 252, 0.34);
+}
+
 /* Row 5: Single Venue / Mode Pill */
 .rowFooter {
   margin-top: 12px;

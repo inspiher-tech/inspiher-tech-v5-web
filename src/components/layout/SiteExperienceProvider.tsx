@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { HERO_DATA } from "@/data/hero";
+import { REGISTRATION_OPEN } from "@/data/site";
 import {
   COMPACT_NAV_QUERY,
   PORTRAIT_PHONE_QUERY,
@@ -265,6 +266,9 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   }, [shouldLockDocumentScroll]);
 
   const openRegistration = useCallback(() => {
+    if (!REGISTRATION_OPEN) {
+      return;
+    }
     if (!isRegistrationOpenRef.current) {
       previousFocusRef.current = document.activeElement as HTMLElement | null;
     }

@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import {
+  REGISTRATION_LOCKED_NAV_LABEL,
+  REGISTRATION_OPEN,
+} from "@/data/site";
 import type { NavLinkItem } from "@/types/site";
 import { useKeydown } from "@/hooks/useKeydown";
 import { ArrowUpRightIcon } from "./Icons";
@@ -85,13 +89,30 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
         <button
           type="button"
           className="btn"
-          onClick={() => {
-            setIsMenuOpen(false);
-            openRegistration();
-          }}
+          disabled={!REGISTRATION_OPEN}
+          aria-disabled={!REGISTRATION_OPEN ? "true" : undefined}
+          title={
+            !REGISTRATION_OPEN
+              ? "Registrations open on 31 Dec 2026 (time TBA)"
+              : undefined
+          }
+          onClick={
+            REGISTRATION_OPEN
+              ? () => {
+                  setIsMenuOpen(false);
+                  openRegistration();
+                }
+              : undefined
+          }
           data-open-registration
         >
-          {registerCta.label} <ArrowUpRightIcon />
+          {REGISTRATION_OPEN ? (
+            <>
+              {registerCta.label} <ArrowUpRightIcon />
+            </>
+          ) : (
+            REGISTRATION_LOCKED_NAV_LABEL
+          )}
         </button>
         <button
           ref={burgerRef}

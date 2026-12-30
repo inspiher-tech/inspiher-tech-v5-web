@@ -1,4 +1,8 @@
 import type { NextRequest } from "next/server";
+import {
+  REGISTRATION_LOCKED_MESSAGE,
+  REGISTRATION_OPEN,
+} from "@/data/site";
 import { ServerEnvConfig } from "@/server/config/env";
 import type {
   ConfirmedMemberSummary,
@@ -10,6 +14,7 @@ import {
   PayloadTooLargeError,
   RateLimitError,
   RegistrationHttpError,
+  ServiceUnavailableError,
   ValidationError,
 } from "../errors";
 import { TeamCodeGenerator } from "../generators/TeamCodeGenerator";
@@ -70,6 +75,7 @@ export class RegistrationGateway {
 
   public async handleCheckEmailPost(request: NextRequest): Promise<Response> {
     try {
+      this.assertRegistrationsOpen();
       this.assertJsonRequest(request, MAX_CHECK_EMAIL_BODY_BYTES);
       this.enforceLimiter(
         this.emailCheckIpLimiter,
@@ -97,6 +103,7 @@ export class RegistrationGateway {
     const startedAt = Date.now();
 
     try {
+      this.assertRegistrationsOpen();
       this.assertJsonRequest(request, MAX_REGISTER_BODY_BYTES);
       this.enforceLimiter(
         this.registerIpLimiter,
@@ -253,6 +260,15 @@ export class RegistrationGateway {
       });
     } catch (error) {
       return this.toErrorResponse(error);
+    }
+  }
+
+  private assertRegistrationsOpen(): void {
+    const previewBypass =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_PREVIEW_REGISTRATION === "true";
+    if (!REGISTRATION_OPEN && !previewBypass) {
+      throw new ServiceUnavailableError(REGISTRATION_LOCKED_MESSAGE);
     }
   }
 

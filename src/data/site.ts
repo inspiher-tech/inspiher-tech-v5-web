@@ -1,5 +1,17 @@
 import type { SiteConfig } from "@/types/site";
 
+/**
+ * Master switch for public team registrations.
+ * Flip to `true` (and set the final opening time in `src/data/eventConfig.ts`) to unlock live signups.
+ */
+export const REGISTRATION_OPEN = false;
+
+export const REGISTRATION_LOCKED_NAV_LABEL = "Opening Tomorrow";
+export const REGISTRATION_LOCKED_CTA_LABEL = "Registrations Open Tomorrow";
+export const REGISTRATION_OPENING_TIME_LABEL = "TBA";
+export const REGISTRATION_LOCKED_MESSAGE =
+  "Registrations are currently locked and will open on 31 Dec 2026 (time TBA).";
+
 export const SITE_CONFIG: SiteConfig = {
   title: "InspiHER{Tech} V5.0 — Code the unwritten",
   tagline: "An Agentic AI coding competition for female undergraduates, organized by IEEE WIE SLTC.",
