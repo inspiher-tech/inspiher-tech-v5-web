@@ -60,8 +60,24 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: ["/images/inspiher-logo.png"],
   },
+  /**
+   * Temporary icon metadata while awaiting the PV head's final square brand icon.
+   *
+   * Expected Next.js App Router drop-in file slots (place in `src/app/`):
+   * - `src/app/favicon.ico`    (multi-size 16x16 + 32x32 + 48x48 .ico)
+   * - `src/app/icon.png`       (512x512 square PNG exported from 1024x1024 master)
+   * - `src/app/apple-icon.png` (180x180 square PNG for iOS home screen)
+   * - `src/app/icon.svg`       (optional square vector SVG, if delivered)
+   *
+   * Once those files are added under `src/app/`:
+   * 1. Remove this `icons` block so Next.js file conventions emit clean,
+   *    non-duplicate `<link>` tags with exact `sizes` and `type`.
+   * 2. Remove the temporary icon fallback rewrites in `next.config.ts`.
+   */
   icons: {
-    icon: "/images/inspiher-logo.png",
+    icon: [{ url: "/images/inspiher-logo.png", type: "image/png" }],
+    shortcut: [{ url: "/favicon.ico" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png" }],
   },
   verification: {
     other: {

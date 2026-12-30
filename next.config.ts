@@ -25,6 +25,22 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   turbopack: {},
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      afterFiles: [],
+      // Temporary icon fallbacks while awaiting the PV head's final square assets.
+      // Runs only if matching App Router files (`src/app/favicon.ico`, `src/app/icon.png`,
+      // `src/app/apple-icon.png`, `src/app/icon.svg`) are not yet present. Remove once
+      // final icon files are committed under `src/app/`.
+      fallback: [
+        { source: "/favicon.ico", destination: "/images/inspiher-logo.png" },
+        { source: "/apple-icon.png", destination: "/images/inspiher-logo.png" },
+        { source: "/apple-touch-icon.png", destination: "/images/inspiher-logo.png" },
+        { source: "/icon.svg", destination: "/images/inspiher-logo.png" },
+      ],
+    };
+  },
   async headers() {
     return [
       {
