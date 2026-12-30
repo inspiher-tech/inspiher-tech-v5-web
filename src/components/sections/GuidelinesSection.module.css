@@ -140,6 +140,7 @@
     height: auto;
     max-height: 100%;
     object-fit: contain;
+    mix-blend-mode: normal;
     opacity: 0.46;
     -webkit-mask: radial-gradient(closest-side, #000 54%, rgba(0, 0, 0, 0.6) 78%, transparent 98%);
     mask: radial-gradient(closest-side, #000 54%, rgba(0, 0, 0, 0.6) 78%, transparent 98%);
@@ -180,5 +181,9 @@
   .dragon {
     opacity: 0.46;
   }
+}
+
+:global(html[data-graphics-tier="constrained"]) .dragon {
+  mix-blend-mode: normal;
 }
 

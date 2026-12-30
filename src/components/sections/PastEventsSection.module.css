@@ -438,3 +438,14 @@
     background: rgba(20, 8, 38, 0.94);
   }
 }
+
+:global(html[data-graphics-tier="constrained"]) .slide,
+:global(html[data-graphics-tier="constrained"]) .indicatorFill {
+  will-change: auto;
+}
+
+:global(html[data-graphics-tier="constrained"]) .editionPill {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(20, 8, 38, 0.94);
+}
