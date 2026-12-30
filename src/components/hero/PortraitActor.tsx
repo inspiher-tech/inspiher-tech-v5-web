@@ -12,6 +12,13 @@ import {
   TOUCH_OR_MOBILE_QUERY,
   WIDE_JOURNEY_QUERY,
 } from "@/hooks/useMediaQuery";
+import {
+  detectInitialGraphicsTier,
+  readStoredGraphicsPreference,
+  resolveEffectiveGraphicsTier,
+  type GraphicsDowngradeReason,
+  type GraphicsTier,
+} from "@/lib/graphicsCapability";
 import type { PortraitAssets } from "@/types/site";
 import styles from "./PortraitActor.module.css";
 
@@ -52,24 +59,65 @@ const MOBILE_CHEST_FACE_MAP = new THREE.Vector4(
   -0.032893
 );
 const MOBILE_CHEST_QUERY = "(max-aspect-ratio: 6/5) and (max-width: 768px)";
+const OFFSCREEN_HYSTERESIS_PX = 300;
+const PORTRAIT_SRC_W = 1309;
+const PORTRAIT_SRC_H = 1126;
+
+function projectFacePoint(
+  px: number,
+  py: number,
+  faceMap: THREE.Vector4
+): { x: number; y: number } {
+  const u = (px / PORTRAIT_SRC_W - faceMap.z) / faceMap.x;
+  const vTop = (py / PORTRAIT_SRC_H - faceMap.w) / faceMap.y;
+  return { x: u * 100, y: vTop * 100 };
+}
+
+function projectFaceRadii(
+  rxPx: number,
+  ryPx: number,
+  faceMap: THREE.Vector4
+): { rx: number; ry: number } {
+  return {
+    rx: (rxPx / PORTRAIT_SRC_W / faceMap.x) * 100,
+    ry: (ryPx / PORTRAIT_SRC_H / faceMap.y) * 100,
+  };
+}
 
 export function PortraitActor({ assets }: PortraitActorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const { isReady, welcomeAudio } = useSiteExperience();
+  const {
+    isReady,
+    graphicsTier,
+    reportRuntimeDowngrade,
+    welcomeAudio,
+  } = useSiteExperience();
   const { isSpeaking, sampleMouth, isAudioPlaying, getVoiceCueState } = welcomeAudio;
   const isReadyRef = useRef(isReady);
   const isSpeakingRef = useRef(isSpeaking);
+  const graphicsTierRef = useRef<GraphicsTier>(graphicsTier);
+  const reportRuntimeDowngradeRef = useRef(reportRuntimeDowngrade);
   const sampleMouthRef = useRef(sampleMouth);
   const isAudioPlayingRef = useRef(isAudioPlaying);
   const getVoiceCueStateRef = useRef(getVoiceCueState);
   const startRevealRef = useRef<(() => void) | null>(null);
   const wakeForAudioRef = useRef<(() => void) | null>(null);
+  const applyTierRef = useRef<((tier: GraphicsTier) => void) | null>(null);
 
   useEffect(() => {
     sampleMouthRef.current = sampleMouth;
     isAudioPlayingRef.current = isAudioPlaying;
     getVoiceCueStateRef.current = getVoiceCueState;
   }, [sampleMouth, isAudioPlaying, getVoiceCueState]);
+
+  useEffect(() => {
+    reportRuntimeDowngradeRef.current = reportRuntimeDowngrade;
+  }, [reportRuntimeDowngrade]);
+
+  useEffect(() => {
+    graphicsTierRef.current = graphicsTier;
+    applyTierRef.current?.(graphicsTier);
+  }, [graphicsTier]);
 
   useEffect(() => {
     isSpeakingRef.current = isSpeaking;
@@ -104,20 +152,339 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     const isTouchOrMobile = window.matchMedia(TOUCH_OR_MOBILE_QUERY).matches;
     const isFinePointer = window.matchMedia(FINE_POINTER_QUERY).matches;
     const cores = navigator.hardwareConcurrency || 4;
-    const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 4;
-    const isLowTierMobile = isTouchOrMobile && (cores <= 4 || mem <= 3);
+    const detectedTier = detectInitialGraphicsTier({
+      isTouchOrMobile,
+      isReducedMotion: false,
+    });
+    const storedPref = readStoredGraphicsPreference();
+    let currentTier: GraphicsTier = resolveEffectiveGraphicsTier(
+      storedPref,
+      detectedTier,
+      false,
+      isTouchOrMobile,
+      false
+    );
+    let useLiteShader = currentTier === "constrained";
+    let hardwareConstrained = false;
+    let disposed = false;
+
+    const heroAnchor = document.querySelector<HTMLElement>('[data-anchor="hero"]');
+    const aboutAnchor = document.querySelector<HTMLElement>('[data-anchor="about"]');
+    const roadAnchor = document.querySelector<HTMLElement>('[data-anchor="road"]');
+    const soloAnchor = document.querySelector<HTMLElement>('[data-anchor="solo"]');
+    const aboutSection = document.getElementById("about");
+    const roadSection = document.getElementById("roadmap");
+    const mobileChestQuery = window.matchMedia(MOBILE_CHEST_QUERY);
+
+    if (
+      !heroAnchor ||
+      !aboutAnchor ||
+      !roadAnchor ||
+      !soloAnchor ||
+      !aboutSection ||
+      !roadSection
+    ) {
+      actor.remove();
+      return;
+    }
+
+    // Zero-WebGL eye-blink + audio-clock-synced lip-sync fallback controller
+    let fallbackActive = false;
+    let fallbackEl: HTMLDivElement | null = null;
+    let fallbackMouthEl: SVGEllipseElement | null = null;
+    let fallbackHaloEl: HTMLDivElement | null = null;
+    let fallbackBlinkTimer: number | null = null;
+    let fallbackBlinkOffTimer: number | null = null;
+    let fallbackRafId = 0;
+    let fallbackLastTick = 0;
+    let fallbackUsingMobileChest = mobileChestQuery.matches;
+
+    const getFallbackCoords = (useMobileChest: boolean) => {
+      const fm = useMobileChest ? MOBILE_CHEST_FACE_MAP : IDENTITY_FACE_MAP;
+      const leftEye = projectFacePoint(559, 495, fm);
+      const rightEye = projectFacePoint(797, 495, fm);
+      const eyeR = projectFaceRadii(56, 20, fm);
+      const mouth = projectFacePoint(678, 710, fm);
+      const mouthR = projectFaceRadii(62, 22, fm);
+      return { leftEye, rightEye, eyeR, mouth, mouthR };
+    };
+
+    const syncFallbackGeometry = () => {
+      if (!fallbackEl) return;
+      const useMobileChest = mobileChestQuery.matches;
+      if (fallbackUsingMobileChest === useMobileChest && fallbackEl.dataset.fallbackMap) {
+        return;
+      }
+      fallbackUsingMobileChest = useMobileChest;
+      fallbackEl.dataset.fallbackMap = useMobileChest ? "chest" : "bust";
+      const { leftEye, rightEye, eyeR, mouth, mouthR } = getFallbackCoords(useMobileChest);
+      const lidL = fallbackEl.querySelector<SVGEllipseElement>("[data-fb-lid-l]");
+      const lidR = fallbackEl.querySelector<SVGEllipseElement>("[data-fb-lid-r]");
+      const mouthEl = fallbackEl.querySelector<SVGEllipseElement>("[data-fb-mouth]");
+      if (lidL) {
+        lidL.setAttribute("cx", leftEye.x.toFixed(2));
+        lidL.setAttribute("cy", leftEye.y.toFixed(2));
+        lidL.setAttribute("rx", eyeR.rx.toFixed(2));
+        lidL.setAttribute("ry", eyeR.ry.toFixed(2));
+      }
+      if (lidR) {
+        lidR.setAttribute("cx", rightEye.x.toFixed(2));
+        lidR.setAttribute("cy", rightEye.y.toFixed(2));
+        lidR.setAttribute("rx", eyeR.rx.toFixed(2));
+        lidR.setAttribute("ry", eyeR.ry.toFixed(2));
+      }
+      if (mouthEl) {
+        mouthEl.setAttribute("cx", mouth.x.toFixed(2));
+        mouthEl.setAttribute("cy", mouth.y.toFixed(2));
+        mouthEl.setAttribute("rx", mouthR.rx.toFixed(2));
+        mouthEl.setAttribute("ry", mouthR.ry.toFixed(2));
+      }
+    };
+
+    const stopFallbackSpeechLoop = () => {
+      if (fallbackRafId) {
+        window.cancelAnimationFrame(fallbackRafId);
+        fallbackRafId = 0;
+      }
+      if (fallbackMouthEl) {
+        fallbackMouthEl.style.transform = "scale3d(1, 0, 1)";
+        fallbackMouthEl.style.opacity = "0";
+      }
+      if (fallbackHaloEl) {
+        fallbackHaloEl.style.opacity = "0";
+        fallbackHaloEl.style.transform = "scale3d(0.96, 0.96, 1)";
+      }
+      if (fallbackEl) {
+        fallbackEl.dataset.fallbackMouth = "0.000";
+        fallbackEl.dataset.fallbackSpeaking = "0";
+      }
+    };
+
+    const tickFallbackSpeech = (ts: number) => {
+      fallbackRafId = 0;
+      if (!fallbackActive || disposed || document.hidden) {
+        stopFallbackSpeechLoop();
+        return;
+      }
+      const speaking = isSpeakingRef.current || isAudioPlayingRef.current();
+      if (!speaking) {
+        stopFallbackSpeechLoop();
+        return;
+      }
+      if (ts - fallbackLastTick >= 40) {
+        fallbackLastTick = ts;
+        const [mo, mw] = sampleMouthRef.current();
+        const openScale = Math.max(0, Math.min(1.15, mo));
+        const widthScale = 1 + Math.max(-0.2, Math.min(0.25, mw * 0.14));
+        if (fallbackMouthEl) {
+          fallbackMouthEl.style.transform = `scale3d(${widthScale.toFixed(3)}, ${openScale.toFixed(3)}, 1)`;
+          fallbackMouthEl.style.opacity = Math.min(0.88, openScale * 1.15).toFixed(3);
+        }
+        if (fallbackHaloEl) {
+          fallbackHaloEl.style.opacity = Math.min(0.9, 0.18 + openScale * 0.72).toFixed(3);
+          fallbackHaloEl.style.transform = `scale3d(${(0.96 + openScale * 0.08).toFixed(3)}, ${(0.96 + openScale * 0.08).toFixed(3)}, 1)`;
+        }
+        if (fallbackEl) {
+          fallbackEl.dataset.fallbackMouth = openScale.toFixed(3);
+          fallbackEl.dataset.fallbackSpeaking = "1";
+        }
+      }
+      fallbackRafId = window.requestAnimationFrame(tickFallbackSpeech);
+    };
+
+    const startFallbackSpeechLoop = () => {
+      if (!fallbackActive || disposed || document.hidden || fallbackRafId) return;
+      if (isSpeakingRef.current || isAudioPlayingRef.current()) {
+        fallbackLastTick = 0;
+        fallbackRafId = window.requestAnimationFrame(tickFallbackSpeech);
+      }
+    };
+
+    const scheduleFallbackBlink = () => {
+      if (fallbackBlinkTimer !== null) {
+        window.clearTimeout(fallbackBlinkTimer);
+        fallbackBlinkTimer = null;
+      }
+      if (!fallbackActive || disposed || document.hidden) return;
+      fallbackBlinkTimer = window.setTimeout(() => {
+        fallbackBlinkTimer = null;
+        if (!fallbackActive || disposed || document.hidden || !fallbackEl) return;
+        fallbackEl.dataset.fallbackBlink = "1";
+        if (fallbackBlinkOffTimer !== null) {
+          window.clearTimeout(fallbackBlinkOffTimer);
+        }
+        fallbackBlinkOffTimer = window.setTimeout(() => {
+          fallbackBlinkOffTimer = null;
+          if (fallbackEl) fallbackEl.dataset.fallbackBlink = "0";
+        }, 170);
+        scheduleFallbackBlink();
+      }, 2600 + Math.random() * 2800);
+    };
+
+    const mountFallback = () => {
+      if (disposed) return;
+      fallbackActive = true;
+      if (!fallbackEl) {
+        const el = document.createElement("div");
+        el.className = styles.fallbackLayer ?? "";
+        el.dataset.portraitFallback = "active";
+        el.dataset.fallbackBlink = "0";
+        el.dataset.fallbackMouth = "0.000";
+        el.dataset.fallbackSpeaking = "0";
+        el.setAttribute("aria-hidden", "true");
+
+        const halo = document.createElement("div");
+        halo.className = styles.fallbackVoiceHalo ?? "";
+        el.appendChild(halo);
+
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", "0 0 100 100");
+        svg.setAttribute("preserveAspectRatio", "none");
+        svg.setAttribute("class", styles.fallbackSvg ?? "");
+
+        const defs = document.createElementNS(svgNS, "defs");
+        const lidGrad = document.createElementNS(svgNS, "radialGradient");
+        lidGrad.setAttribute("id", "inspiher-fb-lid");
+        const ls1 = document.createElementNS(svgNS, "stop");
+        ls1.setAttribute("offset", "0%");
+        ls1.setAttribute("stop-color", "#d8c4d0");
+        ls1.setAttribute("stop-opacity", "0.94");
+        const ls2 = document.createElementNS(svgNS, "stop");
+        ls2.setAttribute("offset", "72%");
+        ls2.setAttribute("stop-color", "#8f6f8a");
+        ls2.setAttribute("stop-opacity", "0.86");
+        const ls3 = document.createElementNS(svgNS, "stop");
+        ls3.setAttribute("offset", "100%");
+        ls3.setAttribute("stop-color", "#2b1635");
+        ls3.setAttribute("stop-opacity", "0");
+        lidGrad.appendChild(ls1);
+        lidGrad.appendChild(ls2);
+        lidGrad.appendChild(ls3);
+
+        const mouthGrad = document.createElementNS(svgNS, "radialGradient");
+        mouthGrad.setAttribute("id", "inspiher-fb-mouth");
+        const ms1 = document.createElementNS(svgNS, "stop");
+        ms1.setAttribute("offset", "0%");
+        ms1.setAttribute("stop-color", "#1f050d");
+        ms1.setAttribute("stop-opacity", "0.92");
+        const ms2 = document.createElementNS(svgNS, "stop");
+        ms2.setAttribute("offset", "68%");
+        ms2.setAttribute("stop-color", "#5a1b34");
+        ms2.setAttribute("stop-opacity", "0.66");
+        const ms3 = document.createElementNS(svgNS, "stop");
+        ms3.setAttribute("offset", "100%");
+        ms3.setAttribute("stop-color", "#2a0819");
+        ms3.setAttribute("stop-opacity", "0");
+        mouthGrad.appendChild(ms1);
+        mouthGrad.appendChild(ms2);
+        mouthGrad.appendChild(ms3);
+
+        defs.appendChild(lidGrad);
+        defs.appendChild(mouthGrad);
+        svg.appendChild(defs);
+
+        const lidL = document.createElementNS(svgNS, "ellipse");
+        lidL.setAttribute("data-fb-lid-l", "1");
+        lidL.setAttribute("fill", "url(#inspiher-fb-lid)");
+        lidL.setAttribute("class", styles.fallbackLid ?? "");
+
+        const lidR = document.createElementNS(svgNS, "ellipse");
+        lidR.setAttribute("data-fb-lid-r", "1");
+        lidR.setAttribute("fill", "url(#inspiher-fb-lid)");
+        lidR.setAttribute("class", styles.fallbackLid ?? "");
+
+        const mouthEl = document.createElementNS(svgNS, "ellipse");
+        mouthEl.setAttribute("data-fb-mouth", "1");
+        mouthEl.setAttribute("fill", "url(#inspiher-fb-mouth)");
+        mouthEl.setAttribute("class", styles.fallbackMouth ?? "");
+
+        svg.appendChild(lidL);
+        svg.appendChild(lidR);
+        svg.appendChild(mouthEl);
+        el.appendChild(svg);
+
+        fallbackEl = el;
+        fallbackMouthEl = mouthEl;
+        fallbackHaloEl = halo;
+      }
+      syncFallbackGeometry();
+      if (fallbackEl.parentElement !== heroAnchor) {
+        heroAnchor.appendChild(fallbackEl);
+      }
+      scheduleFallbackBlink();
+      startFallbackSpeechLoop();
+    };
+
+    const unmountFallback = () => {
+      fallbackActive = false;
+      if (fallbackBlinkTimer !== null) {
+        window.clearTimeout(fallbackBlinkTimer);
+        fallbackBlinkTimer = null;
+      }
+      if (fallbackBlinkOffTimer !== null) {
+        window.clearTimeout(fallbackBlinkOffTimer);
+        fallbackBlinkOffTimer = null;
+      }
+      stopFallbackSpeechLoop();
+      fallbackEl?.remove();
+    };
+
+    const onFallbackVisibility = () => {
+      if (!fallbackActive) return;
+      if (document.hidden) {
+        if (fallbackBlinkTimer !== null) {
+          window.clearTimeout(fallbackBlinkTimer);
+          fallbackBlinkTimer = null;
+        }
+        stopFallbackSpeechLoop();
+      } else {
+        scheduleFallbackBlink();
+        startFallbackSpeechLoop();
+      }
+    };
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: true,
-        antialias: !isTouchOrMobile,
+        antialias: !isTouchOrMobile && !useLiteShader,
         powerPreference: "default",
       });
     } catch {
+      reportRuntimeDowngradeRef.current("context-lost");
+      document.addEventListener("visibilitychange", onFallbackVisibility);
+      mobileChestQuery.addEventListener("change", syncFallbackGeometry);
+      mountFallback();
+      wakeForAudioRef.current = () => {
+        if (fallbackActive) startFallbackSpeechLoop();
+      };
       actor.remove();
-      return;
+      return () => {
+        disposed = true;
+        wakeForAudioRef.current = null;
+        document.removeEventListener("visibilitychange", onFallbackVisibility);
+        mobileChestQuery.removeEventListener("change", syncFallbackGeometry);
+        unmountFallback();
+      };
+    }
+
+    const glInit = renderer.getContext();
+    const maxVertexTexUnits = Number(
+      glInit.getParameter(glInit.MAX_VERTEX_TEXTURE_IMAGE_UNITS) ?? 0
+    );
+    const maxTexSize = Number(
+      glInit.getParameter(glInit.MAX_TEXTURE_SIZE) ?? 0
+    );
+    hardwareConstrained =
+      maxVertexTexUnits === 0 ||
+      maxTexSize < 2048 ||
+      (!renderer.capabilities.isWebGL2 && isTouchOrMobile);
+    if (hardwareConstrained) {
+      useLiteShader = true;
+      currentTier = "constrained";
+      reportRuntimeDowngradeRef.current("webgl-limits");
     }
 
     const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -125,7 +492,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
     const root = document.documentElement;
     const wideQuery = window.matchMedia(WIDE_JOURNEY_QUERY);
-    const mobileChestQuery = window.matchMedia(MOBILE_CHEST_QUERY);
     const scene = new THREE.Scene();
     const D = 2600;
     const cam = new THREE.PerspectiveCamera(30, 1, 10, 12000);
@@ -152,29 +518,13 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     const material = new THREE.ShaderMaterial({
       uniforms,
       transparent: true,
-      vertexShader: assets.vertexShader,
-      fragmentShader: assets.fragmentShader,
+      vertexShader: useLiteShader
+        ? assets.vertexShaderLite
+        : assets.vertexShader,
+      fragmentShader: useLiteShader
+        ? assets.fragmentShaderLite
+        : assets.fragmentShader,
     });
-
-    const heroAnchor = document.querySelector<HTMLElement>('[data-anchor="hero"]');
-    const aboutAnchor = document.querySelector<HTMLElement>('[data-anchor="about"]');
-    const roadAnchor = document.querySelector<HTMLElement>('[data-anchor="road"]');
-    const soloAnchor = document.querySelector<HTMLElement>('[data-anchor="solo"]');
-    const aboutSection = document.getElementById("about");
-    const roadSection = document.getElementById("roadmap");
-
-    if (
-      !heroAnchor ||
-      !aboutAnchor ||
-      !roadAnchor ||
-      !soloAnchor ||
-      !aboutSection ||
-      !roadSection
-    ) {
-      renderer.dispose();
-      actor.remove();
-      return;
-    }
 
     let mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
     let bustTexture: THREE.Texture | null = null;
@@ -186,7 +536,6 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let perfScale = 1;
     let currentParked: HTMLElement | null = null;
     let seen = true;
-    let disposed = false;
     let needsPaint = true;
     let contextLost = false;
     let pageSuspended = false;
@@ -210,12 +559,31 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     let targetJourneyTilt = 0;
     let journeyYaw = 0;
     let journeyTilt = 0;
+    const startupSamples: number[] = [];
+    let startupSampled = !isTouchOrMobile || useLiteShader;
+    let revealCompletedAt = 0;
 
     const getMinDprFloor = () => {
       const deviceDpr = Math.max(1, window.devicePixelRatio || 1);
-      return isTouchOrMobile
-        ? Math.min(deviceDpr, 1.35)
-        : Math.min(deviceDpr, 1.5);
+      if (useLiteShader || currentTier === "constrained") {
+        return Math.min(deviceDpr, 1.0);
+      }
+      if (isTouchOrMobile) {
+        return currentTier === "high"
+          ? Math.min(deviceDpr, 1.35)
+          : Math.min(deviceDpr, 1.25);
+      }
+      return Math.min(deviceDpr, 1.5);
+    };
+
+    const getMaxDprCap = () => {
+      if (useLiteShader || currentTier === "constrained") {
+        return 1.25;
+      }
+      if (isTouchOrMobile) {
+        return currentTier === "high" ? 1.75 : 1.5;
+      }
+      return cores >= 6 ? 2 : 1.75;
     };
 
     const loader = new THREE.TextureLoader();
@@ -343,18 +711,15 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       const ch = h * 1.1;
       const deviceDpr = Math.max(1, window.devicePixelRatio || 1);
       const minDprFloor = getMinDprFloor();
-      const maxDpr = isTouchOrMobile
-        ? isLowTierMobile
-          ? 1.6
-          : 1.85
-        : cores >= 6
-          ? 2
-          : 1.75;
-      const maxPixels = isTouchOrMobile
-        ? isLowTierMobile
-          ? 2.8e6
-          : 3.6e6
-        : 6.5e6;
+      const maxDpr = getMaxDprCap();
+      const maxPixels =
+        useLiteShader || currentTier === "constrained"
+          ? 1.8e6
+          : isTouchOrMobile
+            ? currentTier === "high"
+              ? 3.4e6
+              : 2.6e6
+            : 6.5e6;
       baseDpr = Math.max(
         minDprFloor,
         Math.min(deviceDpr, maxDpr, Math.sqrt(maxPixels / Math.max(1, cw * ch)))
@@ -411,13 +776,20 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         prevJourneyCx = 0;
         const visibleHeight = (docTop: number, height: number) =>
           Math.max(0, Math.min(docTop - sy + height, vh) - Math.max(docTop - sy, 0));
+        const isNearViewport = (
+          docTop: number,
+          height: number,
+          margin = OFFSCREEN_HYSTERESIS_PX
+        ) => docTop - sy + height > -margin && docTop - sy < vh + margin;
         const soloScore = visibleHeight(m.soloDocTop, m.soloHeight);
         const heroScore = visibleHeight(m.heroDocTop, m.heroHeight);
-        heroInView = m.heroDocTop - sy + m.heroHeight > -240 && m.heroDocTop - sy < vh + 240;
-        soloInView = m.soloDocTop - sy + m.soloHeight > -240 && m.soloDocTop - sy < vh + 240;
+        heroInView = isNearViewport(m.heroDocTop, m.heroHeight);
+        soloInView = isNearViewport(m.soloDocTop, m.soloHeight);
 
         if (mobileChestQuery.matches) {
           const useSolo = soloScore > heroScore && soloScore > 0;
+          const keepHeroParked =
+            currentParked === heroAnchor && heroInView && soloScore === 0;
           if (useSolo) {
             setActiveMap(false);
             park(soloAnchor);
@@ -427,7 +799,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
             actorBoxWidth = m.soloWidth;
             actorBoxHeight = m.soloHeight;
             fit(m.soloWidth, m.soloHeight);
-          } else if (heroScore > 0 && mobileChestTexture) {
+          } else if ((heroScore > 0 || keepHeroParked) && mobileChestTexture) {
             setActiveMap(true);
             park(heroAnchor);
             seen = true;
@@ -436,10 +808,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
             actorBoxWidth = m.heroWidth;
             actorBoxHeight = m.heroHeight;
             fit(m.heroWidth, m.heroHeight);
-          } else {
-            if (heroScore > 0) {
-              ensureMobileChestTexture();
-            }
+          } else if (!heroInView && !soloInView) {
             if (currentParked) {
               currentParked.classList.remove("live");
               currentParked = null;
@@ -453,6 +822,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
               actor.style.visibility = "hidden";
             }
             seen = false;
+          } else if (heroScore > 0) {
+            ensureMobileChestTexture();
           }
           return;
         }
@@ -766,7 +1137,93 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       }
     };
 
-    const scheduleNextFrame = (quietIdle: boolean) => {
+    const applyShaderAndGeometryTier = (
+      nextLite: boolean,
+      reason?: GraphicsDowngradeReason
+    ) => {
+      if (disposed || !mesh) return;
+      const effectiveLite = hardwareConstrained ? true : nextLite;
+      if (reason) {
+        reportRuntimeDowngradeRef.current(reason);
+      }
+      if (effectiveLite === useLiteShader) {
+        aw = 0;
+        ah = 0;
+        if (metrics) {
+          const w = currentParked === soloAnchor ? metrics.soloWidth : metrics.heroWidth;
+          const h = currentParked === soloAnchor ? metrics.soloHeight : metrics.heroHeight;
+          if (w >= 10 && h >= 10) fit(w, h);
+        }
+        return;
+      }
+
+      if (!effectiveLite && !uniforms.dep.value) {
+        loadTex(assets.depthSrc)
+          .then((depthTex) => {
+            if (disposed) {
+              depthTex.dispose();
+              return;
+            }
+            uniforms.dep.value = depthTex;
+            applyShaderAndGeometryTier(false);
+          })
+          .catch(() => {
+            reportRuntimeDowngradeRef.current("shader-fallback");
+          });
+        return;
+      }
+
+      useLiteShader = effectiveLite;
+      material.vertexShader = effectiveLite
+        ? assets.vertexShaderLite
+        : assets.vertexShader;
+      material.fragmentShader = effectiveLite
+        ? assets.fragmentShaderLite
+        : assets.fragmentShader;
+      material.needsUpdate = true;
+
+      const oldGeometry = mesh.geometry;
+      mesh.geometry = new THREE.PlaneGeometry(
+        1,
+        1,
+        effectiveLite
+          ? 2
+          : isTouchOrMobile
+            ? currentTier === "high"
+              ? 64
+              : 48
+            : 128,
+        effectiveLite
+          ? 2
+          : isTouchOrMobile
+            ? currentTier === "high"
+              ? 56
+              : 40
+            : 110
+      );
+      oldGeometry.dispose();
+
+      aw = 0;
+      ah = 0;
+      needsPaint = true;
+      if (metrics) {
+        const w = currentParked === soloAnchor ? metrics.soloWidth : metrics.heroWidth;
+        const h = currentParked === soloAnchor ? metrics.soloHeight : metrics.heroHeight;
+        if (w >= 10 && h >= 10) fit(w, h);
+      }
+    };
+
+    applyTierRef.current = (tier: GraphicsTier) => {
+      if (disposed) return;
+      currentTier = hardwareConstrained ? "constrained" : tier;
+      const shouldLite = hardwareConstrained || currentTier === "constrained";
+      applyShaderAndGeometryTier(shouldLite);
+      if (shouldLite) {
+        startupSampled = true;
+      }
+    };
+
+    const scheduleNextFrame = (quietIdle: boolean, idleDelayMs = 50) => {
       if (!shouldRunLoop() || loopRafId || idleTimerId !== null) return;
       if (quietIdle) {
         idleTimerId = window.setTimeout(() => {
@@ -775,7 +1232,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
           if (shouldRunLoop() && !loopRafId) {
             loopRafId = window.requestAnimationFrame(frame);
           }
-        }, 50);
+        }, idleDelayMs);
       } else {
         loopRafId = window.requestAnimationFrame(frame);
       }
@@ -796,7 +1253,11 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     }
 
     wakeForAudioRef.current = () => {
-      if (disposed || document.hidden || pageSuspended || contextLost) return;
+      if (disposed || document.hidden || pageSuspended) return;
+      if (fallbackActive || contextLost) {
+        startFallbackSpeechLoop();
+        return;
+      }
       markActive();
       slowStreak = 0;
       emaOverrun = 0;
@@ -862,12 +1323,16 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         speechActive || isBlinking
           ? 16
           : isScrollingNow
-            ? isLowTierMobile
-              ? 42
-              : 30
-            : isLowTierMobile
-              ? 40
-              : 32;
+            ? useLiteShader
+              ? 48
+              : currentTier === "high"
+                ? 30
+                : 38
+            : useLiteShader
+              ? 46
+              : currentTier === "high"
+                ? 32
+                : 38;
       if (isTouchOrMobile && !needsPaint) {
         if (now - lastRenderAt < mobileInterval) {
           scheduleNextFrame(false);
@@ -882,7 +1347,38 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         !isBlinking &&
         !journeyGliding &&
         now - lastActivityAt > 4000;
+      const isQuietMobileIdle =
+        isTouchOrMobile &&
+        !speechActive &&
+        !isBlinking &&
+        !isScrollingNow &&
+        now - lastActivityAt > 3200;
       const targetInterval = isTouchOrMobile ? mobileInterval : 16.67;
+
+      if (
+        !startupSampled &&
+        isTouchOrMobile &&
+        !useLiteShader &&
+        revealCompletedAt > 0 &&
+        now > revealCompletedAt + 350 &&
+        !isScrollingNow &&
+        !isQuietMobileIdle &&
+        lastFrameAt > 0
+      ) {
+        const dtRaw = now - lastFrameAt;
+        if (dtRaw > 4 && dtRaw < 120) {
+          startupSamples.push(dtRaw);
+          if (startupSamples.length >= 28) {
+            startupSampled = true;
+            const sorted = [...startupSamples].sort((a, b) => a - b);
+            const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
+            if (p95 > 42) {
+              currentTier = "constrained";
+              applyShaderAndGeometryTier(true, "frame-p95");
+            }
+          }
+        }
+      }
 
       if (speechActive) {
         slowStreak = 0;
@@ -997,14 +1493,18 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       journeyYaw += (targetJourneyYaw - journeyYaw) * journeyAlpha;
       journeyTilt += (targetJourneyTilt - journeyTilt) * journeyAlpha;
 
-      mesh.rotation.y = cur.x * 0.17 + empY + journeyYaw;
+      const rotScale = useLiteShader ? 0.25 : 1;
+      mesh.rotation.y = (cur.x * 0.17 + empY + journeyYaw) * rotScale;
       mesh.rotation.x =
-        cur.y * 0.06 +
-        empX +
-        (talking ? Math.sin(t * 2.7) * 0.012 + uniforms.mo.value * 0.008 : 0);
-      mesh.rotation.z = empZ + journeyTilt + (talking ? Math.sin(t * 1.1) * 0.006 : 0);
+        (cur.y * 0.06 +
+          empX +
+          (talking ? Math.sin(t * 2.7) * 0.012 + uniforms.mo.value * 0.008 : 0)) *
+        rotScale;
+      mesh.rotation.z =
+        (empZ + journeyTilt + (talking ? Math.sin(t * 1.1) * 0.006 : 0)) *
+        rotScale;
       mesh.position.set(
-        cur.x * aw * 0.008,
+        cur.x * aw * 0.008 * rotScale,
         (mesh.userData.y as number) + Math.sin(t * 1.3) * ah * 0.003,
         0
       );
@@ -1016,7 +1516,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       }
 
       const gazeAlpha = 1 - Math.exp(-frameDt / 50);
-      const targetGazeX = (talking ? 0 : tx * 5 + journeyYaw * 14) + sx;
+      const targetGazeX = (talking ? 0 : tx * 5 + journeyYaw * 14 * rotScale) + sx;
       const targetGazeY = (talking ? 0 : ty * 2.5) + sy2;
       uniforms.gaze.value.x += (targetGazeX - uniforms.gaze.value.x) * gazeAlpha;
       uniforms.gaze.value.y += (targetGazeY - uniforms.gaze.value.y) * gazeAlpha;
@@ -1026,7 +1526,11 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       renderer.render(scene, cam);
       needsPaint = false;
 
-      scheduleNextFrame(isQuietDesktopIdle);
+      if (isQuietMobileIdle) {
+        scheduleNextFrame(true, useLiteShader ? 95 : 80);
+      } else {
+        scheduleNextFrame(isQuietDesktopIdle, 50);
+      }
     };
 
     const restorePictureFallback = () => {
@@ -1037,13 +1541,16 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       }
     };
 
+    const initialDepthPromise = useLiteShader
+      ? Promise.resolve(null as THREE.Texture | null)
+      : loadTex(assets.depthSrc);
     const initialMobileChestPromise = mobileChestQuery.matches
       ? loadTex(assets.mobileChestSrc)
       : Promise.resolve(null as THREE.Texture | null);
 
     Promise.all([
       loadTex(assets.bustSrc),
-      loadTex(assets.depthSrc),
+      initialDepthPromise,
       loadTex(assets.lidsSrc),
       loadTex(assets.lashSrc),
       initialMobileChestPromise,
@@ -1051,7 +1558,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       .then(([bustTex, depthTex, lidsTex, lashTex, chestTex]) => {
         if (disposed) {
           bustTex.dispose();
-          depthTex.dispose();
+          depthTex?.dispose();
           lidsTex.dispose();
           lashTex.dispose();
           chestTex?.dispose();
@@ -1080,8 +1587,20 @@ export function PortraitActor({ assets }: PortraitActorProps) {
         const geometry = new THREE.PlaneGeometry(
           1,
           1,
-          isLowTierMobile ? 52 : isTouchOrMobile ? 64 : 128,
-          isLowTierMobile ? 44 : isTouchOrMobile ? 56 : 110
+          useLiteShader
+            ? 2
+            : isTouchOrMobile
+              ? currentTier === "high"
+                ? 64
+                : 48
+              : 128,
+          useLiteShader
+            ? 2
+            : isTouchOrMobile
+              ? currentTier === "high"
+                ? 56
+                : 40
+              : 110
         );
         mesh = new THREE.Mesh(geometry, material);
         mesh.userData.y = 0;
@@ -1134,9 +1653,32 @@ export function PortraitActor({ assets }: PortraitActorProps) {
           }
         }
         if (!drewPortrait) {
-          root.classList.remove("gl");
-          restorePictureFallback();
-          return;
+          // Retry with lite shader once before falling back to DOM blink/lip-sync overlay
+          if (!useLiteShader) {
+            applyShaderAndGeometryTier(true, "shader-fallback");
+            paintNow();
+            if (gl.drawingBufferWidth >= 10 && gl.drawingBufferHeight >= 10) {
+              gl.readPixels(
+                sampleX,
+                Math.round(gl.drawingBufferHeight * 0.5),
+                1,
+                1,
+                gl.RGBA,
+                gl.UNSIGNED_BYTE,
+                px
+              );
+              drewPortrait =
+                (px[3] ?? 0) >= 200 &&
+                (px[0] ?? 0) + (px[1] ?? 0) + (px[2] ?? 0) >= 60;
+            }
+          }
+          if (!drewPortrait) {
+            root.classList.remove("gl");
+            restorePictureFallback();
+            reportRuntimeDowngradeRef.current("shader-fallback");
+            mountFallback();
+            return;
+          }
         }
 
         uniforms.reveal.value = 1;
@@ -1144,6 +1686,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
 
         const runReveal = () => {
           if (disposed) return;
+          revealCompletedAt = performance.now();
           gsap.fromTo(
             canvas,
             {
@@ -1191,6 +1734,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       .catch(() => {
         root.classList.remove("gl");
         restorePictureFallback();
+        reportRuntimeDowngradeRef.current("shader-fallback");
+        mountFallback();
       });
 
     let lastWidth = window.innerWidth;
@@ -1262,10 +1807,13 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       stopLoop();
       root.classList.remove("gl");
       restorePictureFallback();
+      reportRuntimeDowngradeRef.current("context-lost");
+      mountFallback();
     };
     const onContextRestored = () => {
       if (disposed || !mesh) return;
       contextLost = false;
+      unmountFallback();
       [
         bustTexture,
         mobileChestTexture,
@@ -1353,7 +1901,7 @@ export function PortraitActor({ assets }: PortraitActorProps) {
             }
           }
         },
-        { rootMargin: "240px 0px" }
+        { rootMargin: "320px 0px" }
       );
       soloObserver.observe(heroAnchor);
       soloObserver.observe(soloAnchor);
@@ -1391,6 +1939,8 @@ export function PortraitActor({ assets }: PortraitActorProps) {
     window.addEventListener("pagehide", onPageHide, { passive: true });
     window.addEventListener("pageshow", onPageShow, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
+    document.addEventListener("visibilitychange", onFallbackVisibility);
+    mobileChestQuery.addEventListener("change", syncFallbackGeometry);
     canvas.addEventListener("webglcontextlost", onContextLost);
     canvas.addEventListener("webglcontextrestored", onContextRestored);
 
@@ -1398,10 +1948,12 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       disposed = true;
       startRevealRef.current = null;
       wakeForAudioRef.current = null;
+      applyTierRef.current = null;
       if (blinkTimer !== null) window.clearTimeout(blinkTimer);
       if (revealFailsafeTimer !== null) window.clearTimeout(revealFailsafeTimer);
       if (resizeDebounceTimer !== null) window.clearTimeout(resizeDebounceTimer);
       stopLoop();
+      unmountFallback();
       soloObserver?.disconnect();
       resizeObserver?.disconnect();
       if (isFinePointer) {
@@ -1415,10 +1967,12 @@ export function PortraitActor({ assets }: PortraitActorProps) {
       window.removeEventListener("load", onScrollRefresh);
       wideQuery.removeEventListener("change", onWideChange);
       mobileChestQuery.removeEventListener("change", onWideChange);
+      mobileChestQuery.removeEventListener("change", syncFallbackGeometry);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener("visibilitychange", onFallbackVisibility);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
       if (currentParked) {

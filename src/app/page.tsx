@@ -153,10 +153,6 @@ export default function HomePage() {
     HERO_DATA.portrait.depthSrc,
     HERO_DATA.portrait.lidsSrc,
     HERO_DATA.portrait.lashSrc,
-    GUIDELINES_DATA.imageSrc,
-    ...pastEvents
-      .filter((item) => item.hasImage && item.resolvedSrc)
-      .map((item) => item.resolvedSrc as string),
   ];
 
   return (
