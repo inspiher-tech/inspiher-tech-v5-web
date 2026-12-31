@@ -201,17 +201,6 @@ export class RegistrationRepository {
     return Array.isArray(data) && data.length > 0;
   }
 
-  public async allocateNextTeamCode(): Promise<string> {
-    const supabase = this.getClient();
-    const { data, error } = await supabase.rpc("next_inspiher_team_code");
-    if (error || typeof data !== "string" || !data) {
-      throw new Error(
-        `Supabase team code sequence RPC failed: ${error?.code ?? "unknown"}`
-      );
-    }
-    return data;
-  }
-
   public async assertNoConflicts(
     input: NormalizedRegistrationData
   ): Promise<void> {

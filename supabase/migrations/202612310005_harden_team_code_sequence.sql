@@ -1,7 +1,15 @@
 -- InspiHER{Tech} V5.0 — Concurrency-Safe, Non-Reusing Team Code Sequence Hardening
 -- Migration 0005: strictly idempotent and safe to run after 0001–0004.
--- Ensures deleted/retired INSPT-XXXX codes are NEVER reused so past QR passes,
--- emails, and certificate records can never collide with new registrations.
+-- Ensures deleted/retired INSPT-XXXX / INPT-XXXX codes are NEVER reused so past
+-- QR passes, emails, and certificate records can never collide with new registrations.
+
+-- 0. Ensure sequence exists with expected definition (safe no-op if already created in 0002)
+create sequence if not exists public.team_code_seq
+  as bigint
+  increment by 1
+  minvalue 1
+  start with 1
+  cache 1;
 
 -- 1. Permanent tombstone registry of retired/deleted team codes
 create table if not exists public.retired_team_codes (
@@ -9,21 +17,39 @@ create table if not exists public.retired_team_codes (
   retired_at timestamptz not null default now()
 );
 
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'chk_retired_team_codes_norm'
+      and conrelid = 'public.retired_team_codes'::regclass
+  ) then
+    alter table public.retired_team_codes
+      add constraint chk_retired_team_codes_norm
+      check (team_code = upper(btrim(team_code)));
+  end if;
+end $$;
+
 alter table public.retired_team_codes enable row level security;
 revoke all on table public.retired_team_codes from anon, authenticated, public;
 grant all on table public.retired_team_codes to service_role;
 
--- 2. Trigger to permanently retire team_code whenever a row is deleted from public.teams
+-- 2. Trigger to permanently retire normalized team_code whenever a row is deleted from public.teams
+--    (AFTER DELETE trigger does not interfere with ON DELETE CASCADE on public.team_members)
 create or replace function public.record_retired_team_code()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_code text;
 begin
   if old.team_code is not null and btrim(old.team_code) <> '' then
+    v_code := regexp_replace(upper(btrim(old.team_code)), '^INPT-', 'INSPT-');
     insert into public.retired_team_codes (team_code)
-    values (upper(btrim(old.team_code)))
+    values (v_code)
     on conflict (team_code) do nothing;
   end if;
   return old;
@@ -37,9 +63,12 @@ after delete on public.teams
 for each row
 execute function public.record_retired_team_code();
 
-revoke all on function public.record_retired_team_code() from anon, authenticated, public;
+-- 3. Expression index for fast normalized audit-log lookups in next_inspiher_team_code()
+create index if not exists idx_checkin_audit_logs_team_code_norm
+  on public.checkin_audit_logs (upper(btrim(team_code)));
 
--- 3. Advance team_code_seq monotonically past all existing, retired, and audited codes
+-- 4. Advance team_code_seq monotonically past all active, retired, and audited codes
+--    (normalizes case, whitespace, and INPT- alias prefix; never steps backwards)
 do $$
 declare
   v_max_existing bigint := 0;
@@ -50,17 +79,17 @@ begin
   select coalesce(max(code_num), 0)
   into v_max_existing
   from (
-    select substring(team_code from '^INSPT-([0-9]+)$')::bigint as code_num
+    select substring(upper(btrim(team_code)) from '^(?:INSPT|INPT)-([0-9]+)$')::bigint as code_num
     from public.teams
-    where team_code ~ '^INSPT-[0-9]+$'
+    where upper(btrim(team_code)) ~ '^(INSPT|INPT)-[0-9]+$'
     union all
-    select substring(team_code from '^INSPT-([0-9]+)$')::bigint as code_num
+    select substring(upper(btrim(team_code)) from '^(?:INSPT|INPT)-([0-9]+)$')::bigint as code_num
     from public.retired_team_codes
-    where team_code ~ '^INSPT-[0-9]+$'
+    where upper(btrim(team_code)) ~ '^(INSPT|INPT)-[0-9]+$'
     union all
-    select substring(team_code from '^INSPT-([0-9]+)$')::bigint as code_num
+    select substring(upper(btrim(team_code)) from '^(?:INSPT|INPT)-([0-9]+)$')::bigint as code_num
     from public.checkin_audit_logs
-    where team_code ~ '^INSPT-[0-9]+$'
+    where upper(btrim(team_code)) ~ '^(INSPT|INPT)-[0-9]+$'
   ) all_codes;
 
   select last_value, is_called
@@ -78,7 +107,8 @@ begin
   end if;
 end $$;
 
--- 4. Harden sequence allocator to skip active, retired, and previously audited codes
+-- 5. Harden sequence allocator to skip active, retired, and previously audited codes
+--    (checks both INSPT- and INPT- normalized variants)
 create or replace function public.next_inspiher_team_code()
 returns text
 language plpgsql
@@ -88,25 +118,30 @@ as $$
 declare
   seq_val bigint;
   candidate text;
+  alias_candidate text;
 begin
   loop
     seq_val := nextval('public.team_code_seq');
     candidate := 'INSPT-' || lpad(seq_val::text, 4, '0');
+    alias_candidate := 'INPT-' || lpad(seq_val::text, 4, '0');
     exit when not exists (
-      select 1 from public.teams where team_code = candidate
+      select 1 from public.teams
+      where upper(btrim(team_code)) in (candidate, alias_candidate)
     )
     and not exists (
-      select 1 from public.retired_team_codes where team_code = candidate
+      select 1 from public.retired_team_codes
+      where upper(btrim(team_code)) in (candidate, alias_candidate)
     )
     and not exists (
-      select 1 from public.checkin_audit_logs where team_code = candidate
+      select 1 from public.checkin_audit_logs
+      where upper(btrim(team_code)) in (candidate, alias_candidate)
     );
   end loop;
   return candidate;
 end;
 $$;
 
--- 5. Enforce strict sequence-only allocation inside create_team_registration_tx
+-- 6. Enforce strict sequence-only allocation inside create_team_registration_tx
 --    (keeps exact 9-arg signature for backward compatibility; ignores p_preferred_team_code)
 create or replace function public.create_team_registration_tx(
   p_team_name text,
@@ -254,9 +289,12 @@ begin
 end;
 $$;
 
+-- 7. Strict least-privilege grants
 revoke all on sequence public.team_code_seq from anon, authenticated, public;
+grant usage, select on sequence public.team_code_seq to service_role;
+
+revoke all on function public.record_retired_team_code() from anon, authenticated, public;
 revoke all on function public.next_inspiher_team_code() from anon, authenticated, public;
 revoke all on function public.create_team_registration_tx(text, text, smallint, text, text, text, text, jsonb, text) from anon, authenticated, public;
 grant execute on function public.next_inspiher_team_code() to service_role;
 grant execute on function public.create_team_registration_tx(text, text, smallint, text, text, text, text, jsonb, text) to service_role;
-

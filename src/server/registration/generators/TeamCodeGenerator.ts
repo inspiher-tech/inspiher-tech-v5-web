@@ -26,10 +26,6 @@ export class TeamCodeGenerator {
     return `${teamCode}#${memberOrder}`;
   }
 
-  public async allocateUniqueTeamCode(): Promise<string> {
-    return this.repository.allocateNextTeamCode();
-  }
-
   public async buildTeamQrDataUrl(qrPayload: string): Promise<string> {
     return QRCode.toDataURL(qrPayload, {
       width: 320,

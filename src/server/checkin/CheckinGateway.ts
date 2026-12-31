@@ -103,6 +103,7 @@ export class CheckinGateway {
 
   public async handleLoginPost(request: NextRequest): Promise<Response> {
     try {
+      assertTrustedOrigin(request);
       this.assertJsonRequest(request, MAX_AUTH_BODY_BYTES);
       const clientIp = this.extractClientIp(request);
 
