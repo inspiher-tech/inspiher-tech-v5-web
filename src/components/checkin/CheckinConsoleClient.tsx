@@ -1472,7 +1472,7 @@ export function CheckinConsoleClient({
                 </>
               ) : (
                 <p className={styles.suggestHint}>
-                  Report metrics unavailable — tap Refresh Data or download the
+                  Report metrics unavailable. Tap Refresh Data or download the
                   workbook directly.
                 </p>
               )}
@@ -1804,8 +1804,8 @@ export function CheckinConsoleClient({
               <div className={styles.suggestList} data-suggest-list>
                 {!trimmedQuery ? (
                   <p className={styles.suggestHint}>
-                    Instant search across team codes, names, campus IDs, and
-                    partial emails — tap any result to
+                    Instant search across team codes, names, campus IDs and
+                    partial emails. Tap any result to
                     {isReadOnly ? " inspect roster." : " open check-in."}
                   </p>
                 ) : !hasMinQuery ? (
@@ -2130,7 +2130,7 @@ export function CheckinConsoleClient({
                       className={`btn ${styles.confirmBtn}`}
                       onClick={closePopup}
                     >
-                      Done — Next Attendee
+                      Done · Next Attendee
                     </button>
                   )}
                 </div>

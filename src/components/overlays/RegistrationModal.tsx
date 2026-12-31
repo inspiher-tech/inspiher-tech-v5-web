@@ -1064,8 +1064,8 @@ export function RegistrationModal() {
               I have read the{" "}
               <a href="#privacy" className={styles.inlineLink}>
                 privacy policy
-              </a>
-              , and understand that winning teams are published after the event
+              </a>{" "}
+              and understand that winning teams are published after the event
               and that registration is final.
             </span>
           </label>
@@ -1270,7 +1270,7 @@ export function RegistrationModal() {
                   </div>
                   <p className={styles.saveTip}>
                     Download your Team PDF pass above so every member QR and
-                    code stays saved offline—email delivery can occasionally be
+                    code stays saved offline. Email delivery can occasionally be
                     delayed on mobile data.
                   </p>
 
@@ -1317,8 +1317,8 @@ export function RegistrationModal() {
                                 {member.emailStatus === "sent"
                                   ? "QR pass emailed"
                                   : member.emailStatus === "failed"
-                                    ? "Email failed — save pass"
-                                    : "Email pending — save pass"}
+                                    ? "Email failed · save pass"
+                                    : "Email pending · save pass"}
                               </span>
                               <div className={styles.memberPassActions}>
                                 <a

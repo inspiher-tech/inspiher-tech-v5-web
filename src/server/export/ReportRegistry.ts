@@ -20,7 +20,7 @@ export const REPORT_REGISTRY: readonly ReportRegistryEntry[] = [
     id: "registration_summary",
     title: "Registration Summary",
     subtitle:
-      "Official 4-sheet team roster workbook with university totals, auto-filterable team list, grouped tables, and member contact details.",
+      "Official 4-sheet team roster workbook with university totals, auto-filterable team list, grouped tables and member contact details.",
     badge: "4 SHEETS · REGISTRATIONS",
     category: "registration",
     endpoint: "/api/v1/exports/registrations",
@@ -37,7 +37,7 @@ export const REPORT_REGISTRY: readonly ReportRegistryEntry[] = [
     id: "attendance_summary",
     title: "Attendance & Catering Summary",
     subtitle:
-      "Live event-day workbook with meal/catering headcounts, chronological check-in order, team arrival status, and per-university attendance details.",
+      "Live event-day workbook with meal/catering headcounts, chronological check-in order, team arrival status and per-university attendance details.",
     badge: "4 SHEETS · LIVE EVENT DAY",
     category: "attendance",
     endpoint: "/api/v1/exports/attendance",
