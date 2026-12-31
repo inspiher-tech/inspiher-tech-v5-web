@@ -31,6 +31,8 @@ const ROLE_PERMISSIONS: Readonly<Record<OperatorRole, OperatorPermissions>> = {
     canViewAllActivity: true,
     canViewOwnActivity: true,
     canExportRegistrations: true,
+    canExportAttendance: true,
+    canViewReports: true,
     canResendPass: false,
   },
   desk_operator: {
@@ -41,6 +43,8 @@ const ROLE_PERMISSIONS: Readonly<Record<OperatorRole, OperatorPermissions>> = {
     canViewAllActivity: false,
     canViewOwnActivity: true,
     canExportRegistrations: false,
+    canExportAttendance: true,
+    canViewReports: true,
     canResendPass: false,
   },
   export_admin: {
@@ -51,6 +55,8 @@ const ROLE_PERMISSIONS: Readonly<Record<OperatorRole, OperatorPermissions>> = {
     canViewAllActivity: false,
     canViewOwnActivity: false,
     canExportRegistrations: true,
+    canExportAttendance: true,
+    canViewReports: true,
     canResendPass: false,
   },
   restricted: {
@@ -61,6 +67,8 @@ const ROLE_PERMISSIONS: Readonly<Record<OperatorRole, OperatorPermissions>> = {
     canViewAllActivity: false,
     canViewOwnActivity: false,
     canExportRegistrations: false,
+    canExportAttendance: false,
+    canViewReports: false,
     canResendPass: false,
   },
 };

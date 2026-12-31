@@ -208,6 +208,42 @@ export class CheckinGateway {
       const session = await this.requireAuthenticatedSession();
       const role = resolveOperatorRole(session.sub, session.role);
       const perms = getOperatorPermissions(role);
+      const rawQuery = request.nextUrl.searchParams.get("q");
+      const mode = request.nextUrl.searchParams.get("mode");
+
+      if (mode === "reports") {
+        if (!perms.canViewReports) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              code: "FORBIDDEN",
+              message: "This account does not have access to reports.",
+            },
+            403
+          );
+        }
+        this.enforceSessionLookupLimit(session);
+        if (!this.repository.isConfigured()) {
+          throw new ConfigurationError(
+            "Database storage is not configured on the server."
+          );
+        }
+        const [exportSummary, attendanceSummary] = await Promise.all([
+          perms.canExportRegistrations
+            ? this.repository.getRegistrationExportSummary()
+            : Promise.resolve(undefined),
+          perms.canExportAttendance
+            ? this.repository.getAttendanceReportSummary()
+            : Promise.resolve(undefined),
+        ]);
+        const reportBody: CheckinOverviewResponse = {
+          ok: true,
+          ...(exportSummary ? { exportSummary } : {}),
+          ...(attendanceSummary ? { attendanceSummary } : {}),
+        };
+        return this.jsonWithNoStore(reportBody, 200);
+      }
+
       if (
         !perms.canViewDesk &&
         !perms.canViewOwnActivity &&
@@ -231,8 +267,27 @@ export class CheckinGateway {
         );
       }
 
-      const rawQuery = request.nextUrl.searchParams.get("q");
-      const mode = request.nextUrl.searchParams.get("mode");
+      if (mode === "directory") {
+        if (!perms.canLookup) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              code: "FORBIDDEN",
+              message:
+                "This account is not permitted to perform attendee lookups.",
+            },
+            403
+          );
+        }
+        const dir = await this.repository.getLookupDirectory(500);
+        const dirBody: CheckinOverviewResponse = {
+          ok: true,
+          lookupMatches: dir.teams,
+          directoryTruncated: dir.truncated,
+        };
+        return this.jsonWithNoStore(dirBody, 200);
+      }
+
       if (rawQuery !== null && rawQuery.trim() !== "" && !perms.canLookup) {
         return this.jsonWithNoStore(
           {

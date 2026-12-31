@@ -10,10 +10,19 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
+import {
+  type RankedSearchMatch,
+  SearchLruCache,
+  normalizeSearchQuery,
+  prepareSearchIndex,
+  rankAndAnnotateTeams,
+  searchIndexedTeams,
+} from "@/lib/checkinSearch";
 import type {
+  AttendanceReportSummary,
   CheckedInAttendeeDetails,
   CheckinApiResponse,
-  CheckinLookupMember,
   CheckinLookupTeam,
   CheckinOverviewResponse,
   CheckinSource,
@@ -21,6 +30,8 @@ import type {
   OperatorActivityItem,
   OperatorPermissions,
   OperatorRole,
+  ReportCatalogItem,
+  ReportId,
 } from "@/types/checkin";
 import styles from "./CheckinViews.module.css";
 
@@ -32,13 +43,18 @@ interface CheckinConsoleClientProps {
     readonly roleLabel: string;
   };
   readonly permissions: OperatorPermissions;
+  readonly authorizedReports: readonly ReportCatalogItem[];
   readonly initialToken: string | null;
   readonly initialMyActivity: readonly OperatorActivityItem[];
+  readonly initialLookupDirectory: readonly CheckinLookupTeam[];
+  readonly initialDirectoryTruncated: boolean;
   readonly initialExportSummary: ExportSummary | null;
+  readonly initialAttendanceSummary: AttendanceReportSummary | null;
   readonly dbConfigured: boolean;
 }
 
-type DeskTab = "checkin" | "activity";
+type DeskTab = "checkin" | "activity" | "reports";
+type ReportFilter = "all" | ReportId;
 type ScanStatus = "idle" | "live" | "locked" | "paused";
 
 interface PersistedDeskState {
@@ -46,11 +62,9 @@ interface PersistedDeskState {
   readonly manualQuery: string;
 }
 
-interface RankedSuggestion {
-  readonly team: CheckinLookupTeam;
-  readonly matchedMember: CheckinLookupMember | null;
-  readonly matchedLabel: string | null;
-  readonly score: number;
+interface PopoverCoords {
+  readonly top: number;
+  readonly right: number;
 }
 
 type PopupSheetState =
@@ -80,9 +94,8 @@ type PopupSheetState =
 
 const SCAN_INTERVAL_MS = 160;
 const SCAN_CANVAS_MAX_WIDTH = 540;
-const SUGGEST_DEBOUNCE_MS = 160;
+const SERVER_FALLBACK_DEBOUNCE_MS = 75;
 const SUCCESS_AUTO_CLOSE_MS = 950;
-const EXPORT_ENDPOINT = "/api/v1/exports/registrations";
 
 function formatLocalTime(iso: string): string {
   try {
@@ -143,10 +156,6 @@ function detectExactMemberCode(rawQuery: string): string | null {
   return `INSPT-${num}#${match[2]}`;
 }
 
-function normalizeQueryForMatch(raw: string): string {
-  return raw.trim().toLowerCase();
-}
-
 /**
  * Safely highlights matched substrings using pure React nodes (zero innerHTML).
  */
@@ -156,110 +165,49 @@ function renderHighlightedText(text: string, rawQuery: string): ReactNode {
   const lowerText = text.toLowerCase();
   const lowerNeedle = needle.toLowerCase();
   const idx = lowerText.indexOf(lowerNeedle);
-  if (idx === -1) return text;
-
-  const before = text.slice(0, idx);
-  const match = text.slice(idx, idx + needle.length);
-  const after = text.slice(idx + needle.length);
-  return (
-    <>
-      {before}
-      <mark className={styles.matchMark}>{match}</mark>
-      {after}
-    </>
-  );
-}
-
-/**
- * Ranks suggestions and surfaces the exact matched member (non-truncated)
- * so searching "Methum" vs "Kasuni" in the same team immediately shows
- * who matched and their role order (#1 Team Leader / #2 Member 01).
- */
-function rankAndAnnotateSuggestions(
-  teams: readonly CheckinLookupTeam[],
-  rawQuery: string
-): RankedSuggestion[] {
-  const q = normalizeQueryForMatch(rawQuery);
-  const exactMemberCode = detectExactMemberCode(rawQuery);
-  const normalizedCode = q.replace(/^inpt-/, "inspt-");
-
-  return teams
-    .map((team) => {
-      const teamCodeLower = team.teamCode.toLowerCase();
-      const teamNameLower = team.teamName.toLowerCase();
-
-      let matchedMember: CheckinLookupMember | null = null;
-      let matchedLabel: string | null = null;
-      let score = 0;
-
-      if (exactMemberCode) {
-        const hit = team.members.find((m) => m.memberCode === exactMemberCode);
-        if (hit) {
-          matchedMember = hit;
-          matchedLabel = "Pass Match";
-          score = 100;
-        }
-      }
-
-      if (!matchedMember && q.length >= 2) {
-        // Prioritize member name match (startsWith > includes)
-        let bestMemberScore = 0;
-        for (const m of team.members) {
-          const nameLower = m.preferredName.toLowerCase();
-          const campusLower = m.campusId.toLowerCase();
-          if (nameLower === q) {
-            if (95 > bestMemberScore) {
-              bestMemberScore = 95;
-              matchedMember = m;
-              matchedLabel = "Matched";
-            }
-          } else if (nameLower.startsWith(q)) {
-            if (85 > bestMemberScore) {
-              bestMemberScore = 85;
-              matchedMember = m;
-              matchedLabel = "Matched";
-            }
-          } else if (nameLower.includes(q)) {
-            if (75 > bestMemberScore) {
-              bestMemberScore = 75;
-              matchedMember = m;
-              matchedLabel = "Matched";
-            }
-          } else if (campusLower.includes(q)) {
-            if (70 > bestMemberScore) {
-              bestMemberScore = 70;
-              matchedMember = m;
-              matchedLabel = "ID Match";
-            }
-          }
-        }
-        score = Math.max(score, bestMemberScore);
-      }
-
-      if (teamCodeLower === normalizedCode || teamCodeLower.endsWith(q)) {
-        score = Math.max(score, /^\d+$/.test(q) ? 90 : 98);
-      } else if (teamNameLower === q) {
-        score = Math.max(score, 88);
-      } else if (teamNameLower.includes(q)) {
-        score = Math.max(score, 60);
-      } else if (teamCodeLower.includes(normalizedCode)) {
-        score = Math.max(score, 50);
-      }
-
-      return { team, matchedMember, matchedLabel, score };
-    })
-    .sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      return a.team.teamCode.localeCompare(b.team.teamCode);
-    });
+  if (idx !== -1) {
+    return (
+      <>
+        {text.slice(0, idx)}
+        <mark className={styles.matchMark}>
+          {text.slice(idx, idx + needle.length)}
+        </mark>
+        {text.slice(idx + needle.length)}
+      </>
+    );
+  }
+  // Multi-token fallback highlight: highlight first matching token >= 2 chars
+  const tokens = needle
+    .split(/\s+/)
+    .filter((t) => t.length >= 2)
+    .sort((a, b) => b.length - a.length);
+  for (const token of tokens) {
+    const tIdx = lowerText.indexOf(token.toLowerCase());
+    if (tIdx !== -1) {
+      return (
+        <>
+          {text.slice(0, tIdx)}
+          <mark className={styles.matchMark}>
+            {text.slice(tIdx, tIdx + token.length)}
+          </mark>
+          {text.slice(tIdx + token.length)}
+        </>
+      );
+    }
+  }
+  return text;
 }
 
 export function CheckinConsoleClient({
   operator,
   permissions,
+  authorizedReports,
   initialToken,
   initialMyActivity,
+  initialLookupDirectory,
+  initialDirectoryTruncated,
   initialExportSummary,
+  initialAttendanceSummary,
   dbConfigured,
 }: CheckinConsoleClientProps) {
   const router = useRouter();
@@ -268,18 +216,48 @@ export function CheckinConsoleClient({
   const isReadOnly =
     permissions.canViewDesk && !permissions.canConfirmCheckin;
   const isExportOnly =
-    !permissions.canViewDesk && permissions.canExportRegistrations;
+    !permissions.canViewDesk && permissions.canViewReports;
   const isRestricted =
-    !permissions.canViewDesk && !permissions.canExportRegistrations;
+    !permissions.canViewDesk && !permissions.canViewReports;
 
-  const [activeTab, setActiveTab] = useState<DeskTab>("checkin");
+  const [activeTab, setActiveTab] = useState<DeskTab>(
+    isExportOnly ? "reports" : "checkin"
+  );
+  const [reportFilter, setReportFilter] = useState<ReportFilter>("all");
   const [profileOpen, setProfileOpen] = useState(false);
+  const [popoverCoords, setPopoverCoords] = useState<PopoverCoords>({
+    top: 66,
+    right: 16,
+  });
+
   const [myActivity, setMyActivity] =
     useState<readonly OperatorActivityItem[]>(initialMyActivity);
   const [isRefreshingActivity, setIsRefreshingActivity] = useState(false);
 
+  const [exportSummary, setExportSummary] = useState<ExportSummary | null>(
+    initialExportSummary
+  );
+  const [attendanceSummary, setAttendanceSummary] =
+    useState<AttendanceReportSummary | null>(initialAttendanceSummary);
+  const [isRefreshingReports, setIsRefreshingReports] = useState(false);
+
+  // Instant client-side directory index + server fallback
+  const [directoryTeams, setDirectoryTeams] = useState<
+    readonly CheckinLookupTeam[]
+  >(initialLookupDirectory);
+  const [directoryTruncated, setDirectoryTruncated] = useState(
+    initialDirectoryTruncated
+  );
+  const searchIndex = useMemo(
+    () => prepareSearchIndex(directoryTeams),
+    [directoryTeams]
+  );
+
   const [query, setQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<readonly CheckinLookupTeam[]>([]);
+  const [serverSuggestions, setServerSuggestions] = useState<
+    readonly CheckinLookupTeam[] | null
+  >(null);
+  const [serverQueryTag, setServerQueryTag] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [lookupError, setLookupError] = useState("");
 
@@ -291,7 +269,8 @@ export function CheckinConsoleClient({
   const [cameraError, setCameraError] = useState("");
   const [isDecodingImage, setIsDecodingImage] = useState(false);
 
-  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const avatarBtnRef = useRef<HTMLButtonElement | null>(null);
+  const profilePopoverRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const scanCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -300,16 +279,54 @@ export function CheckinConsoleClient({
   const autoCloseTimerRef = useRef<number>(0);
   const suggestAbortRef = useRef<AbortController | null>(null);
   const verifyAbortRef = useRef<AbortController | null>(null);
+  const inFlightQueryRef = useRef<string>("");
+  const lruCacheRef = useRef(new SearchLruCache<readonly CheckinLookupTeam[]>(64));
   const lastScanRef = useRef<{ value: string; ts: number }>({ value: "", ts: 0 });
   const scanPausedRef = useRef(false);
   const isSubmittingRef = useRef(false);
   const restoredStateRef = useRef(false);
   const initialHandledRef = useRef(false);
 
-  const rankedSuggestions = useMemo(
-    () => rankAndAnnotateSuggestions(suggestions, query),
-    [suggestions, query]
+  // Instant 0ms local matches via prepared index
+  const localMatches = useMemo<RankedSearchMatch[]>(
+    () => searchIndexedTeams(searchIndex, query, 12),
+    [searchIndex, query]
   );
+
+  // Merge local matches with fresh server matches when applicable
+  const normalizedQuery = normalizeSearchQuery(query);
+  const displayMatches = useMemo<RankedSearchMatch[]>(() => {
+    if (!normalizedQuery) return [];
+    if (localMatches.length > 0) {
+      return localMatches;
+    }
+    if (
+      serverSuggestions &&
+      serverSuggestions.length > 0 &&
+      serverQueryTag === normalizedQuery
+    ) {
+      return rankAndAnnotateTeams(serverSuggestions, query, 12);
+    }
+    return [];
+  }, [localMatches, normalizedQuery, query, serverQueryTag, serverSuggestions]);
+
+  const computePopoverCoords = useCallback(() => {
+    const btn = avatarBtnRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const top = Math.min(rect.bottom + 8, window.innerHeight - 190);
+    const right = Math.max(12, window.innerWidth - rect.right);
+    setPopoverCoords({ top, right });
+  }, []);
+
+  const toggleProfilePopover = useCallback(() => {
+    setProfileOpen((prev) => {
+      if (!prev) {
+        computePopoverCoords();
+      }
+      return !prev;
+    });
+  }, [computePopoverCoords]);
 
   const persistState = useCallback(
     (next: PersistedDeskState) => {
@@ -355,16 +372,10 @@ export function CheckinConsoleClient({
     };
   }, [clearAutoClose]);
 
-  // Close profile popover on outside click or Escape; close popup on Escape
+  // Reposition popover on resize while open & handle Escape
   useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      if (
-        profileOpen &&
-        profileMenuRef.current &&
-        !profileMenuRef.current.contains(event.target as Node)
-      ) {
-        setProfileOpen(false);
-      }
+    const onResize = () => {
+      if (profileOpen) computePopoverCoords();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -375,13 +386,13 @@ export function CheckinConsoleClient({
         }
       }
     };
-    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("resize", onResize, { passive: true });
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("resize", onResize);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [closePopup, popup, profileOpen]);
+  }, [closePopup, computePopoverCoords, popup, profileOpen]);
 
   // Sync paused state cleanly when popup opens/closes
   useEffect(() => {
@@ -398,8 +409,32 @@ export function CheckinConsoleClient({
   }, []);
 
   const updateCachedTeam = useCallback((updated: CheckinLookupTeam) => {
-    setSuggestions((prev) =>
-      prev.map((t) => (t.teamCode === updated.teamCode ? updated : t))
+    lruCacheRef.current.clear();
+    setDirectoryTeams((prev) => {
+      const exists = prev.some((t) => t.teamCode === updated.teamCode);
+      if (!exists) return [...prev, updated];
+      return prev.map((t) =>
+        t.teamCode === updated.teamCode
+          ? {
+              ...updated,
+              members: updated.members.map((m) => {
+                const oldTeam = prev.find((ot) => ot.teamCode === updated.teamCode);
+                const oldMember = oldTeam?.members.find(
+                  (om) => om.memberCode === m.memberCode
+                );
+                return {
+                  ...m,
+                  personalEmail: m.personalEmail ?? oldMember?.personalEmail,
+                };
+              }),
+            }
+          : t
+      );
+    });
+    setServerSuggestions((prev) =>
+      prev
+        ? prev.map((t) => (t.teamCode === updated.teamCode ? updated : t))
+        : prev
     );
   }, []);
 
@@ -425,6 +460,50 @@ export function CheckinConsoleClient({
       setIsRefreshingActivity(false);
     }
   }, [permissions.canViewAllActivity, permissions.canViewOwnActivity, router]);
+
+  const refreshReports = useCallback(async () => {
+    if (!permissions.canViewReports) return;
+    setIsRefreshingReports(true);
+    try {
+      const response = await fetch("/api/v1/checkin?mode=reports", {
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        router.replace("/checkin/login?next=%2Fcheckin");
+        router.refresh();
+        return;
+      }
+      const body = (await response.json()) as CheckinOverviewResponse;
+      if (response.ok && body.ok) {
+        if (body.exportSummary) setExportSummary(body.exportSummary);
+        if (body.attendanceSummary) {
+          setAttendanceSummary(body.attendanceSummary);
+        }
+      }
+    } catch {
+      // Keep last known report stats visible
+    } finally {
+      setIsRefreshingReports(false);
+    }
+  }, [permissions.canViewReports, router]);
+
+  const refreshDirectory = useCallback(async () => {
+    if (!permissions.canLookup) return;
+    try {
+      const res = await fetch("/api/v1/checkin?mode=directory", {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const body = (await res.json()) as CheckinOverviewResponse;
+      if (body.ok && body.lookupMatches) {
+        lruCacheRef.current.clear();
+        setDirectoryTeams(body.lookupMatches);
+        setDirectoryTruncated(Boolean(body.directoryTruncated));
+      }
+    } catch {
+      // Keep existing local index
+    }
+  }, [permissions.canLookup]);
 
   // Verify QR scan (NO silent auto-attend — instant visual lock feedback + AbortController)
   const verifyScannedQr = useCallback(
@@ -611,20 +690,55 @@ export function CheckinConsoleClient({
     ]
   );
 
-  // Instant debounced auto-suggest with AbortController
+  // Zero-lag server fallback with LRU cache, in-flight deduplication, AbortController & <= 75ms debounce
   useEffect(() => {
     if (!permissions.canLookup) return;
     const clean = query.trim();
+    const normKey = normalizeSearchQuery(clean);
     const isValidQuery = /^\d{1,6}$/.test(clean) || clean.length >= 2;
 
     if (!clean || !isValidQuery) {
       suggestAbortRef.current?.abort();
+      inFlightQueryRef.current = "";
       const resetTimer = window.setTimeout(() => {
-        setSuggestions([]);
+        setServerSuggestions(null);
+        setServerQueryTag("");
         setIsSearching(false);
         setLookupError("");
       }, 0);
       return () => window.clearTimeout(resetTimer);
+    }
+
+    // Skip server call when full directory is loaded locally AND already has crisp matches
+    const needsServerFallback =
+      directoryTruncated ||
+      directoryTeams.length === 0 ||
+      localMatches.length === 0;
+    if (!needsServerFallback) {
+      suggestAbortRef.current?.abort();
+      inFlightQueryRef.current = "";
+      const clearTimer = window.setTimeout(() => {
+        setIsSearching(false);
+        setLookupError("");
+      }, 0);
+      return () => window.clearTimeout(clearTimer);
+    }
+
+    // Instant LRU cache hit
+    const cached = lruCacheRef.current.get(normKey);
+    if (cached !== undefined) {
+      const hitTimer = window.setTimeout(() => {
+        setServerSuggestions(cached);
+        setServerQueryTag(normKey);
+        setIsSearching(false);
+        setLookupError("");
+      }, 0);
+      return () => window.clearTimeout(hitTimer);
+    }
+
+    // Deduplicate identical in-flight query
+    if (inFlightQueryRef.current === normKey) {
+      return;
     }
 
     const controller = new AbortController();
@@ -632,6 +746,7 @@ export function CheckinConsoleClient({
     suggestAbortRef.current = controller;
 
     const timer = window.setTimeout(async () => {
+      inFlightQueryRef.current = normKey;
       setIsSearching(true);
       setLookupError("");
       try {
@@ -656,7 +771,8 @@ export function CheckinConsoleClient({
         if (controller.signal.aborted) return;
 
         if (!res.ok || !body.ok) {
-          setSuggestions([]);
+          setServerSuggestions([]);
+          setServerQueryTag(normKey);
           setLookupError(
             body.ok ? "Lookup failed." : body.message || "Lookup failed."
           );
@@ -669,24 +785,48 @@ export function CheckinConsoleClient({
             : body.lookupTeam
               ? [body.lookupTeam]
               : [];
-        setSuggestions(matches);
+        lruCacheRef.current.set(normKey, matches);
+        setServerSuggestions(matches);
+        setServerQueryTag(normKey);
+
+        // Opportunistically enrich local directory with newly found teams
+        if (matches.length > 0) {
+          setDirectoryTeams((prev) => {
+            const seen = new Set(prev.map((t) => t.teamCode));
+            const additions = matches.filter((m) => !seen.has(m.teamCode));
+            return additions.length > 0 ? [...prev, ...additions] : prev;
+          });
+        }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
         setLookupError("Network error. Retrying when you type.");
       } finally {
+        if (inFlightQueryRef.current === normKey) {
+          inFlightQueryRef.current = "";
+        }
         if (!controller.signal.aborted) {
           setIsSearching(false);
         }
       }
-    }, SUGGEST_DEBOUNCE_MS);
+    }, SERVER_FALLBACK_DEBOUNCE_MS);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
+      if (inFlightQueryRef.current === normKey) {
+        inFlightQueryRef.current = "";
+      }
     };
-  }, [permissions.canLookup, query, router]);
+  }, [
+    directoryTeams.length,
+    directoryTruncated,
+    localMatches.length,
+    permissions.canLookup,
+    query,
+    router,
+  ]);
 
   // Restore activeTab / query from sessionStorage (StrictMode-safe)
   useEffect(() => {
@@ -701,18 +841,30 @@ export function CheckinConsoleClient({
         if (!raw) return;
         const parsed = JSON.parse(raw) as Partial<PersistedDeskState>;
         const savedTab: DeskTab =
-          parsed.activeTab === "activity" ? "activity" : "checkin";
+          parsed.activeTab === "activity"
+            ? "activity"
+            : parsed.activeTab === "reports" && permissions.canViewReports
+              ? "reports"
+              : "checkin";
         const savedQuery =
           typeof parsed.manualQuery === "string" ? parsed.manualQuery : "";
         setActiveTab(savedTab);
         if (savedQuery) setQuery(savedQuery);
         if (savedTab === "activity") void refreshMyActivity();
+        if (savedTab === "reports") void refreshReports();
       } catch {
         // Ignore corrupted sessionStorage
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialToken, permissions.canViewDesk, refreshMyActivity, storageKey]);
+  }, [
+    initialToken,
+    permissions.canViewDesk,
+    permissions.canViewReports,
+    refreshMyActivity,
+    refreshReports,
+    storageKey,
+  ]);
 
   // Auto-verify token opened via native phone camera (/checkin?t=...)
   useEffect(() => {
@@ -753,7 +905,6 @@ export function CheckinConsoleClient({
     };
   }, [stopCamera]);
 
-  // Attach live stream once the <video> element renders
   useEffect(() => {
     if (!cameraActive || !streamRef.current || !videoRef.current) return;
     const video = videoRef.current;
@@ -977,22 +1128,30 @@ export function CheckinConsoleClient({
     setActiveTab(nextTab);
     setProfileOpen(false);
     persistState({ activeTab: nextTab, manualQuery: query });
-    if (nextTab === "activity") {
+    if (nextTab === "checkin") {
+      void refreshDirectory();
+    } else if (nextTab === "activity") {
       stopCamera();
       void refreshMyActivity();
+    } else if (nextTab === "reports") {
+      stopCamera();
+      void refreshReports();
     }
   };
 
   const handleClearQuery = () => {
     suggestAbortRef.current?.abort();
+    inFlightQueryRef.current = "";
     setQuery("");
-    setSuggestions([]);
+    setServerSuggestions(null);
+    setServerQueryTag("");
     setLookupError("");
     setIsSearching(false);
     persistState({ activeTab, manualQuery: "" });
   };
 
   const handleLogout = async () => {
+    setProfileOpen(false);
     stopCamera();
     try {
       window.sessionStorage.removeItem(storageKey);
@@ -1028,169 +1187,252 @@ export function CheckinConsoleClient({
         ? "Paused"
         : "Live";
 
-  // Dedicated restricted view (fail-closed unrecognized accounts)
-  if (isRestricted) {
-    return (
-      <main className={`${styles.deskPage} ${styles.gridBg}`}>
-        <div className={styles.deskShell}>
-          <header className={styles.slimBar}>
-            <div className={styles.deskBrand}>
-              <span className={styles.brandFull}>InspiHER Portal</span>
-              <span className={styles.brandShort}>IH Portal</span>
-            </div>
-            <div />
-            <div className={styles.profileWrap} ref={profileMenuRef}>
-              <button
-                type="button"
-                className={styles.avatarBtn}
-                aria-label="Account menu"
-                aria-expanded={profileOpen}
-                onClick={() => setProfileOpen((prev) => !prev)}
-                data-profile-btn
-              >
-                {getInitials(operator.displayName)}
-              </button>
-              {profileOpen && (
-                <div className={styles.profilePopover} role="menu">
-                  <div className={styles.profileName}>{operator.displayName}</div>
-                  <div className={styles.profileUser}>
-                    @{operator.username} · {operator.roleLabel}
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.popoverSignOut}
-                    onClick={() => void handleLogout()}
-                    data-logout-btn
-                  >
-                    Sign out
-                  </button>
-                </div>
-              )}
-            </div>
-          </header>
+  const visibleReports = useMemo(() => {
+    if (reportFilter === "all") return authorizedReports;
+    return authorizedReports.filter((r) => r.id === reportFilter);
+  }, [authorizedReports, reportFilter]);
 
-          <section className={styles.exportCenter}>
-            <div className={styles.exportCard}>
-              <span className={styles.eyebrow}>ACCESS RESTRICTED</span>
-              <h1 className={styles.exportTitle}>No Desk Permissions</h1>
-              <p className={styles.subtitle}>
-                Your account (@{operator.username}) is not assigned a check-in
-                or export role. Contact the system owner if you need access.
-              </p>
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => void handleLogout()}
-              >
-                Sign out
-              </button>
-            </div>
-          </section>
-        </div>
-      </main>
-    );
-  }
-
-  // Dedicated single-screen Direct Export Console for `export_admin`
-  if (isExportOnly) {
-    return (
-      <main className={`${styles.deskPage} ${styles.gridBg}`}>
-        <div className={styles.deskShell}>
-          <header className={styles.slimBar}>
-            <div className={styles.deskBrand} aria-label="InspiHER Export Portal">
-              <span className={styles.brandFull}>InspiHER Export</span>
-              <span className={styles.brandShort}>IH Export</span>
-            </div>
-            <span className={styles.roleChip} data-role="export_admin">
-              EXPORT ONLY
+  const renderProfilePortal = () => {
+    if (!profileOpen || typeof document === "undefined") return null;
+    return createPortal(
+      <div
+        className={styles.popoverPortalBackdrop}
+        onClick={() => setProfileOpen(false)}
+      >
+        <div
+          ref={profilePopoverRef}
+          className={styles.popoverPortalCard}
+          style={{
+            top: `${popoverCoords.top}px`,
+            right: `${popoverCoords.right}px`,
+          }}
+          role="menu"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className={styles.profileHeadRow}>
+            <span className={styles.popoverAvatar}>
+              {getInitials(operator.displayName)}
             </span>
-            <div className={styles.profileWrap} ref={profileMenuRef}>
+            <div className={styles.profileMeta}>
+              <div className={styles.profileName}>{operator.displayName}</div>
+              <div className={styles.profileHandle}>@{operator.username}</div>
+            </div>
+          </div>
+          <div className={styles.profileRoleLine}>{operator.roleLabel}</div>
+          <button
+            type="button"
+            className={styles.popoverSignOut}
+            onClick={() => void handleLogout()}
+            data-logout-btn
+          >
+            Sign out
+          </button>
+        </div>
+      </div>,
+      document.body
+    );
+  };
+
+  const renderReportsPanel = () => (
+    <section
+      className={styles.reportsSection}
+      aria-label="Reports and Exports"
+      data-reports-panel
+    >
+      <div className={styles.reportsToolbar}>
+        <div className={styles.reportsToolbarText}>
+          <span className={styles.eyebrow}>
+            INSPIHER&#123;TECH&#125; V5.0 · REPORTS
+          </span>
+          <h1 className={styles.reportsHeading}>
+            Live Event Reports &amp; Exports
+          </h1>
+        </div>
+        <div className={styles.reportsToolbarActions}>
+          {authorizedReports.length > 1 && (
+            <div
+              className={styles.reportFilterPills}
+              role="tablist"
+              aria-label="Filter report category"
+            >
               <button
                 type="button"
-                className={styles.avatarBtn}
-                aria-label="Account menu"
-                aria-expanded={profileOpen}
-                onClick={() => setProfileOpen((prev) => !prev)}
-                data-profile-btn
+                className={styles.filterPillBtn}
+                data-active={reportFilter === "all"}
+                onClick={() => setReportFilter("all")}
               >
-                {getInitials(operator.displayName)}
+                All
               </button>
-              {profileOpen && (
-                <div className={styles.profilePopover} role="menu">
-                  <div className={styles.profileName}>{operator.displayName}</div>
-                  <div className={styles.profileUser}>
-                    @{operator.username} · {operator.roleLabel}
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.popoverSignOut}
-                    onClick={() => void handleLogout()}
-                    data-logout-btn
-                  >
-                    Sign out
-                  </button>
-                </div>
-              )}
-            </div>
-          </header>
-
-          {!dbConfigured && (
-            <div className={styles.alertWarn}>
-              Database is not configured on this server.
+              {authorizedReports.map((rep) => (
+                <button
+                  key={rep.id}
+                  type="button"
+                  className={styles.filterPillBtn}
+                  data-active={reportFilter === rep.id}
+                  onClick={() => setReportFilter(rep.id)}
+                >
+                  {rep.category === "registration"
+                    ? "Registration"
+                    : "Attendance"}
+                </button>
+              ))}
             </div>
           )}
+          <button
+            type="button"
+            className={styles.secondaryBtn}
+            disabled={isRefreshingReports}
+            onClick={() => void refreshReports()}
+            data-refresh-reports
+          >
+            {isRefreshingReports ? "Refreshing..." : "Refresh Data"}
+          </button>
+        </div>
+      </div>
 
-          <section className={styles.exportCenter} data-export-portal>
-            <div className={styles.exportCard}>
-              <div className={styles.exportCardHead}>
+      <div
+        className={styles.reportsGrid}
+        data-single={visibleReports.length === 1 ? "true" : undefined}
+      >
+        {visibleReports.map((report) => {
+          const isAttendance = report.id === "attendance_summary";
+          return (
+            <article
+              key={report.id}
+              className={styles.reportCard}
+              data-report-card={report.id}
+            >
+              <div className={styles.reportCardTop}>
                 <div>
-                  <span className={styles.eyebrow}>
-                    INSPIHER&#123;TECH&#125; V5.0 · REGISTRATIONS
+                  <span
+                    className={styles.reportBadge}
+                    data-category={report.category}
+                  >
+                    {report.badge}
                   </span>
-                  <h1 className={styles.exportTitle}>
-                    Direct Excel Summary Export
-                  </h1>
-                  <p className={styles.subtitle}>
-                    Downloads the 4-sheet workbook (University Wise, Teams,
-                    University Tables, University Member Details) with live
-                    Excel formulas and formatted text IDs.
-                  </p>
+                  <h2 className={styles.reportTitle}>{report.title}</h2>
+                  <p className={styles.reportSub}>{report.subtitle}</p>
                 </div>
                 <a
-                  href={EXPORT_ENDPOINT}
-                  download="InspiHER_V5_Registration_Summary.xlsx"
-                  className={`btn ${styles.exportDownloadBtn}`}
-                  data-export-xlsx-btn
+                  href={report.endpoint}
+                  download={report.filename}
+                  className={`btn ${styles.reportDownloadBtn}`}
+                  data-export-btn={report.id}
                 >
-                  Download .xlsx Workbook
+                  Download .xlsx
                 </a>
               </div>
 
-              {initialExportSummary && (
+              <div className={styles.sheetChipRow}>
+                {report.sheets.map((sheetName) => (
+                  <span key={sheetName} className={styles.sheetChip}>
+                    {sheetName}
+                  </span>
+                ))}
+              </div>
+
+              {isAttendance && attendanceSummary ? (
                 <>
-                  <div className={styles.exportStatsGrid}>
+                  <div className={styles.reportStatsGrid}>
+                    <div className={styles.exportStatTile}>
+                      <span className={styles.exportStatLabel}>
+                        Confirmed Meals
+                      </span>
+                      <strong className={styles.exportStatValOk}>
+                        {attendanceSummary.checkedInMembers}
+                      </strong>
+                    </div>
+                    <div className={styles.exportStatTile}>
+                      <span className={styles.exportStatLabel}>Pending</span>
+                      <strong className={styles.exportStatValWarn}>
+                        {attendanceSummary.pendingMembers}
+                      </strong>
+                    </div>
+                    <div className={styles.exportStatTile}>
+                      <span className={styles.exportStatLabel}>
+                        Attendance Rate
+                      </span>
+                      <strong className={styles.exportStatVal}>
+                        {attendanceSummary.attendanceRatePct}%
+                      </strong>
+                    </div>
+                    <div className={styles.exportStatTile}>
+                      <span className={styles.exportStatLabel}>
+                        Teams Present
+                      </span>
+                      <strong className={styles.exportStatVal}>
+                        {attendanceSummary.checkedInTeams}/
+                        {attendanceSummary.totalTeams}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className={styles.exportTableWrap}>
+                    <table className={styles.exportTable}>
+                      <thead>
+                        <tr>
+                          <th>University</th>
+                          <th>In</th>
+                          <th>Total</th>
+                          <th>Rate</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {attendanceSummary.universities.length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className={styles.exportEmpty}>
+                              No teams registered yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          attendanceSummary.universities.map((u) => (
+                            <tr key={u.universityName}>
+                              <td>{u.universityName}</td>
+                              <td className={styles.exportNumOk}>
+                                {u.checkedInMembers}
+                              </td>
+                              <td className={styles.exportNum}>
+                                {u.registeredMembers}
+                              </td>
+                              <td className={styles.exportNum}>
+                                {u.attendanceRatePct}%
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              ) : !isAttendance && exportSummary ? (
+                <>
+                  <div className={styles.reportStatsGrid}>
                     <div className={styles.exportStatTile}>
                       <span className={styles.exportStatLabel}>Teams</span>
                       <strong className={styles.exportStatVal}>
-                        {initialExportSummary.totalTeams}
+                        {exportSummary.totalTeams}
                       </strong>
                     </div>
                     <div className={styles.exportStatTile}>
                       <span className={styles.exportStatLabel}>Members</span>
                       <strong className={styles.exportStatVal}>
-                        {initialExportSummary.totalMembers}
+                        {exportSummary.totalMembers}
                       </strong>
                     </div>
                     <div className={styles.exportStatTile}>
-                      <span className={styles.exportStatLabel}>Universities</span>
+                      <span className={styles.exportStatLabel}>
+                        Universities
+                      </span>
                       <strong className={styles.exportStatVal}>
-                        {initialExportSummary.universityCount}
+                        {exportSummary.universityCount}
                       </strong>
                     </div>
                     <div className={styles.exportStatTile}>
-                      <span className={styles.exportStatLabel}>Checked In</span>
-                      <strong className={styles.exportStatVal}>
-                        {initialExportSummary.totalCheckedIn}
+                      <span className={styles.exportStatLabel}>
+                        Checked In
+                      </span>
+                      <strong className={styles.exportStatValOk}>
+                        {exportSummary.totalCheckedIn}
                       </strong>
                     </div>
                   </div>
@@ -1205,17 +1447,19 @@ export function CheckinConsoleClient({
                         </tr>
                       </thead>
                       <tbody>
-                        {initialExportSummary.universities.length === 0 ? (
+                        {exportSummary.universities.length === 0 ? (
                           <tr>
                             <td colSpan={3} className={styles.exportEmpty}>
                               No team registrations recorded yet.
                             </td>
                           </tr>
                         ) : (
-                          initialExportSummary.universities.map((u) => (
+                          exportSummary.universities.map((u) => (
                             <tr key={u.universityName}>
                               <td>{u.universityName}</td>
-                              <td className={styles.exportNum}>{u.teamCount}</td>
+                              <td className={styles.exportNum}>
+                                {u.teamCount}
+                              </td>
                               <td className={styles.exportNum}>
                                 {u.memberCount}
                               </td>
@@ -1226,10 +1470,104 @@ export function CheckinConsoleClient({
                     </table>
                   </div>
                 </>
+              ) : (
+                <p className={styles.suggestHint}>
+                  Report metrics unavailable — tap Refresh Data or download the
+                  workbook directly.
+                </p>
               )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  // Dedicated restricted view (fail-closed unrecognized accounts)
+  if (isRestricted) {
+    return (
+      <main className={`${styles.deskPage} ${styles.gridBg}`}>
+        <div className={styles.deskShell}>
+          <header className={styles.slimBar}>
+            <div className={styles.deskBrand}>
+              <span className={styles.brandFull}>InspiHER Portal</span>
+              <span className={styles.brandShort}>IH Portal</span>
+            </div>
+            <div />
+            <button
+              ref={avatarBtnRef}
+              type="button"
+              className={styles.avatarBtn}
+              aria-label="Account menu"
+              aria-expanded={profileOpen}
+              onClick={toggleProfilePopover}
+              data-profile-btn
+            >
+              {getInitials(operator.displayName)}
+            </button>
+          </header>
+
+          <section className={styles.exportCenter}>
+            <div className={styles.restrictedCard}>
+              <span className={styles.eyebrow}>ACCESS RESTRICTED</span>
+              <h1 className={styles.reportsHeading}>No Desk Permissions</h1>
+              <p className={styles.subtitle}>
+                Your account (@{operator.username}) is not assigned a check-in
+                or report role. Contact the system owner if you need access.
+              </p>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void handleLogout()}
+              >
+                Sign out
+              </button>
             </div>
           </section>
         </div>
+        {renderProfilePortal()}
+      </main>
+    );
+  }
+
+  // Dedicated Reports Portal for `export_admin`
+  if (isExportOnly) {
+    return (
+      <main className={`${styles.deskPage} ${styles.gridBg}`}>
+        <div className={styles.deskShell}>
+          <header className={styles.slimBar}>
+            <div
+              className={styles.deskBrand}
+              aria-label="InspiHER Reports Portal"
+            >
+              <span className={styles.brandFull}>InspiHER Reports</span>
+              <span className={styles.brandShort}>IH Reports</span>
+            </div>
+            <span className={styles.roleChipCenter} data-role="export_admin">
+              REPORTS ONLY
+            </span>
+            <button
+              ref={avatarBtnRef}
+              type="button"
+              className={styles.avatarBtn}
+              aria-label="Account menu"
+              aria-expanded={profileOpen}
+              onClick={toggleProfilePopover}
+              data-profile-btn
+            >
+              {getInitials(operator.displayName)}
+            </button>
+          </header>
+
+          {!dbConfigured && (
+            <div className={styles.alertWarn}>
+              Database is not configured on this server.
+            </div>
+          )}
+
+          {renderReportsPanel()}
+        </div>
+        {renderProfilePortal()}
       </main>
     );
   }
@@ -1271,62 +1609,36 @@ export function CheckinConsoleClient({
               onClick={() => handleTabChange("activity")}
               data-tab="activity"
             >
-              {permissions.canViewAllActivity ? "Activity" : "My Activity"}
+              <span className={styles.tabLabelFull}>
+                {permissions.canViewAllActivity ? "Activity" : "My Activity"}
+              </span>
+              <span className={styles.tabLabelShort}>Activity</span>
               <span className={styles.tabBadge}>{myActivity.length}</span>
             </button>
-          </nav>
-
-          <div className={styles.headerActions}>
-            {permissions.canExportRegistrations && (
-              <a
-                href={EXPORT_ENDPOINT}
-                download="InspiHER_V5_Registration_Summary.xlsx"
-                className={styles.headerExportBtn}
-                data-export-xlsx-btn
-              >
-                Export .xlsx
-              </a>
-            )}
-            <div className={styles.profileWrap} ref={profileMenuRef}>
+            {permissions.canViewReports && (
               <button
                 type="button"
-                className={styles.avatarBtn}
-                aria-label="Operator menu"
-                aria-expanded={profileOpen}
-                onClick={() => setProfileOpen((prev) => !prev)}
-                data-profile-btn
+                className={styles.inlineTabBtn}
+                data-active={activeTab === "reports"}
+                onClick={() => handleTabChange("reports")}
+                data-tab="reports"
               >
-                {getInitials(operator.displayName)}
+                Reports
               </button>
-              {profileOpen && (
-                <div className={styles.profilePopover} role="menu">
-                  <div className={styles.profileName}>
-                    {operator.displayName}
-                  </div>
-                  <div className={styles.profileUser}>
-                    @{operator.username} · {operator.roleLabel}
-                  </div>
-                  {permissions.canExportRegistrations && (
-                    <a
-                      href={EXPORT_ENDPOINT}
-                      download="InspiHER_V5_Registration_Summary.xlsx"
-                      className={styles.popoverExportLink}
-                    >
-                      Download Excel (.xlsx)
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    className={styles.popoverSignOut}
-                    onClick={() => void handleLogout()}
-                    data-logout-btn
-                  >
-                    Sign out
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+            )}
+          </nav>
+
+          <button
+            ref={avatarBtnRef}
+            type="button"
+            className={styles.avatarBtn}
+            aria-label="Operator menu"
+            aria-expanded={profileOpen}
+            onClick={toggleProfilePopover}
+            data-profile-btn
+          >
+            {getInitials(operator.displayName)}
+          </button>
         </header>
 
         {!dbConfigured && (
@@ -1344,10 +1656,7 @@ export function CheckinConsoleClient({
                   QR SCANNER{isReadOnly ? " · VERIFY ONLY" : ""}
                 </span>
                 {cameraActive && (
-                  <span
-                    className={styles.liveDot}
-                    data-status={scanStatus}
-                  >
+                  <span className={styles.liveDot} data-status={scanStatus}>
                     <i aria-hidden="true" />
                     {scanLabel}
                   </span>
@@ -1448,7 +1757,7 @@ export function CheckinConsoleClient({
                 <input
                   type="text"
                   className={styles.searchInput}
-                  placeholder="Type 0006, team, name, or email"
+                  placeholder="Type 0006, team, name, or partial email"
                   value={query}
                   autoComplete="off"
                   autoCorrect="off"
@@ -1495,7 +1804,8 @@ export function CheckinConsoleClient({
               <div className={styles.suggestList} data-suggest-list>
                 {!trimmedQuery ? (
                   <p className={styles.suggestHint}>
-                    Start typing to see instant team matches — tap any result to
+                    Instant search across team codes, names, campus IDs, and
+                    partial emails — tap any result to
                     {isReadOnly ? " inspect roster." : " open check-in."}
                   </p>
                 ) : !hasMinQuery ? (
@@ -1503,80 +1813,109 @@ export function CheckinConsoleClient({
                     Type a team number (e.g. 0006) or at least 2 characters.
                   </p>
                 ) : !isSearching &&
-                  rankedSuggestions.length === 0 &&
+                  displayMatches.length === 0 &&
                   !lookupError ? (
                   <p className={styles.suggestHint}>
                     No teams matching “{trimmedQuery}”.
                   </p>
                 ) : (
-                  rankedSuggestions.map(({ team, matchedMember, matchedLabel }) => {
-                    const checked = team.members.filter((m) => m.checkedIn).length;
-                    const otherMembers = matchedMember
-                      ? team.members.filter(
-                          (m) => m.memberCode !== matchedMember.memberCode
-                        )
-                      : team.members;
-                    return (
-                      <button
-                        key={team.teamCode}
-                        type="button"
-                        className={styles.suggestItem}
-                        onClick={() =>
-                          openTeamRosterPopup(
-                            team,
-                            matchedMember?.memberCode ?? null
+                  displayMatches.map(
+                    ({ team, matchedMember, matchedField, matchedLabel }) => {
+                      const checked = team.members.filter(
+                        (m) => m.checkedIn
+                      ).length;
+                      const otherMembers = matchedMember
+                        ? team.members.filter(
+                            (m) => m.memberCode !== matchedMember.memberCode
                           )
-                        }
-                        data-suggest-team={team.teamCode}
-                      >
-                        <div className={styles.suggestMain}>
-                          <div className={styles.suggestTop}>
-                            <span className={styles.suggestCode}>
-                              {team.teamCode}
-                            </span>
-                            <span className={styles.suggestTeamName}>
-                              {renderHighlightedText(team.teamName, query)}
-                            </span>
-                          </div>
-                          {matchedMember ? (
-                            <span className={styles.matchedMemberLine}>
-                              <span className={styles.matchedTag}>
-                                {matchedLabel ?? "Matched"}:
-                              </span>{" "}
-                              <strong className={styles.matchedName}>
-                                {renderHighlightedText(
-                                  matchedMember.preferredName,
-                                  query
-                                )}
-                              </strong>{" "}
-                              · #{matchedMember.memberOrder}{" "}
-                              {matchedMember.roleLabel}
-                            </span>
-                          ) : null}
-                          {otherMembers.length > 0 && (
-                            <span className={styles.suggestMembers}>
-                              {matchedMember ? "Also: " : ""}
-                              {otherMembers
-                                .map((m) => m.preferredName)
-                                .join(" · ")}
-                            </span>
-                          )}
-                        </div>
-                        <span
-                          className={styles.suggestCount}
-                          data-full={checked === team.members.length}
+                        : team.members;
+                      return (
+                        <button
+                          key={team.teamCode}
+                          type="button"
+                          className={styles.suggestItem}
+                          onClick={() =>
+                            openTeamRosterPopup(
+                              team,
+                              matchedMember?.memberCode ?? null
+                            )
+                          }
+                          data-suggest-team={team.teamCode}
                         >
-                          {checked}/{team.members.length}
-                        </span>
-                      </button>
-                    );
-                  })
+                          <div className={styles.suggestMain}>
+                            <div className={styles.suggestTop}>
+                              <span className={styles.suggestCode}>
+                                {team.teamCode}
+                              </span>
+                              <span className={styles.suggestTeamName}>
+                                {renderHighlightedText(team.teamName, query)}
+                              </span>
+                            </div>
+                            {matchedMember ? (
+                              <>
+                                <span className={styles.matchedMemberLine}>
+                                  <span className={styles.matchedTag}>
+                                    {matchedLabel ?? "Matched"}:
+                                  </span>{" "}
+                                  <strong className={styles.matchedName}>
+                                    {renderHighlightedText(
+                                      matchedMember.preferredName,
+                                      query
+                                    )}
+                                  </strong>{" "}
+                                  · #{matchedMember.memberOrder}{" "}
+                                  {matchedMember.roleLabel}
+                                </span>
+                                {matchedField === "email" &&
+                                  matchedMember.personalEmail && (
+                                    <span className={styles.matchedDetailLine}>
+                                      {renderHighlightedText(
+                                        matchedMember.personalEmail,
+                                        query
+                                      )}
+                                    </span>
+                                  )}
+                                {matchedField === "campus" && (
+                                  <span className={styles.matchedDetailLine}>
+                                    ID:{" "}
+                                    {renderHighlightedText(
+                                      matchedMember.campusId,
+                                      query
+                                    )}
+                                  </span>
+                                )}
+                              </>
+                            ) : null}
+                            {otherMembers.length > 0 && (
+                              <span className={styles.suggestMembers}>
+                                {matchedMember ? "Also: " : ""}
+                                {otherMembers
+                                  .map((m) => m.preferredName)
+                                  .join(" · ")}
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={styles.suggestCount}
+                            data-full={checked === team.members.length}
+                          >
+                            {checked}/{team.members.length}
+                          </span>
+                        </button>
+                      );
+                    }
+                  )
                 )}
               </div>
             </section>
           </div>
+        ) : activeTab === "reports" ? (
+          renderReportsPanel()
         ) : (
-          <section className={`${styles.deskCard} ${styles.activityCard}`} data-activity-panel>
+          <section
+            className={`${styles.deskCard} ${styles.activityCard}`}
+            data-activity-panel
+          >
             <div className={styles.cardTopRow}>
               <span className={styles.eyebrow}>
                 {permissions.canViewAllActivity
@@ -1630,6 +1969,9 @@ export function CheckinConsoleClient({
           </section>
         )}
       </div>
+
+      {/* Portal Account Popover (high z-index, zero overlap) */}
+      {renderProfilePortal()}
 
       {/* Verification & Roster Popup Sheet (Bottom Sheet on Mobile / Modal on Desktop) */}
       {popup && (

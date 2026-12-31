@@ -4,6 +4,9 @@ import type { NormalizedRegistrationData } from "@/lib/registrationValidation";
 import { ServerEnvConfig } from "@/server/config/env";
 import { normalizeCodePrefix } from "@/server/checkin/QrTokenService";
 import type {
+  AttendanceArrivalPreviewItem,
+  AttendanceReportSummary,
+  AttendanceUniversitySummaryItem,
   CheckedInAttendeeDetails,
   CheckinLookupMember,
   CheckinLookupTeam,
@@ -139,9 +142,53 @@ interface LookupMemberRow {
   readonly member_order: 1 | 2 | 3;
   readonly role: RegistrationMemberRole;
   readonly preferred_name: string;
+  readonly personal_email: string;
   readonly campus_id: string;
   readonly checked_in: boolean;
   readonly checked_in_at: string | null;
+}
+
+export interface ExportAttendanceMemberRecord {
+  readonly memberCode: string;
+  readonly memberOrder: 1 | 2 | 3;
+  readonly role: RegistrationMemberRole;
+  readonly roleLabel: string;
+  readonly preferredName: string;
+  readonly personalEmail: string;
+  readonly whatsappNumber: string;
+  readonly campusId: string;
+  readonly checkedIn: boolean;
+  readonly checkedInAtIso: string | null;
+  readonly checkedInByName: string;
+  readonly checkinSource: CheckinSource | null;
+}
+
+export interface ExportAttendanceTeamRecord {
+  readonly teamCode: string;
+  readonly teamName: string;
+  readonly universityName: string;
+  readonly teamSize: number;
+  readonly members: readonly ExportAttendanceMemberRecord[];
+}
+
+export interface ExportAttendanceArrivalRecord {
+  readonly order: number;
+  readonly memberCode: string;
+  readonly teamCode: string;
+  readonly teamName: string;
+  readonly universityName: string;
+  readonly memberName: string;
+  readonly roleLabel: string;
+  readonly campusId: string;
+  readonly whatsappNumber: string;
+  readonly checkedInAtIso: string;
+  readonly operatorDisplayName: string;
+  readonly source: CheckinSource | null;
+}
+
+export interface ExportAttendanceDataset {
+  readonly teams: readonly ExportAttendanceTeamRecord[];
+  readonly arrivals: readonly ExportAttendanceArrivalRecord[];
 }
 
 export interface ExportMemberRow {
@@ -1032,6 +1079,309 @@ export class RegistrationRepository {
     };
   }
 
+  public async getAttendanceExportData(): Promise<ExportAttendanceDataset> {
+    const supabase = this.getClient();
+    const [teamsRes, membersRes, logsRes] = await Promise.all([
+      supabase
+        .from("teams")
+        .select("id, team_code, team_name, university_name, team_size")
+        .order("team_code", { ascending: true }),
+      supabase
+        .from("team_members")
+        .select(
+          "team_id, member_code, member_order, role, preferred_name, personal_email, whatsapp_number, campus_id, checked_in, checked_in_at"
+        )
+        .order("member_order", { ascending: true }),
+      supabase
+        .from("checkin_audit_logs")
+        .select("member_code, operator_display_name, source, scanned_at")
+        .eq("status", "CHECKED_IN_NOW")
+        .order("scanned_at", { ascending: true }),
+    ]);
+
+    if (teamsRes.error || membersRes.error || logsRes.error) {
+      throw new Error("Supabase attendance export query failed.");
+    }
+
+    const firstLogByMember = new Map<
+      string,
+      {
+        readonly operatorDisplayName: string;
+        readonly source: CheckinSource;
+        readonly scannedAtIso: string;
+      }
+    >();
+    for (const log of (logsRes.data ?? []) as Array<{
+      readonly member_code: string;
+      readonly operator_display_name: string;
+      readonly source: CheckinSource;
+      readonly scanned_at: string;
+    }>) {
+      if (!firstLogByMember.has(log.member_code)) {
+        firstLogByMember.set(log.member_code, {
+          operatorDisplayName: log.operator_display_name,
+          source: log.source,
+          scannedAtIso: log.scanned_at,
+        });
+      }
+    }
+
+    const membersByTeam = new Map<string, ExportAttendanceMemberRecord[]>();
+    const checkedInFlat: Array<{
+      readonly member: ExportAttendanceMemberRecord;
+      readonly teamCode: string;
+      readonly teamName: string;
+      readonly universityName: string;
+      readonly timestampMs: number;
+      readonly checkedInAtIso: string;
+    }> = [];
+
+    const teamRowMap = new Map<string, LookupTeamRow>();
+    for (const t of (teamsRes.data ?? []) as LookupTeamRow[]) {
+      teamRowMap.set(t.id, t);
+    }
+
+    for (const m of (membersRes.data ?? []) as Array<{
+      readonly team_id: string;
+      readonly member_code: string;
+      readonly member_order: 1 | 2 | 3;
+      readonly role: RegistrationMemberRole;
+      readonly preferred_name: string;
+      readonly personal_email: string;
+      readonly whatsapp_number: string;
+      readonly campus_id: string;
+      readonly checked_in: boolean;
+      readonly checked_in_at: string | null;
+    }>) {
+      const log = firstLogByMember.get(m.member_code);
+      const effectiveCheckedInAt = m.checked_in
+        ? (m.checked_in_at ?? log?.scannedAtIso ?? null)
+        : null;
+      const memberRec: ExportAttendanceMemberRecord = {
+        memberCode: m.member_code,
+        memberOrder: m.member_order,
+        role: m.role,
+        roleLabel: MEMBER_ROLE_LABELS[m.role] ?? m.role,
+        preferredName: m.preferred_name,
+        personalEmail: m.personal_email,
+        whatsappNumber: m.whatsapp_number,
+        campusId: m.campus_id,
+        checkedIn: Boolean(m.checked_in),
+        checkedInAtIso: effectiveCheckedInAt,
+        checkedInByName: m.checked_in
+          ? (log?.operatorDisplayName ?? "Desk Operator")
+          : "",
+        checkinSource: m.checked_in ? (log?.source ?? null) : null,
+      };
+      const list = membersByTeam.get(m.team_id) ?? [];
+      list.push(memberRec);
+      membersByTeam.set(m.team_id, list);
+
+      if (m.checked_in && effectiveCheckedInAt) {
+        const teamRow = teamRowMap.get(m.team_id);
+        const parsedMs = Date.parse(effectiveCheckedInAt);
+        checkedInFlat.push({
+          member: memberRec,
+          teamCode: teamRow?.team_code ?? m.member_code.split("#")[0] ?? "",
+          teamName: teamRow?.team_name ?? "",
+          universityName: teamRow?.university_name ?? "Unspecified University",
+          timestampMs: Number.isFinite(parsedMs) ? parsedMs : 0,
+          checkedInAtIso: effectiveCheckedInAt,
+        });
+      }
+    }
+
+    const teams: ExportAttendanceTeamRecord[] = (
+      (teamsRes.data ?? []) as LookupTeamRow[]
+    ).map((t) => {
+      const members = (membersByTeam.get(t.id) ?? []).sort(
+        (a, b) => a.memberOrder - b.memberOrder
+      );
+      return {
+        teamCode: t.team_code,
+        teamName: t.team_name,
+        universityName: t.university_name,
+        teamSize: members.length > 0 ? members.length : t.team_size,
+        members,
+      };
+    });
+
+    checkedInFlat.sort((a, b) => {
+      if (a.timestampMs !== b.timestampMs) return a.timestampMs - b.timestampMs;
+      return a.member.memberCode.localeCompare(b.member.memberCode);
+    });
+
+    const arrivals: ExportAttendanceArrivalRecord[] = checkedInFlat.map(
+      (entry, idx) => ({
+        order: idx + 1,
+        memberCode: entry.member.memberCode,
+        teamCode: entry.teamCode,
+        teamName: entry.teamName,
+        universityName: entry.universityName,
+        memberName: entry.member.preferredName,
+        roleLabel: entry.member.roleLabel,
+        campusId: entry.member.campusId,
+        whatsappNumber: entry.member.whatsappNumber,
+        checkedInAtIso: entry.checkedInAtIso,
+        operatorDisplayName: entry.member.checkedInByName,
+        source: entry.member.checkinSource,
+      })
+    );
+
+    return { teams, arrivals };
+  }
+
+  public async getAttendanceReportSummary(): Promise<AttendanceReportSummary> {
+    const dataset = await this.getAttendanceExportData();
+    const uniMap = new Map<
+      string,
+      {
+        registeredTeams: number;
+        checkedInTeams: number;
+        registeredMembers: number;
+        checkedInMembers: number;
+      }
+    >();
+
+    let checkedInTeams = 0;
+    let totalMembers = 0;
+    let checkedInMembers = 0;
+
+    for (const team of dataset.teams) {
+      const key = team.universityName.trim() || "Unspecified University";
+      const stats = uniMap.get(key) ?? {
+        registeredTeams: 0,
+        checkedInTeams: 0,
+        registeredMembers: 0,
+        checkedInMembers: 0,
+      };
+      stats.registeredTeams += 1;
+      stats.registeredMembers += team.members.length;
+      const teamChecked = team.members.filter((m) => m.checkedIn).length;
+      stats.checkedInMembers += teamChecked;
+      if (teamChecked > 0) {
+        stats.checkedInTeams += 1;
+        checkedInTeams += 1;
+      }
+      totalMembers += team.members.length;
+      checkedInMembers += teamChecked;
+      uniMap.set(key, stats);
+    }
+
+    const universities: AttendanceUniversitySummaryItem[] = Array.from(
+      uniMap.entries()
+    )
+      .map(([universityName, s]) => ({
+        universityName,
+        registeredTeams: s.registeredTeams,
+        checkedInTeams: s.checkedInTeams,
+        registeredMembers: s.registeredMembers,
+        checkedInMembers: s.checkedInMembers,
+        pendingMembers: Math.max(0, s.registeredMembers - s.checkedInMembers),
+        attendanceRatePct:
+          s.registeredMembers > 0
+            ? Math.round((s.checkedInMembers / s.registeredMembers) * 1000) / 10
+            : 0,
+      }))
+      .sort((a, b) => {
+        if (b.checkedInMembers !== a.checkedInMembers)
+          return b.checkedInMembers - a.checkedInMembers;
+        if (b.registeredMembers !== a.registeredMembers)
+          return b.registeredMembers - a.registeredMembers;
+        return a.universityName.localeCompare(b.universityName);
+      });
+
+    const recentArrivals: AttendanceArrivalPreviewItem[] = dataset.arrivals
+      .slice(-15)
+      .reverse()
+      .map((a) => ({
+        order: a.order,
+        memberCode: a.memberCode,
+        memberName: a.memberName,
+        roleLabel: a.roleLabel,
+        teamCode: a.teamCode,
+        teamName: a.teamName,
+        universityName: a.universityName,
+        checkedInAtIso: a.checkedInAtIso,
+        operatorDisplayName: a.operatorDisplayName,
+      }));
+
+    return {
+      totalTeams: dataset.teams.length,
+      checkedInTeams,
+      totalMembers,
+      checkedInMembers,
+      pendingMembers: Math.max(0, totalMembers - checkedInMembers),
+      attendanceRatePct:
+        totalMembers > 0
+          ? Math.round((checkedInMembers / totalMembers) * 1000) / 10
+          : 0,
+      universityCount: universities.length,
+      universitiesPresent: universities.filter((u) => u.checkedInMembers > 0)
+        .length,
+      generatedAtIso: new Date().toISOString(),
+      universities,
+      recentArrivals,
+    };
+  }
+
+  public async getLookupDirectory(limit = 500): Promise<{
+    readonly teams: CheckinLookupTeam[];
+    readonly truncated: boolean;
+  }> {
+    const supabase = this.getClient();
+    const safeLimit = Math.max(10, Math.min(limit, 1000));
+    const [teamsRes, membersRes] = await Promise.all([
+      supabase
+        .from("teams")
+        .select("id, team_code, team_name, university_name, team_size")
+        .order("team_code", { ascending: true })
+        .limit(safeLimit + 1),
+      supabase
+        .from("team_members")
+        .select(
+          "team_id, member_code, member_order, role, preferred_name, personal_email, campus_id, checked_in, checked_in_at"
+        )
+        .order("member_order", { ascending: true }),
+    ]);
+
+    if (teamsRes.error || membersRes.error) {
+      throw new Error("Supabase lookup directory query failed.");
+    }
+
+    const rawTeams = (teamsRes.data ?? []) as LookupTeamRow[];
+    const truncated = rawTeams.length > safeLimit;
+    const slicedTeams = truncated ? rawTeams.slice(0, safeLimit) : rawTeams;
+
+    const membersByTeam = new Map<string, CheckinLookupMember[]>();
+    for (const m of (membersRes.data ?? []) as LookupMemberRow[]) {
+      const list = membersByTeam.get(m.team_id) ?? [];
+      list.push({
+        memberCode: m.member_code,
+        memberOrder: m.member_order,
+        role: m.role,
+        roleLabel: MEMBER_ROLE_LABELS[m.role],
+        preferredName: m.preferred_name,
+        personalEmail: m.personal_email,
+        campusId: m.campus_id,
+        checkedIn: m.checked_in,
+        checkedInAtIso: m.checked_in_at,
+      });
+      membersByTeam.set(m.team_id, list);
+    }
+
+    return {
+      truncated,
+      teams: slicedTeams.map((t) => ({
+        teamCode: t.team_code,
+        teamName: t.team_name,
+        universityName: t.university_name,
+        teamSize: t.team_size,
+        members: membersByTeam.get(t.id) ?? [],
+      })),
+    };
+  }
+
   public async lookupMemberByCode(
     rawMemberCode: string
   ): Promise<VerifiedMemberLookupResult | null> {
@@ -1143,7 +1493,7 @@ export class RegistrationRepository {
     const { data: memberData, error: memberError } = await supabase
       .from("team_members")
       .select(
-        "team_id, member_code, member_order, role, preferred_name, campus_id, checked_in, checked_in_at"
+        "team_id, member_code, member_order, role, preferred_name, personal_email, campus_id, checked_in, checked_in_at"
       )
       .eq("team_id", teamRow.id)
       .order("member_order", { ascending: true });
@@ -1162,6 +1512,7 @@ export class RegistrationRepository {
       role: m.role,
       roleLabel: MEMBER_ROLE_LABELS[m.role],
       preferredName: m.preferred_name,
+      personalEmail: m.personal_email,
       campusId: m.campus_id,
       checkedIn: m.checked_in,
       checkedInAtIso: m.checked_in_at,
@@ -1203,11 +1554,13 @@ export class RegistrationRepository {
     };
 
     const normalizedCode = normalizeCodePrefix(clean);
+    const escapeLike = (val: string) =>
+      val.replace(/[\\%_*,()]/g, (ch) => (ch === "%" || ch === "_" || ch === "\\" ? `\\${ch}` : " ")).replace(/\s+/g, " ").trim();
 
     if (/^\d{1,6}$/.test(clean)) {
-      // Partial numeric team number (e.g. "0005" or "5")
+      // Partial numeric team number (e.g. "0006" or "6") plus campus ID / email digits
       const paddedCode = `INSPT-${clean.padStart(4, "0")}`;
-      const [exactRes, partialRes] = await Promise.all([
+      const [exactRes, partialRes, campusRes, emailRes] = await Promise.all([
         supabase
           .from("teams")
           .select("id")
@@ -1217,17 +1570,38 @@ export class RegistrationRepository {
           .from("teams")
           .select("id")
           .ilike("team_code", `%${clean}%`)
+          .limit(10),
+        supabase
+          .from("team_members")
+          .select("team_id")
+          .ilike("campus_id", `%${clean}%`)
+          .limit(8),
+        supabase
+          .from("team_members")
+          .select("team_id")
+          .ilike("personal_email", `%${clean}%`)
           .limit(8),
       ]);
 
-      if (exactRes.error || partialRes.error) {
+      if (
+        exactRes.error ||
+        partialRes.error ||
+        campusRes.error ||
+        emailRes.error
+      ) {
         throw new Error("Supabase numeric team code lookup failed.");
       }
       for (const row of (exactRes.data ?? []) as Array<{ readonly id: string }>) {
-        pushTeamId(row.id);
+        pushTeamId(row.id, 12);
       }
       for (const row of (partialRes.data ?? []) as Array<{ readonly id: string }>) {
-        pushTeamId(row.id);
+        pushTeamId(row.id, 12);
+      }
+      for (const row of (campusRes.data ?? []) as Array<{ readonly team_id: string }>) {
+        pushTeamId(row.team_id, 12);
+      }
+      for (const row of (emailRes.data ?? []) as Array<{ readonly team_id: string }>) {
+        pushTeamId(row.team_id, 12);
       }
     } else if (/^INSPT-\d{4,}(?:#[1-3])?$/.test(normalizedCode)) {
       // Full team code or pass code (also supports INPT-0005 / INPT-0005#1 alias)
@@ -1245,62 +1619,99 @@ export class RegistrationRepository {
           `Supabase team lookup failed: ${teamError.code ?? "unknown"}`
         );
       }
-      pushTeamId(((teamData ?? []) as Array<{ readonly id: string }>)[0]?.id);
-    } else if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
-      const normalizedEmail = clean.toLowerCase();
+      pushTeamId(((teamData ?? []) as Array<{ readonly id: string }>)[0]?.id, 12);
+    } else if (clean.includes("@")) {
+      // Partial OR full email lookup (preserves "@", ".", "+", "-")
+      const safeEmailNeedle = escapeLike(clean.toLowerCase());
+      if (safeEmailNeedle.length < 2) return [];
       const { data: memberMatch, error: emailError } = await supabase
         .from("team_members")
         .select("team_id")
-        .eq("personal_email", normalizedEmail)
-        .limit(1);
+        .ilike("personal_email", `%${safeEmailNeedle}%`)
+        .limit(12);
 
       if (emailError) {
         throw new Error(
           `Supabase email lookup failed: ${emailError.code ?? "unknown"}`
         );
       }
-      pushTeamId(
-        ((memberMatch ?? []) as Array<{ readonly team_id: string }>)[0]?.team_id
-      );
+      for (const row of (memberMatch ?? []) as Array<{ readonly team_id: string }>) {
+        pushTeamId(row.team_id, 12);
+      }
     } else {
       if (clean.length < 2) return [];
-      const safeNeedle = clean
-        .replace(/[%_*(),.\\]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+      const safeNeedle = escapeLike(clean);
       if (safeNeedle.length < 2) return [];
-      const pattern = `%${safeNeedle}%`;
 
-      const [memberRes, teamRes, campusRes] = await Promise.all([
-        supabase
-          .from("team_members")
-          .select("team_id")
-          .ilike("preferred_name", pattern)
-          .limit(12),
-        supabase
-          .from("teams")
-          .select("id")
-          .ilike("team_name", pattern)
-          .limit(8),
-        supabase
-          .from("team_members")
-          .select("team_id")
-          .ilike("campus_id", pattern)
-          .limit(8),
-      ]);
+      const runTextSearch = async (needle: string) => {
+        const pattern = `%${needle}%`;
+        const [memberNameRes, memberEmailRes, teamRes, campusRes, codeRes] =
+          await Promise.all([
+            supabase
+              .from("team_members")
+              .select("team_id")
+              .ilike("preferred_name", pattern)
+              .limit(12),
+            supabase
+              .from("team_members")
+              .select("team_id")
+              .ilike("personal_email", pattern)
+              .limit(12),
+            supabase
+              .from("teams")
+              .select("id")
+              .ilike("team_name", pattern)
+              .limit(10),
+            supabase
+              .from("team_members")
+              .select("team_id")
+              .ilike("campus_id", pattern)
+              .limit(10),
+            supabase
+              .from("teams")
+              .select("id")
+              .ilike("team_code", pattern)
+              .limit(8),
+          ]);
 
-      if (memberRes.error || teamRes.error || campusRes.error) {
-        throw new Error("Supabase text lookup failed.");
-      }
+        if (
+          memberNameRes.error ||
+          memberEmailRes.error ||
+          teamRes.error ||
+          campusRes.error ||
+          codeRes.error
+        ) {
+          throw new Error("Supabase text lookup failed.");
+        }
 
-      for (const row of (memberRes.data ?? []) as Array<{ readonly team_id: string }>) {
-        pushTeamId(row.team_id);
-      }
-      for (const row of (teamRes.data ?? []) as Array<{ readonly id: string }>) {
-        pushTeamId(row.id);
-      }
-      for (const row of (campusRes.data ?? []) as Array<{ readonly team_id: string }>) {
-        pushTeamId(row.team_id);
+        for (const row of (memberNameRes.data ?? []) as Array<{ readonly team_id: string }>) {
+          pushTeamId(row.team_id, 12);
+        }
+        for (const row of (memberEmailRes.data ?? []) as Array<{ readonly team_id: string }>) {
+          pushTeamId(row.team_id, 12);
+        }
+        for (const row of (teamRes.data ?? []) as Array<{ readonly id: string }>) {
+          pushTeamId(row.id, 12);
+        }
+        for (const row of (campusRes.data ?? []) as Array<{ readonly team_id: string }>) {
+          pushTeamId(row.team_id, 12);
+        }
+        for (const row of (codeRes.data ?? []) as Array<{ readonly id: string }>) {
+          pushTeamId(row.id, 12);
+        }
+      };
+
+      await runTextSearch(safeNeedle);
+
+      // Multi-token fallback (e.g. "axion kasuni") if exact phrase returned zero hits
+      if (teamIds.length === 0 && safeNeedle.includes(" ")) {
+        const longestToken = safeNeedle
+          .split(" ")
+          .filter((t) => t.length >= 2)
+          .sort((a, b) => b.length - a.length)[0];
+        if (longestToken) {
+          await runTextSearch(longestToken);
+        }
       }
     }
 
@@ -1316,7 +1727,7 @@ export class RegistrationRepository {
       supabase
         .from("team_members")
         .select(
-          "team_id, member_code, member_order, role, preferred_name, campus_id, checked_in, checked_in_at"
+          "team_id, member_code, member_order, role, preferred_name, personal_email, campus_id, checked_in, checked_in_at"
         )
         .in("team_id", teamIds)
         .order("member_order", { ascending: true }),
@@ -1342,6 +1753,7 @@ export class RegistrationRepository {
         role: m.role,
         roleLabel: MEMBER_ROLE_LABELS[m.role],
         preferredName: m.preferred_name,
+        personalEmail: m.personal_email,
         campusId: m.campus_id,
         checkedIn: m.checked_in,
         checkedInAtIso: m.checked_in_at,

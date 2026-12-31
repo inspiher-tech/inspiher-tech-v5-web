@@ -1,5 +1,9 @@
 import zlib from "node:zlib";
-import type { ExportTeamRecord } from "@/server/registration/repositories/RegistrationRepository";
+import type {
+  ExportAttendanceDataset,
+  ExportAttendanceTeamRecord,
+  ExportTeamRecord,
+} from "@/server/registration/repositories/RegistrationRepository";
 
 /**
  * Zero-dependency OOXML (.xlsx) workbook builder using built-in node:zlib.
@@ -198,23 +202,34 @@ const S = {
   BANNER: 8, // Arial 13 bold white, fill #FF2E75B6, left/center, thin border
   BANNER_FILL: 9, // Merged sibling cell fill #FF2E75B6, thin border
   TOTAL_RIGHT: 10, // Arial 11 bold, fill #FFDDEBF7, right, thin border
+  STATUS_CHECKED: 11, // Green fill #FFE2EFDA, bold dark green text, center
+  STATUS_PENDING: 12, // Amber fill #FFFCE4D6, bold amber text, center
+  CELL_PCT: 13, // Percentage format 0.0%, center
+  TOTAL_PCT: 14, // Bold total percentage format 0.0%, fill #FFDDEBF7, center
+  META_SUBTITLE: 15, // Italic gray subtitle note
+  KPI_LABEL: 16, // Bold navy left label, fill #FFDDEBF7
+  KPI_VALUE: 17, // Bold navy centered KPI value
 } as const;
 
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <fonts count="5">
+  <fonts count="7">
     <font><sz val="11"/><name val="Arial"/></font>
     <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
     <font><b/><sz val="11"/><name val="Arial"/></font>
     <font><b/><sz val="13"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
     <font><i/><sz val="9"/><color rgb="FF595959"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF1F6E43"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF9C5700"/><name val="Arial"/></font>
   </fonts>
-  <fills count="5">
+  <fills count="7">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF2E75B6"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/></patternFill></fill>
   </fills>
   <borders count="2">
     <border><left/><right/><top/><bottom/><diagonal/></border>
@@ -229,7 +244,7 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="11">
+  <cellXfs count="18">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
@@ -241,6 +256,13 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
     <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
     <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="10" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="10" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
   </cellXfs>
   <cellStyles count="1">
     <cellStyle name="Normal" xfId="0" builtinId="0"/>
@@ -656,6 +678,572 @@ function buildUniversityMemberDetailsSheet(
   });
 }
 
+function formatSlstTimestamp(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Colombo",
+    }).format(date);
+  } catch {
+    return date.toISOString();
+  }
+}
+
+interface AttendanceUniversityGroup {
+  readonly universityName: string;
+  readonly teams: readonly ExportAttendanceTeamRecord[];
+  readonly registeredMembers: number;
+  readonly checkedInMembers: number;
+  readonly checkedInTeams: number;
+}
+
+function groupAttendanceByUniversity(
+  teams: readonly ExportAttendanceTeamRecord[]
+): AttendanceUniversityGroup[] {
+  const map = new Map<string, ExportAttendanceTeamRecord[]>();
+  for (const team of teams) {
+    const key = team.universityName.trim() || "Unspecified University";
+    const list = map.get(key) ?? [];
+    list.push(team);
+    map.set(key, list);
+  }
+
+  return Array.from(map.entries())
+    .map(([universityName, groupTeams]) => {
+      const sortedTeams = [...groupTeams].sort((a, b) =>
+        a.teamCode.localeCompare(b.teamCode)
+      );
+      let registeredMembers = 0;
+      let checkedInMembers = 0;
+      let checkedInTeams = 0;
+      for (const t of sortedTeams) {
+        registeredMembers += t.members.length;
+        const c = t.members.filter((m) => m.checkedIn).length;
+        checkedInMembers += c;
+        if (c > 0) checkedInTeams += 1;
+      }
+      return {
+        universityName,
+        teams: sortedTeams,
+        registeredMembers,
+        checkedInMembers,
+        checkedInTeams,
+      };
+    })
+    .sort((a, b) => {
+      if (b.checkedInMembers !== a.checkedInMembers)
+        return b.checkedInMembers - a.checkedInMembers;
+      if (b.registeredMembers !== a.registeredMembers)
+        return b.registeredMembers - a.registeredMembers;
+      return a.universityName.localeCompare(b.universityName);
+    });
+}
+
+function buildAttendanceOverviewSheet(
+  groups: readonly AttendanceUniversityGroup[],
+  dataset: ExportAttendanceDataset,
+  generatedAtIso: string
+): string {
+  const rows: string[] = [];
+  const mergeRefs: string[] = [];
+
+  const totalTeams = dataset.teams.length;
+  const totalCheckedInTeams = dataset.teams.filter((t) =>
+    t.members.some((m) => m.checkedIn)
+  ).length;
+  const totalMembers = dataset.teams.reduce(
+    (acc, t) => acc + t.members.length,
+    0
+  );
+  const totalCheckedIn = dataset.arrivals.length;
+  const totalPending = Math.max(0, totalMembers - totalCheckedIn);
+  const attendancePct = totalMembers > 0 ? totalCheckedIn / totalMembers : 0;
+  const universitiesPresent = groups.filter(
+    (g) => g.checkedInMembers > 0
+  ).length;
+
+  rows.push(
+    `<row r="1" ht="28" customHeight="1">` +
+      textCell(
+        "A1",
+        "InspiHER{Tech} V5.0 — Event Day Attendance & Catering Summary",
+        S.BANNER
+      ) +
+      emptyStyledCell("B1", S.BANNER_FILL) +
+      emptyStyledCell("C1", S.BANNER_FILL) +
+      emptyStyledCell("D1", S.BANNER_FILL) +
+      emptyStyledCell("E1", S.BANNER_FILL) +
+      emptyStyledCell("F1", S.BANNER_FILL) +
+      emptyStyledCell("G1", S.BANNER_FILL) +
+      `</row>`
+  );
+  mergeRefs.push("A1:G1");
+
+  rows.push(
+    `<row r="2" ht="18" customHeight="1">` +
+      textCell(
+        "A2",
+        `Generated: ${formatSlstTimestamp(generatedAtIso)} SLST (Asia/Colombo)`,
+        S.META_SUBTITLE
+      ) +
+      `</row>`
+  );
+  mergeRefs.push("A2:G2");
+
+  // KPI / Catering summary block
+  rows.push(
+    `<row r="4" ht="22" customHeight="1">` +
+      textCell("A4", "Catering & Live Headcount Summary", S.HEADER) +
+      emptyStyledCell("B4", S.HEADER) +
+      textCell("D4", "Venue / Rounds Status", S.HEADER) +
+      emptyStyledCell("E4", S.HEADER) +
+      `</row>`
+  );
+  mergeRefs.push("A4:B4", "D4:E4");
+
+  rows.push(
+    `<row r="5" ht="21" customHeight="1">` +
+      textCell("A5", "Confirmed Meals / Checked-In Attendees", S.KPI_LABEL) +
+      numCell("B5", totalCheckedIn, S.STATUS_CHECKED) +
+      textCell("D5", "Teams Present (1+ member)", S.KPI_LABEL) +
+      numCell("E5", totalCheckedInTeams, S.KPI_VALUE) +
+      `</row>`
+  );
+  rows.push(
+    `<row r="6" ht="21" customHeight="1">` +
+      textCell("A6", "Pending Check-In (Not Yet Arrived)", S.KPI_LABEL) +
+      numCell("B6", totalPending, S.STATUS_PENDING) +
+      textCell("D6", "Total Registered Teams", S.KPI_LABEL) +
+      numCell("E6", totalTeams, S.KPI_VALUE) +
+      `</row>`
+  );
+  rows.push(
+    `<row r="7" ht="21" customHeight="1">` +
+      textCell("A7", "Total Registered Attendees", S.KPI_LABEL) +
+      numCell("B7", totalMembers, S.KPI_VALUE) +
+      textCell("D7", "Universities Present / Registered", S.KPI_LABEL) +
+      textCell(
+        "E7",
+        `${universitiesPresent} / ${groups.length}`,
+        S.KPI_VALUE
+      ) +
+      `</row>`
+  );
+  rows.push(
+    `<row r="8" ht="21" customHeight="1">` +
+      textCell("A8", "Overall Attendance Rate", S.KPI_LABEL) +
+      formulaNumCell(
+        "B8",
+        "IF(B7>0,B5/B7,0)",
+        Number(attendancePct.toFixed(4)),
+        S.TOTAL_PCT
+      ) +
+      `</row>`
+  );
+
+  // University Attendance & Catering Breakdown Table
+  const tableHeaderRow = 10;
+  rows.push(
+    `<row r="${tableHeaderRow}" ht="26" customHeight="1">` +
+      textCell(`A${tableHeaderRow}`, "University", S.HEADER) +
+      textCell(`B${tableHeaderRow}`, "Registered Teams", S.HEADER) +
+      textCell(`C${tableHeaderRow}`, "Checked-In Teams", S.HEADER) +
+      textCell(`D${tableHeaderRow}`, "Registered Members", S.HEADER) +
+      textCell(`E${tableHeaderRow}`, "Checked-In Members", S.HEADER) +
+      textCell(`F${tableHeaderRow}`, "Pending", S.HEADER) +
+      textCell(`G${tableHeaderRow}`, "Attendance %", S.HEADER) +
+      `</row>`
+  );
+
+  let r = tableHeaderRow + 1;
+  const dataStart = r;
+  for (const group of groups) {
+    const pending = Math.max(
+      0,
+      group.registeredMembers - group.checkedInMembers
+    );
+    const pct =
+      group.registeredMembers > 0
+        ? group.checkedInMembers / group.registeredMembers
+        : 0;
+    rows.push(
+      `<row r="${r}" ht="20" customHeight="1">` +
+        textCell(`A${r}`, group.universityName, S.CELL_LEFT) +
+        numCell(`B${r}`, group.teams.length, S.CELL_CENTER) +
+        numCell(`C${r}`, group.checkedInTeams, S.CELL_CENTER) +
+        numCell(`D${r}`, group.registeredMembers, S.CELL_CENTER) +
+        numCell(
+          `E${r}`,
+          group.checkedInMembers,
+          group.checkedInMembers > 0 ? S.STATUS_CHECKED : S.CELL_CENTER
+        ) +
+        formulaNumCell(`F${r}`, `D${r}-E${r}`, pending, S.CELL_CENTER) +
+        formulaNumCell(
+          `G${r}`,
+          `IF(D${r}>0,E${r}/D${r},0)`,
+          Number(pct.toFixed(4)),
+          S.CELL_PCT
+        ) +
+        `</row>`
+    );
+    r += 1;
+  }
+
+  const totalRow = r;
+  const dataEnd = Math.max(totalRow - 1, dataStart);
+  const hasGroups = groups.length > 0;
+  rows.push(
+    `<row r="${totalRow}" ht="22" customHeight="1">` +
+      textCell(`A${totalRow}`, "TOTAL", S.TOTAL_LABEL) +
+      formulaNumCell(
+        `B${totalRow}`,
+        hasGroups ? `SUM(B${dataStart}:B${dataEnd})` : "0",
+        totalTeams,
+        S.TOTAL_CENTER
+      ) +
+      formulaNumCell(
+        `C${totalRow}`,
+        hasGroups ? `SUM(C${dataStart}:C${dataEnd})` : "0",
+        totalCheckedInTeams,
+        S.TOTAL_CENTER
+      ) +
+      formulaNumCell(
+        `D${totalRow}`,
+        hasGroups ? `SUM(D${dataStart}:D${dataEnd})` : "0",
+        totalMembers,
+        S.TOTAL_CENTER
+      ) +
+      formulaNumCell(
+        `E${totalRow}`,
+        hasGroups ? `SUM(E${dataStart}:E${dataEnd})` : "0",
+        totalCheckedIn,
+        S.TOTAL_CENTER
+      ) +
+      formulaNumCell(
+        `F${totalRow}`,
+        hasGroups ? `SUM(F${dataStart}:F${dataEnd})` : "0",
+        totalPending,
+        S.TOTAL_CENTER
+      ) +
+      formulaNumCell(
+        `G${totalRow}`,
+        `IF(D${totalRow}>0,E${totalRow}/D${totalRow},0)`,
+        Number(attendancePct.toFixed(4)),
+        S.TOTAL_PCT
+      ) +
+      `</row>`
+  );
+
+  return wrapWorksheetXml({
+    dimensionRef: `A1:G${totalRow}`,
+    colsXml:
+      `<col min="1" max="1" width="52" customWidth="1"/>` +
+      `<col min="2" max="7" width="17" customWidth="1"/>`,
+    rowsXml: rows.join(""),
+    mergeRefs,
+  });
+}
+
+function buildLiveCheckinOrderSheet(
+  dataset: ExportAttendanceDataset
+): { readonly xml: string; readonly lastRow: number } {
+  const rows: string[] = [];
+  rows.push(
+    `<row r="1" ht="24" customHeight="1">` +
+      textCell("A1", "Order", S.HEADER) +
+      textCell("B1", "Checked-In Time (SLST)", S.HEADER) +
+      textCell("C1", "Pass Code", S.HEADER) +
+      textCell("D1", "Reg No", S.HEADER) +
+      textCell("E1", "Team Name", S.HEADER) +
+      textCell("F1", "Member Name", S.HEADER) +
+      textCell("G1", "Role", S.HEADER) +
+      textCell("H1", "University", S.HEADER) +
+      textCell("I1", "University ID", S.HEADER) +
+      textCell("J1", "Mobile", S.HEADER) +
+      textCell("K1", "Checked In By", S.HEADER) +
+      textCell("L1", "Source", S.HEADER) +
+      `</row>`
+  );
+
+  let r = 2;
+  for (const a of dataset.arrivals) {
+    rows.push(
+      `<row r="${r}" ht="20" customHeight="1">` +
+        numCell(`A${r}`, a.order, S.CELL_CENTER) +
+        textCell(
+          `B${r}`,
+          formatSlstTimestamp(a.checkedInAtIso),
+          S.CELL_CENTER
+        ) +
+        textCell(`C${r}`, a.memberCode, S.CELL_CENTER) +
+        textCell(`D${r}`, a.teamCode, S.CELL_CENTER) +
+        textCell(`E${r}`, a.teamName, S.CELL_LEFT) +
+        textCell(`F${r}`, a.memberName, S.CELL_LEFT) +
+        textCell(`G${r}`, a.roleLabel, S.CELL_CENTER) +
+        textCell(`H${r}`, a.universityName, S.CELL_LEFT) +
+        textCell(`I${r}`, a.campusId, S.CELL_TEXT_CENTER) +
+        textCell(`J${r}`, a.whatsappNumber, S.CELL_TEXT_CENTER, {
+          allowPhonePlus: true,
+        }) +
+        textCell(`K${r}`, a.operatorDisplayName, S.CELL_LEFT) +
+        textCell(`L${r}`, a.source ?? "desk", S.CELL_CENTER) +
+        `</row>`
+    );
+    r += 1;
+  }
+
+  const lastRow = Math.max(r - 1, 1);
+  return {
+    lastRow,
+    xml: wrapWorksheetXml({
+      dimensionRef: `A1:L${lastRow}`,
+      freezeTopRow: true,
+      autoFilterRef: `A1:L${lastRow}`,
+      colsXml:
+        `<col min="1" max="1" width="8" customWidth="1"/>` +
+        `<col min="2" max="2" width="22" customWidth="1"/>` +
+        `<col min="3" max="4" width="16" customWidth="1"/>` +
+        `<col min="5" max="5" width="22" customWidth="1"/>` +
+        `<col min="6" max="6" width="28" customWidth="1"/>` +
+        `<col min="7" max="7" width="14" customWidth="1"/>` +
+        `<col min="8" max="8" width="36" customWidth="1"/>` +
+        `<col min="9" max="10" width="18" customWidth="1"/>` +
+        `<col min="11" max="11" width="20" customWidth="1"/>` +
+        `<col min="12" max="12" width="14" customWidth="1"/>`,
+      rowsXml: rows.join(""),
+    }),
+  };
+}
+
+function buildTeamAttendanceStatusSheet(
+  dataset: ExportAttendanceDataset
+): { readonly xml: string; readonly lastRow: number } {
+  const rows: string[] = [];
+  rows.push(
+    `<row r="1" ht="24" customHeight="1">` +
+      textCell("A1", "No", S.HEADER) +
+      textCell("B1", "Reg No", S.HEADER) +
+      textCell("C1", "Team Name", S.HEADER) +
+      textCell("D1", "University", S.HEADER) +
+      textCell("E1", "Team Size", S.HEADER) +
+      textCell("F1", "Checked In", S.HEADER) +
+      textCell("G1", "Pending", S.HEADER) +
+      textCell("H1", "Status", S.HEADER) +
+      textCell("I1", "First Arrival (SLST)", S.HEADER) +
+      textCell("J1", "Checked-In Members", S.HEADER) +
+      `</row>`
+  );
+
+  const sortedTeams = [...dataset.teams].sort((a, b) =>
+    a.teamCode.localeCompare(b.teamCode)
+  );
+  let r = 2;
+  sortedTeams.forEach((team, idx) => {
+    const checkedMembers = team.members.filter((m) => m.checkedIn);
+    const pending = Math.max(0, team.members.length - checkedMembers.length);
+    const statusLabel =
+      checkedMembers.length === 0
+        ? "Pending"
+        : checkedMembers.length === team.members.length
+          ? "Complete"
+          : "Partial";
+    const statusStyle =
+      checkedMembers.length === team.members.length
+        ? S.STATUS_CHECKED
+        : S.STATUS_PENDING;
+
+    const earliestIso =
+      checkedMembers
+        .map((m) => m.checkedInAtIso)
+        .filter((v): v is string => Boolean(v))
+        .sort()[0] ?? null;
+
+    rows.push(
+      `<row r="${r}" ht="21" customHeight="1">` +
+        numCell(`A${r}`, idx + 1, S.CELL_CENTER) +
+        textCell(`B${r}`, team.teamCode, S.CELL_CENTER) +
+        textCell(`C${r}`, team.teamName, S.CELL_LEFT) +
+        textCell(`D${r}`, team.universityName, S.CELL_LEFT) +
+        numCell(`E${r}`, team.members.length, S.CELL_CENTER) +
+        numCell(`F${r}`, checkedMembers.length, S.CELL_CENTER) +
+        formulaNumCell(`G${r}`, `E${r}-F${r}`, pending, S.CELL_CENTER) +
+        textCell(`H${r}`, statusLabel, statusStyle) +
+        textCell(
+          `I${r}`,
+          earliestIso ? formatSlstTimestamp(earliestIso) : "",
+          S.CELL_CENTER
+        ) +
+        textCell(
+          `J${r}`,
+          checkedMembers.map((m) => m.preferredName).join(", "),
+          S.CELL_LEFT_WRAP
+        ) +
+        `</row>`
+    );
+    r += 1;
+  });
+
+  const lastRow = Math.max(r - 1, 1);
+  return {
+    lastRow,
+    xml: wrapWorksheetXml({
+      dimensionRef: `A1:J${lastRow}`,
+      freezeTopRow: true,
+      autoFilterRef: `A1:J${lastRow}`,
+      colsXml:
+        `<col min="1" max="1" width="6" customWidth="1"/>` +
+        `<col min="2" max="2" width="15" customWidth="1"/>` +
+        `<col min="3" max="3" width="24" customWidth="1"/>` +
+        `<col min="4" max="4" width="38" customWidth="1"/>` +
+        `<col min="5" max="7" width="12" customWidth="1"/>` +
+        `<col min="8" max="8" width="13" customWidth="1"/>` +
+        `<col min="9" max="9" width="22" customWidth="1"/>` +
+        `<col min="10" max="10" width="46" customWidth="1"/>`,
+      rowsXml: rows.join(""),
+    }),
+  };
+}
+
+function buildUniversityAttendanceDetailsSheet(
+  groups: readonly AttendanceUniversityGroup[]
+): string {
+  const rows: string[] = [];
+  const mergeRefs: string[] = [];
+  let r = 1;
+
+  if (groups.length === 0) {
+    rows.push(
+      `<row r="1" ht="24" customHeight="1">` +
+        textCell("A1", "No", S.HEADER) +
+        textCell("B1", "Reg No", S.HEADER) +
+        textCell("C1", "Team Name", S.HEADER) +
+        textCell("D1", "Member Name", S.HEADER) +
+        textCell("E1", "Role", S.HEADER) +
+        textCell("F1", "Status", S.HEADER) +
+        textCell("G1", "Checked-In Time (SLST)", S.HEADER) +
+        textCell("H1", "Mobile", S.HEADER) +
+        textCell("I1", "University ID", S.HEADER) +
+        `</row>`
+    );
+  } else {
+    groups.forEach((group, groupIdx) => {
+      if (groupIdx > 0) r += 2;
+
+      rows.push(
+        `<row r="${r}" ht="26" customHeight="1">` +
+          textCell(`A${r}`, group.universityName, S.BANNER) +
+          emptyStyledCell(`B${r}`, S.BANNER_FILL) +
+          emptyStyledCell(`C${r}`, S.BANNER_FILL) +
+          emptyStyledCell(`D${r}`, S.BANNER_FILL) +
+          emptyStyledCell(`E${r}`, S.BANNER_FILL) +
+          emptyStyledCell(`F${r}`, S.BANNER_FILL) +
+          emptyStyledCell(`G${r}`, S.BANNER_FILL) +
+          emptyStyledCell(`H${r}`, S.BANNER_FILL) +
+          emptyStyledCell(`I${r}`, S.BANNER_FILL) +
+          `</row>`
+      );
+      mergeRefs.push(`A${r}:I${r}`);
+      r += 1;
+
+      rows.push(
+        `<row r="${r}" ht="22" customHeight="1">` +
+          textCell(`A${r}`, "No", S.HEADER) +
+          textCell(`B${r}`, "Reg No", S.HEADER) +
+          textCell(`C${r}`, "Team Name", S.HEADER) +
+          textCell(`D${r}`, "Member Name", S.HEADER) +
+          textCell(`E${r}`, "Role", S.HEADER) +
+          textCell(`F${r}`, "Status", S.HEADER) +
+          textCell(`G${r}`, "Checked-In Time (SLST)", S.HEADER) +
+          textCell(`H${r}`, "Mobile", S.HEADER) +
+          textCell(`I${r}`, "University ID", S.HEADER) +
+          `</row>`
+      );
+      r += 1;
+
+      const dataStart = r;
+      let seq = 1;
+      for (const team of group.teams) {
+        for (const m of team.members) {
+          rows.push(
+            `<row r="${r}" ht="20" customHeight="1">` +
+              numCell(`A${r}`, seq, S.CELL_CENTER) +
+              textCell(`B${r}`, team.teamCode, S.CELL_CENTER) +
+              textCell(`C${r}`, team.teamName, S.CELL_LEFT) +
+              textCell(`D${r}`, m.preferredName, S.CELL_LEFT) +
+              textCell(`E${r}`, m.roleLabel, S.CELL_CENTER) +
+              textCell(
+                `F${r}`,
+                m.checkedIn ? "Checked In" : "Pending",
+                m.checkedIn ? S.STATUS_CHECKED : S.STATUS_PENDING
+              ) +
+              textCell(
+                `G${r}`,
+                m.checkedIn ? formatSlstTimestamp(m.checkedInAtIso) : "",
+                S.CELL_CENTER
+              ) +
+              textCell(`H${r}`, m.whatsappNumber, S.CELL_TEXT_CENTER, {
+                allowPhonePlus: true,
+              }) +
+              textCell(`I${r}`, m.campusId, S.CELL_TEXT_CENTER) +
+              `</row>`
+          );
+          seq += 1;
+          r += 1;
+        }
+      }
+      const dataEnd = Math.max(r - 1, dataStart);
+      rows.push(
+        `<row r="${r}" ht="21" customHeight="1">` +
+          emptyStyledCell(`A${r}`, S.TOTAL_LABEL) +
+          emptyStyledCell(`B${r}`, S.TOTAL_LABEL) +
+          textCell(`C${r}`, "Total", S.TOTAL_LABEL) +
+          formulaStrCell(
+            `D${r}`,
+            `COUNTA(D${dataStart}:D${dataEnd})&" members"`,
+            `${group.registeredMembers} members`,
+            S.TOTAL_LABEL
+          ) +
+          emptyStyledCell(`E${r}`, S.TOTAL_LABEL) +
+          formulaStrCell(
+            `F${r}`,
+            `COUNTIF(F${dataStart}:F${dataEnd},"Checked In")&" in"`,
+            `${group.checkedInMembers} in`,
+            S.TOTAL_CENTER
+          ) +
+          emptyStyledCell(`G${r}`, S.TOTAL_LABEL) +
+          emptyStyledCell(`H${r}`, S.TOTAL_LABEL) +
+          emptyStyledCell(`I${r}`, S.TOTAL_LABEL) +
+          `</row>`
+      );
+      r += 1;
+    });
+  }
+
+  const lastRow = Math.max(r - 1, 1);
+  return wrapWorksheetXml({
+    dimensionRef: `A1:I${lastRow}`,
+    colsXml:
+      `<col min="1" max="1" width="6" customWidth="1"/>` +
+      `<col min="2" max="2" width="15" customWidth="1"/>` +
+      `<col min="3" max="3" width="24" customWidth="1"/>` +
+      `<col min="4" max="4" width="32" customWidth="1"/>` +
+      `<col min="5" max="6" width="14" customWidth="1"/>` +
+      `<col min="7" max="7" width="22" customWidth="1"/>` +
+      `<col min="8" max="9" width="18" customWidth="1"/>`,
+    rowsXml: rows.join(""),
+    mergeRefs,
+  });
+}
+
 export class XlsxWorkbookBuilder {
   public static buildRegistrationSummary(
     teams: readonly ExportTeamRecord[],
@@ -740,6 +1328,100 @@ export class XlsxWorkbookBuilder {
       { name: "xl/worksheets/sheet2.xml", data: Buffer.from(teamsSheet.xml, "utf8") },
       { name: "xl/worksheets/sheet3.xml", data: Buffer.from(uniTablesXml, "utf8") },
       { name: "xl/worksheets/sheet4.xml", data: Buffer.from(uniMembersXml, "utf8") },
+      { name: "docProps/core.xml", data: Buffer.from(coreXml, "utf8") },
+      { name: "docProps/app.xml", data: Buffer.from(appXml, "utf8") },
+    ]);
+  }
+
+  public static buildAttendanceSummary(
+    dataset: ExportAttendanceDataset,
+    generatedAtIso: string = new Date().toISOString()
+  ): Buffer {
+    const groups = groupAttendanceByUniversity(dataset.teams);
+    const overviewXml = buildAttendanceOverviewSheet(
+      groups,
+      dataset,
+      generatedAtIso
+    );
+    const arrivalsSheet = buildLiveCheckinOrderSheet(dataset);
+    const teamsSheet = buildTeamAttendanceStatusSheet(dataset);
+    const uniDetailsXml = buildUniversityAttendanceDetailsSheet(groups);
+
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+  <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
+</Types>`;
+
+    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
+</Relationships>`;
+
+    const arrivalsFilter = `'Live Check-In Order'!$A$1:$${colLetter(12)}$${arrivalsSheet.lastRow}`;
+    const teamsFilter = `'Team Attendance Status'!$A$1:$${colLetter(10)}$${teamsSheet.lastRow}`;
+
+    const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <workbookPr/>
+  <bookViews>
+    <workbookView activeTab="0"/>
+  </bookViews>
+  <sheets>
+    <sheet name="Catering &amp; Overview" sheetId="1" r:id="rId1"/>
+    <sheet name="Live Check-In Order" sheetId="2" r:id="rId2"/>
+    <sheet name="Team Attendance Status" sheetId="3" r:id="rId3"/>
+    <sheet name="University Attendance Details" sheetId="4" r:id="rId4"/>
+  </sheets>
+  <definedNames>
+    <definedName name="_xlnm._FilterDatabase" localSheetId="1" hidden="1">${arrivalsFilter}</definedName>
+    <definedName name="_xlnm._FilterDatabase" localSheetId="2" hidden="1">${teamsFilter}</definedName>
+  </definedNames>
+  <calcPr fullCalcOnLoad="1"/>
+</workbook>`;
+
+    const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
+  <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>
+  <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+    const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <dc:title>InspiHER{Tech} V5.0 - Attendance &amp; Catering Summary</dc:title>
+  <dc:creator>InspiHER{Tech} V5.0 Platform</dc:creator>
+  <dcterms:created xsi:type="dcterms:W3CDTF">${escapeXml(generatedAtIso)}</dcterms:created>
+  <dcterms:modified xsi:type="dcterms:W3CDTF">${escapeXml(generatedAtIso)}</dcterms:modified>
+</cp:coreProperties>`;
+
+    const appXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
+  <Application>InspiHER{Tech} V5.0 Export Engine</Application>
+</Properties>`;
+
+    return buildZipBuffer([
+      { name: "[Content_Types].xml", data: Buffer.from(contentTypesXml, "utf8") },
+      { name: "_rels/.rels", data: Buffer.from(rootRelsXml, "utf8") },
+      { name: "xl/workbook.xml", data: Buffer.from(workbookXml, "utf8") },
+      { name: "xl/_rels/workbook.xml.rels", data: Buffer.from(workbookRelsXml, "utf8") },
+      { name: "xl/styles.xml", data: Buffer.from(STYLES_XML, "utf8") },
+      { name: "xl/worksheets/sheet1.xml", data: Buffer.from(overviewXml, "utf8") },
+      { name: "xl/worksheets/sheet2.xml", data: Buffer.from(arrivalsSheet.xml, "utf8") },
+      { name: "xl/worksheets/sheet3.xml", data: Buffer.from(teamsSheet.xml, "utf8") },
+      { name: "xl/worksheets/sheet4.xml", data: Buffer.from(uniDetailsXml, "utf8") },
       { name: "docProps/core.xml", data: Buffer.from(coreXml, "utf8") },
       { name: "docProps/app.xml", data: Buffer.from(appXml, "utf8") },
     ]);

@@ -21,6 +21,19 @@ export type OperatorRole =
   | "export_admin"
   | "restricted";
 
+export type ReportId = "registration_summary" | "attendance_summary";
+
+export interface ReportCatalogItem {
+  readonly id: ReportId;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly badge: string;
+  readonly category: "registration" | "attendance";
+  readonly endpoint: string;
+  readonly filename: string;
+  readonly sheets: readonly string[];
+}
+
 export interface OperatorPermissions {
   readonly canViewDesk: boolean;
   readonly canVerifyQr: boolean;
@@ -29,6 +42,8 @@ export interface OperatorPermissions {
   readonly canViewAllActivity: boolean;
   readonly canViewOwnActivity: boolean;
   readonly canExportRegistrations: boolean;
+  readonly canExportAttendance: boolean;
+  readonly canViewReports: boolean;
   readonly canResendPass: boolean;
 }
 
@@ -45,6 +60,42 @@ export interface ExportSummary {
   readonly totalCheckedIn: number;
   readonly generatedAtIso: string;
   readonly universities: readonly ExportUniversitySummaryItem[];
+}
+
+export interface AttendanceUniversitySummaryItem {
+  readonly universityName: string;
+  readonly registeredTeams: number;
+  readonly checkedInTeams: number;
+  readonly registeredMembers: number;
+  readonly checkedInMembers: number;
+  readonly pendingMembers: number;
+  readonly attendanceRatePct: number;
+}
+
+export interface AttendanceArrivalPreviewItem {
+  readonly order: number;
+  readonly memberCode: string;
+  readonly memberName: string;
+  readonly roleLabel: string;
+  readonly teamCode: string;
+  readonly teamName: string;
+  readonly universityName: string;
+  readonly checkedInAtIso: string;
+  readonly operatorDisplayName: string;
+}
+
+export interface AttendanceReportSummary {
+  readonly totalTeams: number;
+  readonly checkedInTeams: number;
+  readonly totalMembers: number;
+  readonly checkedInMembers: number;
+  readonly pendingMembers: number;
+  readonly attendanceRatePct: number;
+  readonly universityCount: number;
+  readonly universitiesPresent: number;
+  readonly generatedAtIso: string;
+  readonly universities: readonly AttendanceUniversitySummaryItem[];
+  readonly recentArrivals: readonly AttendanceArrivalPreviewItem[];
 }
 
 export interface CheckinOperatorSession {
@@ -94,6 +145,7 @@ export interface CheckinLookupMember {
   readonly role: RegistrationMemberRole;
   readonly roleLabel: string;
   readonly preferredName: string;
+  readonly personalEmail?: string;
   readonly campusId: string;
   readonly checkedIn: boolean;
   readonly checkedInAtIso: string | null;
@@ -146,5 +198,8 @@ export interface CheckinOverviewResponse {
   readonly myActivity?: readonly OperatorActivityItem[];
   readonly lookupTeam?: CheckinLookupTeam | null;
   readonly lookupMatches?: readonly CheckinLookupTeam[];
+  readonly directoryTruncated?: boolean;
+  readonly exportSummary?: ExportSummary;
+  readonly attendanceSummary?: AttendanceReportSummary;
 }
 

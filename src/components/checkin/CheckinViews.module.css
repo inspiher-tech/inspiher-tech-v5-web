@@ -239,6 +239,116 @@
   color: #8ce9b5;
 }
 
+.roleChipCenter {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 99px;
+  border: 1px solid rgba(114, 232, 166, 0.45);
+  background: rgba(24, 90, 58, 0.32);
+  color: #9ff5c4;
+  font: 700 0.65rem / 1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tabLabelShort {
+  display: none;
+}
+
+/* Portal-rendered high-z-index account popover (zero clipping/overlap) */
+.popoverPortalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  background: rgba(6, 2, 14, 0.36);
+  animation: popoverFade 0.14s ease-out both;
+}
+
+.popoverPortalCard {
+  position: fixed;
+  width: min(264px, calc(100vw - 24px));
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(216, 180, 254, 0.28);
+  background: linear-gradient(165deg, rgba(35, 13, 62, 0.94), rgba(14, 5, 26, 0.97) 75%);
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(240, 66, 255, 0.08);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  display: grid;
+  gap: 10px;
+  transform-origin: top right;
+  animation: popoverIn 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes popoverFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popoverPortalBackdrop,
+  .popoverPortalCard {
+    animation: none;
+  }
+}
+
+.profileHeadRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.popoverAvatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(216, 180, 254, 0.36);
+  background: rgba(114, 38, 255, 0.36);
+  color: #fff;
+  font: 700 0.78rem / 1 var(--mono);
+}
+
+.profileMeta {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.profileHandle {
+  font: 400 0.74rem / 1.2 var(--mono);
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+
+.profileRoleLine {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(216, 180, 254, 0.14);
+  background: rgba(12, 4, 24, 0.62);
+  font: 600 0.7rem / 1.2 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--lilac);
+}
+
 .headerExportBtn {
   display: inline-flex;
   align-items: center;
@@ -767,6 +877,13 @@
   color: #fff;
 }
 
+.matchedDetailLine {
+  font: 400 0.74rem / 1.3 var(--mono);
+  color: #cbb6e6;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .matchMark {
   padding: 0 2px;
   border-radius: 3px;
@@ -1132,7 +1249,7 @@
   color: var(--lilac);
 }
 
-/* ───────── Direct Export Portal (`export_admin`) ───────── */
+/* ───────── Dedicated Reports Tab & Portal ───────── */
 .exportCenter {
   flex: 1 1 auto;
   min-height: 0;
@@ -1141,91 +1258,254 @@
   padding: 12px 0;
 }
 
-.exportCard {
+.restrictedCard {
   width: 100%;
-  max-width: 900px;
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: clamp(20px, 3vw, 30px);
+  max-width: 480px;
+  display: grid;
+  gap: 12px;
+  padding: 28px;
   border-radius: 22px;
   border: 1px solid rgba(216, 180, 254, 0.22);
   background: linear-gradient(160deg, rgba(36, 14, 64, 0.88), rgba(14, 5, 26, 0.96) 74%);
   box-shadow: 0 26px 80px -24px rgba(0, 0, 0, 0.85);
-  overflow: hidden;
 }
 
-.exportCardHead {
+.reportsSection {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reportsToolbar {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(216, 180, 254, 0.16);
+  background: rgba(24, 9, 42, 0.72);
 }
 
-.exportTitle {
-  margin-top: 6px;
-  font: 700 clamp(1.4rem, 1.1rem + 1.2vw, 2rem) / 1.15 var(--body);
+.reportsToolbarText {
+  display: grid;
+  gap: 4px;
+}
+
+.reportsHeading {
+  font: 700 clamp(1.18rem, 0.95rem + 0.9vw, 1.55rem) / 1.15 var(--body);
   color: #fff;
 }
 
-.exportDownloadBtn {
-  min-height: 46px;
-  padding: 0 22px;
+.reportsToolbarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.reportFilterPills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 99px;
+  border: 1px solid rgba(216, 180, 254, 0.16);
+  background: rgba(12, 4, 24, 0.72);
+}
+
+.filterPillBtn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--mute);
+  font: 600 0.76rem / 1 var(--body);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.filterPillBtn[data-active="true"] {
+  background: linear-gradient(135deg, rgba(114, 38, 255, 0.9), rgba(190, 56, 255, 0.82));
+  color: #fff;
+}
+
+.reportsGrid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  overflow-y: auto;
+  align-content: start;
+}
+
+@media (min-width: 1024px) {
+  .reportsGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    overflow: hidden;
+    align-content: stretch;
+  }
+
+  .reportsGrid[data-single="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 920px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+.reportCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(216, 180, 254, 0.2);
+  background: linear-gradient(160deg, rgba(36, 14, 64, 0.86), rgba(14, 5, 26, 0.95) 74%);
+  overflow: hidden;
+}
+
+.reportCardTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reportCardTop > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.reportBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font: 700 0.62rem / 1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid rgba(182, 109, 255, 0.4);
+  background: rgba(114, 38, 255, 0.2);
+  color: #e4ccff;
+}
+
+.reportBadge[data-category="attendance"] {
+  border-color: rgba(114, 232, 166, 0.42);
+  background: rgba(24, 90, 58, 0.34);
+  color: #9ff5c4;
+}
+
+.reportTitle {
+  margin-top: 6px;
+  font: 700 1.16rem / 1.2 var(--body);
+  color: #fff;
+}
+
+.reportSub {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--mute);
+}
+
+.reportDownloadBtn {
+  flex: none;
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 0.84rem;
   white-space: nowrap;
   text-decoration: none;
 }
 
-.exportStatsGrid {
+.sheetChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sheetChip {
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(216, 180, 254, 0.14);
+  background: rgba(12, 4, 24, 0.58);
+  font: 500 0.68rem / 1.2 var(--mono);
+  color: #cbb6e6;
+}
+
+.reportStatsGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .exportStatTile {
   display: grid;
-  gap: 4px;
-  padding: 12px 14px;
-  border-radius: 14px;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 12px;
   border: 1px solid rgba(216, 180, 254, 0.16);
   background: rgba(12, 4, 24, 0.72);
 }
 
 .exportStatLabel {
-  font: 700 0.66rem / 1 var(--mono);
-  letter-spacing: 0.1em;
+  font: 700 0.62rem / 1 var(--mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--mute);
 }
 
-.exportStatVal {
-  font: 700 1.45rem / 1.1 var(--mono);
+.exportStatVal,
+.exportStatValOk,
+.exportStatValWarn {
+  font: 700 1.25rem / 1.1 var(--mono);
   color: #fff;
+}
+
+.exportStatValOk {
+  color: #8ce9b5;
+}
+
+.exportStatValWarn {
+  color: #ffd37a;
 }
 
 .exportTableWrap {
   flex: 1 1 auto;
-  min-height: 0;
-  max-height: 360px;
+  min-height: 110px;
+  max-height: 280px;
   overflow-y: auto;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid rgba(216, 180, 254, 0.16);
   background: rgba(12, 4, 24, 0.66);
+}
+
+@media (min-width: 1024px) {
+  .exportTableWrap {
+    max-height: none;
+  }
 }
 
 .exportTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.86rem;
+  font-size: 0.82rem;
 }
 
 .exportTable th {
   position: sticky;
   top: 0;
-  padding: 10px 14px;
+  padding: 9px 12px;
   text-align: left;
-  font: 700 0.68rem / 1 var(--mono);
+  font: 700 0.66rem / 1 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--lilac);
@@ -1233,22 +1513,27 @@
   border-bottom: 1px solid rgba(216, 180, 254, 0.18);
 }
 
-.exportTable th:nth-child(2),
-.exportTable th:nth-child(3) {
+.exportTable th:not(:first-child) {
   text-align: right;
-  width: 96px;
+  width: 72px;
 }
 
 .exportTable td {
-  padding: 10px 14px;
+  padding: 9px 12px;
   color: var(--soft);
   border-bottom: 1px solid rgba(216, 180, 254, 0.08);
 }
 
-.exportNum {
+.exportNum,
+.exportNumOk {
   text-align: right;
   font-family: var(--mono);
   color: #d8b4fe;
+}
+
+.exportNumOk {
+  color: #8ce9b5;
+  font-weight: 700;
 }
 
 .exportEmpty {
@@ -1258,12 +1543,28 @@
 }
 
 @media (max-width: 640px) {
-  .exportStatsGrid {
+  .reportStatsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .headerExportBtn {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .tabLabelFull {
+    display: none;
+  }
+
+  .tabLabelShort {
+    display: inline;
+  }
+
+  .inlineTabBtn {
+    padding: 0 8px;
+    font-size: 0.75rem;
+    gap: 4px;
   }
 }
 
@@ -1274,11 +1575,6 @@
 
   .brandShort {
     display: inline;
-  }
-
-  .inlineTabBtn {
-    padding: 0 9px;
-    font-size: 0.78rem;
   }
 
   .roleChip {

@@ -7,8 +7,14 @@ import {
   resolveOperatorRole,
 } from "@/server/auth/OperatorRoles";
 import { checkinGateway } from "@/server/checkin/CheckinGateway";
+import { getAuthorizedReports } from "@/server/export/ReportRegistry";
 import { RegistrationRepository } from "@/server/registration/repositories/RegistrationRepository";
-import type { ExportSummary, OperatorActivityItem } from "@/types/checkin";
+import type {
+  AttendanceReportSummary,
+  CheckinLookupTeam,
+  ExportSummary,
+  OperatorActivityItem,
+} from "@/types/checkin";
 
 export const metadata: Metadata = {
   title: "Check-in Desk",
@@ -40,12 +46,16 @@ export default async function CheckinPage({ searchParams }: CheckinPageProps) {
   const role = resolveOperatorRole(session.sub, session.role);
   const roleLabel = getOperatorRoleLabel(role);
   const permissions = getOperatorPermissions(role);
+  const authorizedReports = getAuthorizedReports(permissions);
 
   const repository = new RegistrationRepository();
   const dbConfigured = repository.isConfigured();
 
   let initialMyActivity: OperatorActivityItem[] = [];
   let initialExportSummary: ExportSummary | null = null;
+  let initialAttendanceSummary: AttendanceReportSummary | null = null;
+  let initialLookupDirectory: CheckinLookupTeam[] = [];
+  let initialDirectoryTruncated = false;
 
   if (dbConfigured) {
     const tasks: Promise<void>[] = [];
@@ -74,6 +84,21 @@ export default async function CheckinPage({ searchParams }: CheckinPageProps) {
       );
     }
 
+    if (permissions.canLookup) {
+      tasks.push(
+        repository
+          .getLookupDirectory(500)
+          .then((dir) => {
+            initialLookupDirectory = dir.teams;
+            initialDirectoryTruncated = dir.truncated;
+          })
+          .catch(() => {
+            initialLookupDirectory = [];
+            initialDirectoryTruncated = true;
+          })
+      );
+    }
+
     if (permissions.canExportRegistrations) {
       tasks.push(
         repository
@@ -83,6 +108,19 @@ export default async function CheckinPage({ searchParams }: CheckinPageProps) {
           })
           .catch(() => {
             initialExportSummary = null;
+          })
+      );
+    }
+
+    if (permissions.canExportAttendance) {
+      tasks.push(
+        repository
+          .getAttendanceReportSummary()
+          .then((summary) => {
+            initialAttendanceSummary = summary;
+          })
+          .catch(() => {
+            initialAttendanceSummary = null;
           })
       );
     }
@@ -99,9 +137,13 @@ export default async function CheckinPage({ searchParams }: CheckinPageProps) {
         roleLabel,
       }}
       permissions={permissions}
+      authorizedReports={authorizedReports}
       initialToken={permissions.canVerifyQr ? (rawToken ?? null) : null}
       initialMyActivity={initialMyActivity}
+      initialLookupDirectory={initialLookupDirectory}
+      initialDirectoryTruncated={initialDirectoryTruncated}
       initialExportSummary={initialExportSummary}
+      initialAttendanceSummary={initialAttendanceSummary}
       dbConfigured={dbConfigured}
     />
   );
