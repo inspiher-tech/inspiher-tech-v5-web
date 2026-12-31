@@ -13,6 +13,7 @@ import {
 } from "@/server/registration/errors";
 import { RateLimiter } from "@/server/registration/RateLimiter";
 import { RegistrationRepository } from "@/server/registration/repositories/RegistrationRepository";
+import { assertTrustedOrigin } from "@/server/security/requestGuards";
 import type {
   BatchCheckinMemberResult,
   CheckinApiResponse,
@@ -47,6 +48,7 @@ const CheckinPostSchema = z.union([
   z.object({
     input: z.string().trim().min(1, "Pass token or code is required.").max(1024),
     source: CheckinSourceEnum.optional(),
+    mode: z.enum(["verify", "commit"]).optional(),
   }),
   z.object({
     memberCodes: z
@@ -61,9 +63,9 @@ const LookupQuerySchema = z
   .string()
   .trim()
   .min(1, "Enter a team number, pass code, name, or email.")
-  .max(120, "Search query is too long.")
+  .max(80, "Search query is too long.")
   .refine((val) => /^\d{1,6}$/.test(val) || val.length >= 2, {
-    message: "Enter a team number (e.g. 0005) or at least 2 characters.",
+    message: "Enter a team number (e.g. 0006) or at least 2 characters.",
   });
 
 export class CheckinGateway {
@@ -74,6 +76,7 @@ export class CheckinGateway {
   private readonly loginIpLimiter: RateLimiter;
   private readonly loginUserLimiter: RateLimiter;
   private readonly checkinSessionLimiter: RateLimiter;
+  private readonly lookupSessionLimiter: RateLimiter;
 
   public constructor() {
     this.authService = new OperatorAuthService();
@@ -90,6 +93,10 @@ export class CheckinGateway {
     });
     this.checkinSessionLimiter = new RateLimiter({
       maxRequests: 60,
+      windowMs: 60 * 1000,
+    });
+    this.lookupSessionLimiter = new RateLimiter({
+      maxRequests: 180,
       windowMs: 60 * 1000,
     });
   }
@@ -171,6 +178,7 @@ export class CheckinGateway {
 
   public async handleLogoutPost(request: NextRequest): Promise<Response> {
     try {
+      assertTrustedOrigin(request);
       const cookieName = ServerEnvConfig.getSessionCookieName();
       if (cookieName) {
         const cookieStore = await cookies();
@@ -191,7 +199,7 @@ export class CheckinGateway {
   public async handleCheckinGet(request: NextRequest): Promise<Response> {
     try {
       const session = await this.requireAuthenticatedSession();
-      this.enforceSessionScanLimit(session);
+      this.enforceSessionLookupLimit(session);
 
       if (!this.repository.isConfigured()) {
         throw new ConfigurationError(
@@ -200,6 +208,7 @@ export class CheckinGateway {
       }
 
       const rawQuery = request.nextUrl.searchParams.get("q");
+      const mode = request.nextUrl.searchParams.get("mode");
       let lookupTeam = null;
       let lookupMatches: Awaited<ReturnType<RegistrationRepository["lookupTeamsByQuery"]>> = [];
       if (rawQuery !== null && rawQuery.trim() !== "") {
@@ -210,7 +219,7 @@ export class CheckinGateway {
               ok: false,
               code: "VALIDATION_ERROR",
               message:
-                "Enter a pass code (INSPT-0001#1), team code (INSPT-0001), name, or email.",
+                "Enter a team number (0006), pass code, name, or email.",
             },
             400
           );
@@ -219,6 +228,15 @@ export class CheckinGateway {
           validatedQuery.data
         );
         lookupTeam = lookupMatches[0] ?? null;
+      }
+
+      if (mode === "suggest") {
+        const suggestBody: CheckinOverviewResponse = {
+          ok: true,
+          lookupTeam,
+          lookupMatches,
+        };
+        return this.jsonWithNoStore(suggestBody, 200);
       }
 
       const [overview, myActivity] = await Promise.all([
@@ -240,6 +258,7 @@ export class CheckinGateway {
 
   public async handleCheckinPost(request: NextRequest): Promise<Response> {
     try {
+      assertTrustedOrigin(request);
       const session = await this.requireAuthenticatedSession();
       this.enforceSessionScanLimit(session);
       this.assertJsonRequest(request, MAX_CHECKIN_BODY_BYTES);
@@ -439,6 +458,45 @@ export class CheckinGateway {
         );
       }
 
+      // Verify-before-commit mode for individual QR scans (no silent auto-attend)
+      if (parsedBody.data.mode === "verify") {
+        const verifiedMember = await this.repository.lookupMemberByCode(
+          verifiedTarget.memberCode
+        );
+        if (!verifiedMember) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              status: "NOT_FOUND",
+              message: `No registered attendee found for pass ${verifiedTarget.memberCode}.`,
+            } satisfies CheckinApiResponse,
+            404
+          );
+        }
+
+        if (verifiedMember.checkedIn) {
+          return this.jsonWithNoStore(
+            {
+              ok: true,
+              status: "ALREADY_CHECKED_IN",
+              message: `${verifiedMember.attendee.preferredName} (${verifiedMember.attendee.memberCode}) is already checked in.`,
+              attendee: verifiedMember.attendee,
+            } satisfies CheckinApiResponse,
+            200
+          );
+        }
+
+        return this.jsonWithNoStore(
+          {
+            ok: true,
+            status: "VERIFIED_MEMBER",
+            message: `Verified ${verifiedMember.attendee.preferredName}. Tap Confirm Check-In to mark attendance.`,
+            attendee: verifiedMember.attendee,
+          } satisfies CheckinApiResponse,
+          200
+        );
+      }
+
       const dbResult = await this.repository.performMemberCheckin({
         memberCode: verifiedTarget.memberCode,
         operatorUsername: session.sub,
@@ -507,6 +565,15 @@ export class CheckinGateway {
   private enforceSessionScanLimit(session: CheckinOperatorSession): void {
     const check = this.checkinSessionLimiter.checkAndRecord(
       `scan-session:${session.jti}`
+    );
+    if (!check.allowed) {
+      throw new RateLimitError(check.retryAfterSeconds);
+    }
+  }
+
+  private enforceSessionLookupLimit(session: CheckinOperatorSession): void {
+    const check = this.lookupSessionLimiter.checkAndRecord(
+      `lookup-session:${session.jti}`
     );
     if (!check.allowed) {
       throw new RateLimitError(check.retryAfterSeconds);

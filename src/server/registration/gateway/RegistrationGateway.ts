@@ -164,7 +164,6 @@ export class RegistrationGateway {
       // Allocate INSPT-XXXX strictly inside create_team_registration_tx so concurrent
       // requests never burn sequence numbers outside the transaction boundary.
       const persisted = await this.repository.createRegistrationAtomic({
-        preferredTeamCode: "",
         input: normalized,
       });
 

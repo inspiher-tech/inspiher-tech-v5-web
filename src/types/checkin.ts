@@ -8,6 +8,7 @@ export type CheckinSource =
   | "manual_button";
 
 export type CheckinOutcomeStatus =
+  | "VERIFIED_MEMBER"
   | "CHECKED_IN_NOW"
   | "ALREADY_CHECKED_IN"
   | "TEAM_ROSTER"
@@ -106,9 +107,9 @@ export interface CheckinApiResponse {
 
 export interface CheckinOverviewResponse {
   readonly ok: true;
-  readonly stats: CheckinStats;
-  readonly recentScans: readonly RecentScanItem[];
-  readonly myActivity: readonly OperatorActivityItem[];
+  readonly stats?: CheckinStats;
+  readonly recentScans?: readonly RecentScanItem[];
+  readonly myActivity?: readonly OperatorActivityItem[];
   readonly lookupTeam?: CheckinLookupTeam | null;
   readonly lookupMatches?: readonly CheckinLookupTeam[];
 }
