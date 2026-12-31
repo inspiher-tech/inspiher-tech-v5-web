@@ -6,6 +6,11 @@ import type { SiteConfig } from "@/types/site";
 export const REGISTRATION_OPEN_AT = "2026-12-31T20:00:00+05:30";
 export const REGISTRATION_OPEN_AT_MS = Date.parse(REGISTRATION_OPEN_AT);
 
+export const REGISTRATION_CLOSE_AT = "2027-01-07T23:59:59+05:30";
+export const REGISTRATION_CLOSE_AT_MS = Date.parse(REGISTRATION_CLOSE_AT);
+
+export type RegistrationWindowState = "upcoming" | "open" | "closed";
+
 /**
  * Emergency manual kill-switch. Keep `true` for normal scheduled auto-open at
  * `REGISTRATION_OPEN_AT`; set to `false` only to force-lock registrations manually.
@@ -17,13 +22,32 @@ export const REGISTRATION_LOCKED_CTA_LABEL = "Opens 31 Dec · 8:00 PM SLST";
 export const REGISTRATION_LOCKED_MESSAGE =
   "Registrations open on 31 Dec 2026 at 8:00 PM SLST (UTC+05:30).";
 
+export const REGISTRATION_CLOSED_NAV_LABEL = "Closed";
+export const REGISTRATION_CLOSED_CTA_LABEL = "Registrations Closed";
+export const REGISTRATION_CLOSED_MESSAGE =
+  "Registrations closed on 7 Jan 2027 at 11:59 PM SLST (UTC+05:30).";
+
+export function getRegistrationWindowStateAt(
+  nowMs: number
+): RegistrationWindowState {
+  if (
+    !Number.isFinite(nowMs) ||
+    !Number.isFinite(REGISTRATION_OPEN_AT_MS) ||
+    !Number.isFinite(REGISTRATION_CLOSE_AT_MS)
+  ) {
+    return "upcoming";
+  }
+  if (nowMs > REGISTRATION_CLOSE_AT_MS) {
+    return "closed";
+  }
+  if (!REGISTRATION_OPEN || nowMs < REGISTRATION_OPEN_AT_MS) {
+    return "upcoming";
+  }
+  return "open";
+}
+
 export function isRegistrationOpenAt(nowMs: number): boolean {
-  return (
-    REGISTRATION_OPEN &&
-    Number.isFinite(nowMs) &&
-    Number.isFinite(REGISTRATION_OPEN_AT_MS) &&
-    nowMs >= REGISTRATION_OPEN_AT_MS
-  );
+  return getRegistrationWindowStateAt(nowMs) === "open";
 }
 
 export const SITE_CONFIG: SiteConfig = {

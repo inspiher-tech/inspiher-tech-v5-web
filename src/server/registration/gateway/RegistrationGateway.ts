@@ -1,13 +1,20 @@
 import type { NextRequest } from "next/server";
 import {
+  REGISTRATION_CLOSED_MESSAGE,
   REGISTRATION_LOCKED_MESSAGE,
-  isRegistrationOpenAt,
+  getRegistrationWindowStateAt,
 } from "@/data/site";
+import { checkinGateway } from "@/server/checkin/CheckinGateway";
 import { ServerEnvConfig } from "@/server/config/env";
+import {
+  assertHoneypotEmpty,
+  assertTrustedOrigin,
+} from "@/server/security/requestGuards";
 import type {
   ConfirmedMemberSummary,
   RegistrationApiErrorResponse,
   RegistrationApiSuccessResponse,
+  ResendPassSuccessResponse,
 } from "@/types/registration";
 import {
   ConfigurationError,
@@ -29,6 +36,8 @@ import { RegistrationValidator } from "../validators/RegistrationValidator";
 
 const MAX_REGISTER_BODY_BYTES = 24 * 1024;
 const MAX_CHECK_EMAIL_BODY_BYTES = 2 * 1024;
+const MAX_RESEND_BODY_BYTES = 4 * 1024;
+const MEMBER_CODE_REGEX = /^INSPT-\d{4,}#[1-3]$/;
 
 const NO_STORE_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store, no-cache, must-revalidate, private",
@@ -49,6 +58,8 @@ export class RegistrationGateway {
   private readonly registerIpLimiter: RateLimiter;
   private readonly registerEmailLimiter: RateLimiter;
   private readonly emailCheckIpLimiter: RateLimiter;
+  private readonly resendSessionLimiter: RateLimiter;
+  private readonly resendMemberLimiter: RateLimiter;
 
   public constructor() {
     this.validator = new RegistrationValidator();
@@ -71,10 +82,19 @@ export class RegistrationGateway {
       maxRequests: 40,
       windowMs: 5 * 60 * 1000,
     });
+    this.resendSessionLimiter = new RateLimiter({
+      maxRequests: 20,
+      windowMs: 5 * 60 * 1000,
+    });
+    this.resendMemberLimiter = new RateLimiter({
+      maxRequests: 3,
+      windowMs: 10 * 60 * 1000,
+    });
   }
 
   public async handleCheckEmailPost(request: NextRequest): Promise<Response> {
     try {
+      assertTrustedOrigin(request);
       this.assertRegistrationsOpen();
       this.assertJsonRequest(request, MAX_CHECK_EMAIL_BODY_BYTES);
       this.enforceLimiter(
@@ -89,6 +109,7 @@ export class RegistrationGateway {
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         throw new ValidationError("Request body must be a JSON object.", {});
       }
+      assertHoneypotEmpty(body);
 
       const result = await this.emailAvailabilityService.checkAvailability(
         (body as RawEmailCheckBody).email
@@ -103,6 +124,7 @@ export class RegistrationGateway {
     const startedAt = Date.now();
 
     try {
+      assertTrustedOrigin(request);
       this.assertRegistrationsOpen();
       this.assertJsonRequest(request, MAX_REGISTER_BODY_BYTES);
       this.enforceLimiter(
@@ -114,6 +136,7 @@ export class RegistrationGateway {
         request,
         MAX_REGISTER_BODY_BYTES
       );
+      assertHoneypotEmpty(payload);
       const normalized = this.validator.validateAndNormalize(payload);
 
       const leaderEmail = normalized.members[0]?.personalEmail ?? "";
@@ -199,9 +222,18 @@ export class RegistrationGateway {
         memberTickets: emailPayloads,
       });
 
-      await this.repository.updateEmailStatus(
+      await this.repository.updateEmailDeliveryStatuses(
         persisted.id,
-        emailDispatch.status
+        emailDispatch.status,
+        memberTickets.map((entry) => ({
+          memberCode: entry.memberCode,
+          status:
+            emailDispatch.memberStatuses[entry.member.role] ??
+            (emailDispatch.deliveredRoles.has(entry.member.role)
+              ? "sent"
+              : "failed"),
+          sentAtIso: emailDispatch.memberSentAt[entry.member.role] ?? null,
+        }))
       );
 
       console.info("[registration] Atomic team + member passes persisted", {
@@ -263,11 +295,140 @@ export class RegistrationGateway {
     }
   }
 
+  public async handleResendPassPost(request: NextRequest): Promise<Response> {
+    try {
+      assertTrustedOrigin(request);
+      this.assertJsonRequest(request, MAX_RESEND_BODY_BYTES);
+
+      const session = await checkinGateway.getAuthenticatedSessionFromCookies();
+      if (!session) {
+        throw new RegistrationHttpError({
+          message: "Operator authentication required.",
+          statusCode: 401,
+          code: "INVALID_REQUEST",
+        });
+      }
+
+      this.enforceLimiter(
+        this.resendSessionLimiter,
+        `resend-session:${session.jti}`
+      );
+
+      const body = await this.parseJsonBody(request, MAX_RESEND_BODY_BYTES);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        throw new ValidationError("Request body must be a JSON object.", {});
+      }
+
+      const rawMemberCode = (body as { readonly memberCode?: unknown }).memberCode;
+      const memberCode =
+        typeof rawMemberCode === "string"
+          ? rawMemberCode.trim().toUpperCase()
+          : "";
+      if (!MEMBER_CODE_REGEX.test(memberCode)) {
+        throw new ValidationError(
+          "Provide a valid member pass code (e.g. INSPT-0001#1).",
+          { memberCode: "Invalid member pass code format." }
+        );
+      }
+
+      this.enforceLimiter(
+        this.resendMemberLimiter,
+        `resend-member:${memberCode}`
+      );
+
+      const context = await this.repository.getMemberPassContextByCode(memberCode);
+      if (!context) {
+        throw new RegistrationHttpError({
+          message: `No registered member found for pass ${memberCode}.`,
+          statusCode: 404,
+          code: "INVALID_REQUEST",
+        });
+      }
+
+      const appBaseUrl = ServerEnvConfig.resolveAppBaseUrl(request.headers);
+      if (!appBaseUrl) {
+        throw new ConfigurationError(
+          "Unable to resolve application base URL for signed QR tickets."
+        );
+      }
+      if (!ServerEnvConfig.getQrSigningSecret()) {
+        throw new ConfigurationError(
+          "QR signing secret is not configured. Add a 32+ character QR_SIGNING_SECRET on the server."
+        );
+      }
+
+      const derived = await this.codeGenerator.buildMemberTicket({
+        appBaseUrl,
+        teamCode: context.teamCode,
+        member: context.targetMember,
+      });
+
+      const dispatch = await this.emailNotifier.sendSingleMemberPass({
+        teamCode: context.teamCode,
+        registration: context.registration,
+        ticket: {
+          role: context.targetMember.role,
+          roleLabel: context.targetMember.roleLabel,
+          memberOrder: context.targetMember.memberOrder,
+          memberCode: context.memberCode,
+          preferredName: context.targetMember.preferredName,
+          personalEmail: context.targetMember.personalEmail,
+          campusId: context.targetMember.campusId,
+          qrPayload: derived.qrPayload,
+        },
+      });
+
+      const teamEmailStatus = await this.repository.recordMemberResendOutcome({
+        teamId: context.teamId,
+        memberCode: context.memberCode,
+        status: dispatch.status,
+        sentAtIso: dispatch.sentAtIso,
+      });
+
+      console.info("[registration] Operator pass resend completed", {
+        teamCode: context.teamCode,
+        memberCode: context.memberCode,
+        operatorUsername: session.sub,
+        status: dispatch.status,
+        teamEmailStatus,
+        attemptId: dispatch.attemptId,
+      });
+
+      if (!dispatch.ok) {
+        const errBody: RegistrationApiErrorResponse = {
+          ok: false,
+          code: "SERVER_ERROR",
+          message: dispatch.message,
+        };
+        return Response.json(errBody, { status: 502, headers: NO_STORE_HEADERS });
+      }
+
+      const okBody: ResendPassSuccessResponse = {
+        ok: true,
+        memberCode: context.memberCode,
+        teamCode: context.teamCode,
+        memberEmailStatus: dispatch.status,
+        teamEmailStatus,
+        attemptId: dispatch.attemptId,
+        message: dispatch.message,
+      };
+      return Response.json(okBody, { status: 200, headers: NO_STORE_HEADERS });
+    } catch (error) {
+      return this.toErrorResponse(error);
+    }
+  }
+
   private assertRegistrationsOpen(): void {
     const previewBypass =
       process.env.NODE_ENV !== "production" &&
       process.env.ALLOW_PREVIEW_REGISTRATION === "true";
-    if (!previewBypass && !isRegistrationOpenAt(Date.now())) {
+    if (previewBypass) return;
+
+    const windowState = getRegistrationWindowStateAt(Date.now());
+    if (windowState === "closed") {
+      throw new ServiceUnavailableError(REGISTRATION_CLOSED_MESSAGE);
+    }
+    if (windowState !== "open") {
       throw new ServiceUnavailableError(REGISTRATION_LOCKED_MESSAGE);
     }
   }

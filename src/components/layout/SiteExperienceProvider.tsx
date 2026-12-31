@@ -13,9 +13,11 @@ import {
 } from "react";
 import { HERO_DATA } from "@/data/hero";
 import {
+  REGISTRATION_CLOSE_AT_MS,
   REGISTRATION_OPEN,
   REGISTRATION_OPEN_AT_MS,
-  isRegistrationOpenAt,
+  getRegistrationWindowStateAt,
+  type RegistrationWindowState,
 } from "@/data/site";
 import {
   COMPACT_NAV_QUERY,
@@ -67,6 +69,7 @@ interface SiteExperienceContextValue {
   readonly closeLegal: (push?: boolean) => void;
   readonly isRegistrationOpen: boolean;
   readonly isRegistrationLive: boolean;
+  readonly registrationWindowState: RegistrationWindowState;
   readonly openRegistration: () => void;
   readonly closeRegistration: () => void;
   readonly isOverlayBlockingContent: boolean;
@@ -158,7 +161,8 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   const [isReady, setIsReady] = useState(false);
   const [menuOpenState, setMenuOpenState] = useState(false);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(false);
-  const [isRegistrationLiveState, setIsRegistrationLiveState] = useState(false);
+  const [registrationWindowState, setRegistrationWindowState] =
+    useState<RegistrationWindowState>("upcoming");
   const [activeLegalTab, setActiveLegalTab] = useState<LegalTabId | null>(null);
   const [lastLegalTab, setLastLegalTab] = useState<LegalTabId>("privacy");
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -168,7 +172,9 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const isRegistrationLive =
-    serverClock.isReady && REGISTRATION_OPEN && isRegistrationLiveState;
+    serverClock.isReady &&
+    REGISTRATION_OPEN &&
+    registrationWindowState === "open";
 
   const getAudioElement = useCallback(() => audioRef.current, []);
 
@@ -187,7 +193,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
   }, [isRegistrationLive]);
 
   useEffect(() => {
-    if (!serverClock.isReady || !REGISTRATION_OPEN) {
+    if (!serverClock.isReady) {
       return;
     }
 
@@ -197,10 +203,15 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
     const evaluateAndSchedule = () => {
       if (disposed) return;
       const now = getServerNowMs();
-      const openNow = isRegistrationOpenAt(now);
-      setIsRegistrationLiveState(openNow);
-      if (!openNow && Number.isFinite(REGISTRATION_OPEN_AT_MS)) {
+      const state = getRegistrationWindowStateAt(now);
+      setRegistrationWindowState(state);
+
+      if (state === "upcoming" && REGISTRATION_OPEN && Number.isFinite(REGISTRATION_OPEN_AT_MS)) {
         const remaining = REGISTRATION_OPEN_AT_MS - now;
+        const delay = Math.max(50, Math.min(2_147_483_647, remaining + 50));
+        timerId = window.setTimeout(evaluateAndSchedule, delay);
+      } else if (state === "open" && Number.isFinite(REGISTRATION_CLOSE_AT_MS)) {
+        const remaining = REGISTRATION_CLOSE_AT_MS - now;
         const delay = Math.max(50, Math.min(2_147_483_647, remaining + 50));
         timerId = window.setTimeout(evaluateAndSchedule, delay);
       }
@@ -450,6 +461,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       closeLegal,
       isRegistrationOpen,
       isRegistrationLive,
+      registrationWindowState,
       openRegistration,
       closeRegistration,
       isOverlayBlockingContent,
@@ -475,6 +487,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
       closeLegal,
       isRegistrationOpen,
       isRegistrationLive,
+      registrationWindowState,
       openRegistration,
       closeRegistration,
       isOverlayBlockingContent,

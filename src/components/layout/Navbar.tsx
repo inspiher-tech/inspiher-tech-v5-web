@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import {
+  REGISTRATION_CLOSED_MESSAGE,
+  REGISTRATION_CLOSED_NAV_LABEL,
   REGISTRATION_LOCKED_MESSAGE,
   REGISTRATION_LOCKED_NAV_LABEL,
 } from "@/data/site";
@@ -24,8 +26,16 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
     setIsMenuOpen,
     isPortraitPhone,
     isRegistrationLive,
+    registrationWindowState,
     openRegistration,
   } = useSiteExperience();
+  const isClosed = registrationWindowState === "closed";
+  const lockedLabel = isClosed
+    ? REGISTRATION_CLOSED_NAV_LABEL
+    : REGISTRATION_LOCKED_NAV_LABEL;
+  const lockedMessage = isClosed
+    ? REGISTRATION_CLOSED_MESSAGE
+    : REGISTRATION_LOCKED_MESSAGE;
   const { isNavSolid, isNavAway, activeSectionId } = useScrollNavState();
 
   const navRef = useRef<HTMLElement | null>(null);
@@ -92,7 +102,7 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
           className="btn"
           disabled={!isRegistrationLive}
           aria-disabled={!isRegistrationLive ? "true" : undefined}
-          title={!isRegistrationLive ? REGISTRATION_LOCKED_MESSAGE : undefined}
+          title={!isRegistrationLive ? lockedMessage : undefined}
           onClick={
             isRegistrationLive
               ? () => {
@@ -108,7 +118,7 @@ export function Navbar({ logoSrc, logoAlt, links, registerCta }: NavbarProps) {
               {registerCta.label} <ArrowUpRightIcon />
             </>
           ) : (
-            REGISTRATION_LOCKED_NAV_LABEL
+            lockedLabel
           )}
         </button>
         <button
