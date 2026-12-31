@@ -198,10 +198,11 @@ export class RegistrationGateway {
         })
       );
 
-      const leaderTicketQr = memberTickets[0]?.qrPayload ?? persisted.qrPayload;
-      const teamQrDataUrl = await this.codeGenerator.buildTeamQrDataUrl(
-        leaderTicketQr
-      );
+      const teamQrTicket = await this.codeGenerator.buildTeamQrTicket({
+        appBaseUrl,
+        teamCode: persisted.teamCode,
+      });
+      const teamQrDataUrl = teamQrTicket.qrCodeDataUrl;
 
       const emailPayloads: MemberTicketEmailPayload[] = memberTickets.map(
         (entry) => ({

@@ -34,16 +34,15 @@ export default async function CheckinPage({ searchParams }: CheckinPageProps) {
   const repository = new RegistrationRepository();
   const dbConfigured = repository.isConfigured();
 
-  let overview: Awaited<ReturnType<RegistrationRepository["getCheckinOverview"]>> = {
-    stats: { totalRegisteredMembers: 0, totalCheckedIn: 0 },
-    recentScans: [],
-  };
+  let initialMyActivity: Awaited<
+    ReturnType<RegistrationRepository["getOperatorActivity"]>
+  > = [];
 
   if (dbConfigured) {
     try {
-      overview = await repository.getCheckinOverview();
+      initialMyActivity = await repository.getOperatorActivity(session.sub);
     } catch {
-      // Render console cleanly with empty initial metrics; interactive actions will report any transient DB failure
+      // Render console cleanly with empty activity; interactive actions will report any transient DB failure
     }
   }
 
@@ -54,8 +53,7 @@ export default async function CheckinPage({ searchParams }: CheckinPageProps) {
         displayName: session.name,
       }}
       initialToken={rawToken ?? null}
-      initialStats={overview.stats}
-      initialRecentScans={overview.recentScans}
+      initialMyActivity={initialMyActivity}
       dbConfigured={dbConfigured}
     />
   );

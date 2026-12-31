@@ -42,6 +42,18 @@ export class TeamCodeGenerator {
     });
   }
 
+  public async buildTeamQrTicket(options: {
+    readonly appBaseUrl: string;
+    readonly teamCode: string;
+  }): Promise<{ readonly qrPayload: string; readonly qrCodeDataUrl: string }> {
+    const qrPayload = this.qrTokenService.buildSignedTeamCheckinUrl({
+      baseUrl: options.appBaseUrl,
+      teamCode: options.teamCode,
+    });
+    const qrCodeDataUrl = await this.buildTeamQrDataUrl(qrPayload);
+    return { qrPayload, qrCodeDataUrl };
+  }
+
   public async buildMemberTicket(options: {
     readonly appBaseUrl: string;
     readonly teamCode: string;

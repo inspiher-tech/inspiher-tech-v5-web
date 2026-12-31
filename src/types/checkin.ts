@@ -10,6 +10,7 @@ export type CheckinSource =
 export type CheckinOutcomeStatus =
   | "CHECKED_IN_NOW"
   | "ALREADY_CHECKED_IN"
+  | "TEAM_ROSTER"
   | "INVALID_PASS"
   | "NOT_FOUND";
 
@@ -72,19 +73,42 @@ export interface CheckinLookupTeam {
   readonly members: readonly CheckinLookupMember[];
 }
 
+export interface OperatorActivityItem {
+  readonly id: string;
+  readonly memberCode: string;
+  readonly memberName: string;
+  readonly roleLabel: string;
+  readonly teamCode: string;
+  readonly teamName: string;
+  readonly source: CheckinSource;
+  readonly scannedAtIso: string;
+}
+
+export interface BatchCheckinMemberResult {
+  readonly memberCode: string;
+  readonly status: "CHECKED_IN_NOW" | "ALREADY_CHECKED_IN" | "NOT_FOUND";
+  readonly preferredName?: string;
+  readonly roleLabel?: string;
+  readonly checkedInAtIso?: string;
+}
+
 export interface CheckinApiResponse {
   readonly ok: boolean;
   readonly status: CheckinOutcomeStatus;
   readonly message: string;
   readonly attendee?: CheckedInAttendeeDetails;
+  readonly team?: CheckinLookupTeam;
+  readonly batchResults?: readonly BatchCheckinMemberResult[];
   readonly stats?: CheckinStats;
   readonly recentScans?: readonly RecentScanItem[];
+  readonly myActivity?: readonly OperatorActivityItem[];
 }
 
 export interface CheckinOverviewResponse {
   readonly ok: true;
   readonly stats: CheckinStats;
   readonly recentScans: readonly RecentScanItem[];
+  readonly myActivity: readonly OperatorActivityItem[];
   readonly lookupTeam?: CheckinLookupTeam | null;
   readonly lookupMatches?: readonly CheckinLookupTeam[];
 }

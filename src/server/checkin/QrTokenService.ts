@@ -6,20 +6,53 @@ import { ConfigurationError, RegistrationHttpError } from "../registration/error
 
 const MEMBER_CODE_REGEX = /^INSPT-\d{4,}#[1-3]$/;
 const TEAM_CODE_REGEX = /^INSPT-\d{4,}$/;
+const FLEX_TEAM_CODE_REGEX = /^(?:INSPT|INPT)-?(\d{1,6})$/i;
+const FLEX_MEMBER_CODE_REGEX = /^(?:INSPT|INPT)-?(\d{1,6})#([1-3])$/i;
 
-const SignedQrPayloadSchema = z.object({
+const SignedMemberQrPayloadSchema = z.object({
   v: z.literal(1),
+  kind: z.literal("member").optional(),
   mc: z.string().trim().regex(MEMBER_CODE_REGEX),
   tc: z.string().trim().regex(TEAM_CODE_REGEX),
   mo: z.union([z.literal(1), z.literal(2), z.literal(3)]),
 });
 
-export type SignedQrPayload = z.infer<typeof SignedQrPayloadSchema>;
+const SignedTeamQrPayloadSchema = z.object({
+  v: z.literal(1),
+  kind: z.literal("team"),
+  tc: z.string().trim().regex(TEAM_CODE_REGEX),
+});
 
-export interface VerifiedCheckinTarget {
-  readonly memberCode: string;
-  readonly teamCode: string;
-  readonly source: CheckinSource;
+export type SignedMemberQrPayload = z.infer<typeof SignedMemberQrPayloadSchema>;
+export type SignedTeamQrPayload = z.infer<typeof SignedTeamQrPayloadSchema>;
+export type SignedQrPayload = SignedMemberQrPayload | SignedTeamQrPayload;
+
+export type VerifiedCheckinTarget =
+  | {
+      readonly kind: "member";
+      readonly memberCode: string;
+      readonly teamCode: string;
+      readonly source: CheckinSource;
+    }
+  | {
+      readonly kind: "team";
+      readonly teamCode: string;
+      readonly source: CheckinSource;
+    };
+
+export function normalizeCodePrefix(raw: string): string {
+  const trimmed = raw.trim().toUpperCase();
+  const memberMatch = trimmed.match(FLEX_MEMBER_CODE_REGEX);
+  if (memberMatch) {
+    const num = (memberMatch[1] ?? "").padStart(4, "0");
+    return `INSPT-${num}#${memberMatch[2]}`;
+  }
+  const teamMatch = trimmed.match(FLEX_TEAM_CODE_REGEX);
+  if (teamMatch) {
+    const num = (teamMatch[1] ?? "").padStart(4, "0");
+    return `INSPT-${num}`;
+  }
+  return trimmed;
 }
 
 export class InvalidQrTokenError extends RegistrationHttpError {
@@ -53,11 +86,34 @@ export class QrTokenService {
     readonly memberOrder: 1 | 2 | 3;
   }): string {
     const secret = this.getSecret();
-    const structured: SignedQrPayload = {
+    const structured: SignedMemberQrPayload = {
       v: 1,
       mc: payload.memberCode,
       tc: payload.teamCode,
       mo: payload.memberOrder,
+    };
+    const encodedPayload = Buffer.from(
+      JSON.stringify(structured),
+      "utf8"
+    ).toString("base64url");
+    const sig = crypto
+      .createHmac("sha256", secret)
+      .update(encodedPayload)
+      .digest("base64url");
+
+    return `${encodedPayload}.${sig}`;
+  }
+
+  public signTeamPayload(payload: { readonly teamCode: string }): string {
+    const secret = this.getSecret();
+    const normalizedTeamCode = normalizeCodePrefix(payload.teamCode);
+    if (!TEAM_CODE_REGEX.test(normalizedTeamCode)) {
+      throw new InvalidQrTokenError("Invalid team code for QR signing.", normalizedTeamCode);
+    }
+    const structured: SignedTeamQrPayload = {
+      v: 1,
+      kind: "team",
+      tc: normalizedTeamCode,
     };
     const encodedPayload = Buffer.from(
       JSON.stringify(structured),
@@ -82,6 +138,15 @@ export class QrTokenService {
       teamCode: options.teamCode,
       memberOrder: options.memberOrder,
     });
+    const cleanOrigin = options.baseUrl.replace(/\/+$/, "");
+    return `${cleanOrigin}/checkin?t=${encodeURIComponent(token)}`;
+  }
+
+  public buildSignedTeamCheckinUrl(options: {
+    readonly baseUrl: string;
+    readonly teamCode: string;
+  }): string {
+    const token = this.signTeamPayload({ teamCode: options.teamCode });
     const cleanOrigin = options.baseUrl.replace(/\/+$/, "");
     return `${cleanOrigin}/checkin?t=${encodeURIComponent(token)}`;
   }
@@ -129,15 +194,20 @@ export class QrTokenService {
       throw new InvalidQrTokenError("Invalid QR token payload.");
     }
 
-    const validated = SignedQrPayloadSchema.safeParse(parsedJson);
+    const validatedTeam = SignedTeamQrPayloadSchema.safeParse(parsedJson);
+    if (validatedTeam.success) {
+      return validatedTeam.data;
+    }
+
+    const validatedMember = SignedMemberQrPayloadSchema.safeParse(parsedJson);
     if (
-      !validated.success ||
-      validated.data.mc !== `${validated.data.tc}#${validated.data.mo}`
+      !validatedMember.success ||
+      validatedMember.data.mc !== `${validatedMember.data.tc}#${validatedMember.data.mo}`
     ) {
       throw new InvalidQrTokenError("Invalid QR ticket structure.");
     }
 
-    return validated.data;
+    return validatedMember.data;
   }
 
   public parseAndVerifyInput(
@@ -153,7 +223,15 @@ export class QrTokenService {
     const tokenFromUrl = this.tryExtractTokenFromUrl(trimmed);
     if (tokenFromUrl !== null) {
       const verified = this.verifySignedToken(tokenFromUrl);
+      if (verified.kind === "team") {
+        return {
+          kind: "team",
+          teamCode: verified.tc,
+          source: preferredSource ?? "qr_url",
+        };
+      }
       return {
+        kind: "member",
         memberCode: verified.mc,
         teamCode: verified.tc,
         source: preferredSource ?? "qr_url",
@@ -163,20 +241,36 @@ export class QrTokenService {
     // 2. If it contains a dot with base64url structure, verify strictly as signed token
     if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(trimmed)) {
       const verified = this.verifySignedToken(trimmed);
+      if (verified.kind === "team") {
+        return {
+          kind: "team",
+          teamCode: verified.tc,
+          source: preferredSource ?? "qr_camera",
+        };
+      }
       return {
+        kind: "member",
         memberCode: verified.mc,
         teamCode: verified.tc,
         source: preferredSource ?? "qr_camera",
       };
     }
 
-    // 3. Raw organizer manual entry code (e.g. INSPT-0001#1)
-    const upperCode = trimmed.toUpperCase();
-    if (MEMBER_CODE_REGEX.test(upperCode)) {
-      const [teamCode] = upperCode.split("#");
+    // 3. Raw organizer manual entry code (e.g. INSPT-0001#1, INPT-0001#1, INSPT-0001, INPT-0001)
+    const normalizedCode = normalizeCodePrefix(trimmed);
+    if (MEMBER_CODE_REGEX.test(normalizedCode)) {
+      const [teamCode] = normalizedCode.split("#");
       return {
-        memberCode: upperCode,
+        kind: "member",
+        memberCode: normalizedCode,
         teamCode: teamCode ?? "UNKNOWN",
+        source: preferredSource ?? "manual_code",
+      };
+    }
+    if (TEAM_CODE_REGEX.test(normalizedCode)) {
+      return {
+        kind: "team",
+        teamCode: normalizedCode,
         source: preferredSource ?? "manual_code",
       };
     }

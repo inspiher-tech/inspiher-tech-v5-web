@@ -2,12 +2,14 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { MEMBER_ROLE_LABELS } from "@/data/registration";
 import type { NormalizedRegistrationData } from "@/lib/registrationValidation";
 import { ServerEnvConfig } from "@/server/config/env";
+import { normalizeCodePrefix } from "@/server/checkin/QrTokenService";
 import type {
   CheckedInAttendeeDetails,
   CheckinLookupMember,
   CheckinLookupTeam,
   CheckinSource,
   CheckinStats,
+  OperatorActivityItem,
   RecentScanItem,
 } from "@/types/checkin";
 import type {
@@ -722,6 +724,159 @@ export class RegistrationRepository {
     };
   }
 
+  public async getOperatorActivity(
+    operatorUsername: string,
+    limit = 50
+  ): Promise<OperatorActivityItem[]> {
+    const cleanOperator = operatorUsername.trim().toLowerCase();
+    if (!cleanOperator) return [];
+
+    const supabase = this.getClient();
+    const { data: logData, error: logError } = await supabase
+      .from("checkin_audit_logs")
+      .select("id, member_code, team_code, source, scanned_at")
+      .eq("operator_username", cleanOperator)
+      .eq("status", "CHECKED_IN_NOW")
+      .order("scanned_at", { ascending: false })
+      .limit(limit);
+
+    if (logError) {
+      throw new Error(
+        `Supabase operator activity query failed: ${logError.code ?? "unknown"}`
+      );
+    }
+
+    const logs = (logData ?? []) as Array<{
+      readonly id: string;
+      readonly member_code: string;
+      readonly team_code: string;
+      readonly source: CheckinSource;
+      readonly scanned_at: string;
+    }>;
+
+    if (logs.length === 0) {
+      return [];
+    }
+
+    const memberCodes = Array.from(new Set(logs.map((l) => l.member_code)));
+    const teamCodes = Array.from(new Set(logs.map((l) => l.team_code)));
+
+    const [membersRes, teamsRes] = await Promise.all([
+      supabase
+        .from("team_members")
+        .select("member_code, preferred_name, role")
+        .in("member_code", memberCodes),
+      supabase
+        .from("teams")
+        .select("team_code, team_name")
+        .in("team_code", teamCodes),
+    ]);
+
+    if (membersRes.error || teamsRes.error) {
+      throw new Error("Supabase operator activity hydration query failed.");
+    }
+
+    const memberMap = new Map<
+      string,
+      { readonly preferredName: string; readonly roleLabel: string }
+    >();
+    for (const row of (membersRes.data ?? []) as Array<{
+      readonly member_code: string;
+      readonly preferred_name: string;
+      readonly role: RegistrationMemberRole;
+    }>) {
+      memberMap.set(row.member_code, {
+        preferredName: row.preferred_name,
+        roleLabel: MEMBER_ROLE_LABELS[row.role] ?? row.role,
+      });
+    }
+
+    const teamMap = new Map<string, string>();
+    for (const row of (teamsRes.data ?? []) as Array<{
+      readonly team_code: string;
+      readonly team_name: string;
+    }>) {
+      teamMap.set(row.team_code, row.team_name);
+    }
+
+    return logs.map((log) => {
+      const memberInfo = memberMap.get(log.member_code);
+      return {
+        id: log.id,
+        memberCode: log.member_code,
+        memberName: memberInfo?.preferredName ?? log.member_code,
+        roleLabel: memberInfo?.roleLabel ?? "Participant",
+        teamCode: log.team_code,
+        teamName: teamMap.get(log.team_code) ?? log.team_code,
+        source: log.source,
+        scannedAtIso: log.scanned_at,
+      };
+    });
+  }
+
+  public async lookupTeamByCode(
+    rawTeamCode: string
+  ): Promise<CheckinLookupTeam | null> {
+    const normalized = normalizeCodePrefix(rawTeamCode);
+    const teamCode = normalized.includes("#")
+      ? (normalized.split("#")[0] ?? normalized)
+      : normalized;
+    if (!/^INSPT-\d{4,}$/.test(teamCode)) {
+      return null;
+    }
+
+    const supabase = this.getClient();
+    const { data: teamData, error: teamError } = await supabase
+      .from("teams")
+      .select("id, team_code, team_name, university_name, team_size")
+      .eq("team_code", teamCode)
+      .limit(1);
+
+    if (teamError) {
+      throw new Error(
+        `Supabase team code lookup failed: ${teamError.code ?? "unknown"}`
+      );
+    }
+
+    const teamRow = ((teamData ?? []) as LookupTeamRow[])[0];
+    if (!teamRow) return null;
+
+    const { data: memberData, error: memberError } = await supabase
+      .from("team_members")
+      .select(
+        "team_id, member_code, member_order, role, preferred_name, campus_id, checked_in, checked_in_at"
+      )
+      .eq("team_id", teamRow.id)
+      .order("member_order", { ascending: true });
+
+    if (memberError) {
+      throw new Error(
+        `Supabase team members lookup failed: ${memberError.code ?? "unknown"}`
+      );
+    }
+
+    const members: CheckinLookupMember[] = (
+      (memberData ?? []) as LookupMemberRow[]
+    ).map((m) => ({
+      memberCode: m.member_code,
+      memberOrder: m.member_order,
+      role: m.role,
+      roleLabel: MEMBER_ROLE_LABELS[m.role],
+      preferredName: m.preferred_name,
+      campusId: m.campus_id,
+      checkedIn: m.checked_in,
+      checkedInAtIso: m.checked_in_at,
+    }));
+
+    return {
+      teamCode: teamRow.team_code,
+      teamName: teamRow.team_name,
+      universityName: teamRow.university_name,
+      teamSize: teamRow.team_size,
+      members,
+    };
+  }
+
   public async lookupTeamByQuery(
     rawQuery: string
   ): Promise<CheckinLookupTeam | null> {
@@ -733,16 +888,50 @@ export class RegistrationRepository {
     rawQuery: string
   ): Promise<CheckinLookupTeam[]> {
     const clean = rawQuery.replace(/[\u0000-\u001F\u007F]/g, "").trim();
-    if (clean.length < 2) return [];
+    if (!clean) return [];
 
     const supabase = this.getClient();
-    const upper = clean.toUpperCase();
     const teamIds: string[] = [];
+    const seen = new Set<string>();
+    const pushTeamId = (id: string | undefined, limit = 8) => {
+      if (id && !seen.has(id) && teamIds.length < limit) {
+        seen.add(id);
+        teamIds.push(id);
+      }
+    };
 
-    if (/^INSPT-\d{4,}(?:#[1-3])?$/.test(upper)) {
-      const teamCode = upper.includes("#")
-        ? (upper.split("#")[0] ?? upper)
-        : upper;
+    const normalizedCode = normalizeCodePrefix(clean);
+
+    if (/^\d{1,6}$/.test(clean)) {
+      // Partial numeric team number (e.g. "0005" or "5")
+      const paddedCode = `INSPT-${clean.padStart(4, "0")}`;
+      const [exactRes, partialRes] = await Promise.all([
+        supabase
+          .from("teams")
+          .select("id")
+          .eq("team_code", paddedCode)
+          .limit(1),
+        supabase
+          .from("teams")
+          .select("id")
+          .ilike("team_code", `%${clean}%`)
+          .limit(8),
+      ]);
+
+      if (exactRes.error || partialRes.error) {
+        throw new Error("Supabase numeric team code lookup failed.");
+      }
+      for (const row of (exactRes.data ?? []) as Array<{ readonly id: string }>) {
+        pushTeamId(row.id);
+      }
+      for (const row of (partialRes.data ?? []) as Array<{ readonly id: string }>) {
+        pushTeamId(row.id);
+      }
+    } else if (/^INSPT-\d{4,}(?:#[1-3])?$/.test(normalizedCode)) {
+      // Full team code or pass code (also supports INPT-0005 / INPT-0005#1 alias)
+      const teamCode = normalizedCode.includes("#")
+        ? (normalizedCode.split("#")[0] ?? normalizedCode)
+        : normalizedCode;
       const { data: teamData, error: teamError } = await supabase
         .from("teams")
         .select("id")
@@ -754,8 +943,7 @@ export class RegistrationRepository {
           `Supabase team lookup failed: ${teamError.code ?? "unknown"}`
         );
       }
-      const id = ((teamData ?? []) as Array<{ readonly id: string }>)[0]?.id;
-      if (id) teamIds.push(id);
+      pushTeamId(((teamData ?? []) as Array<{ readonly id: string }>)[0]?.id);
     } else if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
       const normalizedEmail = clean.toLowerCase();
       const { data: memberMatch, error: emailError } = await supabase
@@ -769,44 +957,48 @@ export class RegistrationRepository {
           `Supabase email lookup failed: ${emailError.code ?? "unknown"}`
         );
       }
-      const id = (
-        (memberMatch ?? []) as Array<{ readonly team_id: string }>
-      )[0]?.team_id;
-      if (id) teamIds.push(id);
+      pushTeamId(
+        ((memberMatch ?? []) as Array<{ readonly team_id: string }>)[0]?.team_id
+      );
     } else {
-      const safeNeedle = clean.replace(/[%_*(),.\\]/g, " ").replace(/\s+/g, " ").trim();
+      if (clean.length < 2) return [];
+      const safeNeedle = clean
+        .replace(/[%_*(),.\\]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       if (safeNeedle.length < 2) return [];
       const pattern = `%${safeNeedle}%`;
 
-      const [memberRes, teamRes] = await Promise.all([
+      const [memberRes, teamRes, campusRes] = await Promise.all([
         supabase
           .from("team_members")
           .select("team_id")
           .ilike("preferred_name", pattern)
-          .limit(10),
+          .limit(12),
         supabase
           .from("teams")
           .select("id")
           .ilike("team_name", pattern)
-          .limit(5),
+          .limit(8),
+        supabase
+          .from("team_members")
+          .select("team_id")
+          .ilike("campus_id", pattern)
+          .limit(8),
       ]);
 
-      if (memberRes.error || teamRes.error) {
-        throw new Error("Supabase name lookup failed.");
+      if (memberRes.error || teamRes.error || campusRes.error) {
+        throw new Error("Supabase text lookup failed.");
       }
 
-      const seen = new Set<string>();
       for (const row of (memberRes.data ?? []) as Array<{ readonly team_id: string }>) {
-        if (!seen.has(row.team_id) && teamIds.length < 5) {
-          seen.add(row.team_id);
-          teamIds.push(row.team_id);
-        }
+        pushTeamId(row.team_id);
       }
       for (const row of (teamRes.data ?? []) as Array<{ readonly id: string }>) {
-        if (!seen.has(row.id) && teamIds.length < 5) {
-          seen.add(row.id);
-          teamIds.push(row.id);
-        }
+        pushTeamId(row.id);
+      }
+      for (const row of (campusRes.data ?? []) as Array<{ readonly team_id: string }>) {
+        pushTeamId(row.team_id);
       }
     }
 

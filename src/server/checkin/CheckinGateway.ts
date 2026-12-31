@@ -14,12 +14,17 @@ import {
 import { RateLimiter } from "@/server/registration/RateLimiter";
 import { RegistrationRepository } from "@/server/registration/repositories/RegistrationRepository";
 import type {
+  BatchCheckinMemberResult,
   CheckinApiResponse,
   CheckinOperatorSession,
   CheckinOverviewResponse,
   CheckinSource,
 } from "@/types/checkin";
-import { InvalidQrTokenError, QrTokenService } from "./QrTokenService";
+import {
+  InvalidQrTokenError,
+  QrTokenService,
+  normalizeCodePrefix,
+} from "./QrTokenService";
 
 const MAX_AUTH_BODY_BYTES = 4 * 1024;
 const MAX_CHECKIN_BODY_BYTES = 8 * 1024;
@@ -30,18 +35,36 @@ const NO_STORE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
 };
 
-const CheckinPostSchema = z.object({
-  input: z.string().trim().min(1, "Pass token or code is required.").max(1024),
-  source: z
-    .enum(["qr_url", "qr_camera", "qr_legacy", "manual_code", "manual_button"])
-    .optional(),
-});
+const CheckinSourceEnum = z.enum([
+  "qr_url",
+  "qr_camera",
+  "qr_legacy",
+  "manual_code",
+  "manual_button",
+]);
+
+const CheckinPostSchema = z.union([
+  z.object({
+    input: z.string().trim().min(1, "Pass token or code is required.").max(1024),
+    source: CheckinSourceEnum.optional(),
+  }),
+  z.object({
+    memberCodes: z
+      .array(z.string().trim().min(1).max(32))
+      .min(1, "Select at least one member to check in.")
+      .max(3, "You can check in at most 3 members per team at once."),
+    source: CheckinSourceEnum.optional(),
+  }),
+]);
 
 const LookupQuerySchema = z
   .string()
   .trim()
-  .min(2, "Enter at least 2 characters (pass code, team code, name, or email).")
-  .max(120, "Search query is too long.");
+  .min(1, "Enter a team number, pass code, name, or email.")
+  .max(120, "Search query is too long.")
+  .refine((val) => /^\d{1,6}$/.test(val) || val.length >= 2, {
+    message: "Enter a team number (e.g. 0005) or at least 2 characters.",
+  });
 
 export class CheckinGateway {
   private readonly authService: OperatorAuthService;
@@ -121,6 +144,7 @@ export class CheckinGateway {
         secure: this.isHttpsRequest(request),
         path: "/",
         maxAge: issued.ttlSeconds,
+        expires: new Date(Date.now() + issued.ttlSeconds * 1000),
       });
 
       const rawNext =
@@ -197,11 +221,15 @@ export class CheckinGateway {
         lookupTeam = lookupMatches[0] ?? null;
       }
 
-      const overview = await this.repository.getCheckinOverview();
+      const [overview, myActivity] = await Promise.all([
+        this.repository.getCheckinOverview(),
+        this.repository.getOperatorActivity(session.sub),
+      ]);
       const body: CheckinOverviewResponse = {
         ok: true,
         stats: overview.stats,
         recentScans: overview.recentScans,
+        myActivity,
         ...(rawQuery !== null ? { lookupTeam, lookupMatches } : {}),
       };
       return this.jsonWithNoStore(body, 200);
@@ -235,6 +263,109 @@ export class CheckinGateway {
         );
       }
 
+      // Branch A: Batch member confirmation from Team Roster Check-In Card
+      if ("memberCodes" in parsedBody.data) {
+        const uniqueCodes = Array.from(
+          new Set(
+            parsedBody.data.memberCodes.map((rawCode) =>
+              normalizeCodePrefix(rawCode)
+            )
+          )
+        );
+        const invalidCode = uniqueCodes.find(
+          (code) => !/^INSPT-\d{4,}#[1-3]$/.test(code)
+        );
+        if (invalidCode) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              status: "INVALID_PASS",
+              message: `Invalid member pass code: ${invalidCode}`,
+            } satisfies CheckinApiResponse,
+            400
+          );
+        }
+
+        const source: CheckinSource = parsedBody.data.source ?? "manual_button";
+        const batchResults: BatchCheckinMemberResult[] = [];
+        let checkedInNowCount = 0;
+        let lastAttendee: CheckinApiResponse["attendee"];
+
+        for (const memberCode of uniqueCodes) {
+          const dbResult = await this.repository.performMemberCheckin({
+            memberCode,
+            operatorUsername: session.sub,
+            operatorDisplayName: session.name,
+            source,
+          });
+          if (dbResult.status === "NOT_FOUND") {
+            batchResults.push({ memberCode, status: "NOT_FOUND" });
+          } else {
+            if (dbResult.status === "CHECKED_IN_NOW") {
+              checkedInNowCount += 1;
+            }
+            lastAttendee = dbResult.attendee;
+            batchResults.push({
+              memberCode: dbResult.attendee.memberCode,
+              status: dbResult.status,
+              preferredName: dbResult.attendee.preferredName,
+              roleLabel: dbResult.attendee.roleLabel,
+              checkedInAtIso: dbResult.attendee.checkedInAtIso,
+            });
+          }
+        }
+
+        const teamCode = uniqueCodes[0]?.split("#")[0] ?? "";
+        const [team, overview, myActivity] = await Promise.all([
+          teamCode ? this.repository.lookupTeamByCode(teamCode) : Promise.resolve(null),
+          this.repository.getCheckinOverview(),
+          this.repository.getOperatorActivity(session.sub),
+        ]);
+
+        const checkedNames = batchResults
+          .filter((r) => r.status === "CHECKED_IN_NOW")
+          .map((r) => `${r.preferredName ?? r.memberCode} (${r.memberCode})`);
+        const alreadyNames = batchResults
+          .filter((r) => r.status === "ALREADY_CHECKED_IN")
+          .map((r) => `${r.preferredName ?? r.memberCode} (${r.memberCode})`);
+
+        let message = "";
+        if (checkedNames.length > 0 && alreadyNames.length > 0) {
+          message = `Checked in: ${checkedNames.join(", ")}. Already checked in: ${alreadyNames.join(", ")}.`;
+        } else if (checkedNames.length > 0) {
+          message = `Verified & checked in: ${checkedNames.join(", ")}.`;
+        } else if (alreadyNames.length > 0) {
+          message = `Already checked in: ${alreadyNames.join(", ")}.`;
+        } else {
+          message = "No matching members were found for check-in.";
+        }
+
+        const status =
+          checkedInNowCount > 0
+            ? "CHECKED_IN_NOW"
+            : alreadyNames.length > 0
+              ? "ALREADY_CHECKED_IN"
+              : "NOT_FOUND";
+
+        return this.jsonWithNoStore(
+          {
+            ok: status !== "NOT_FOUND",
+            status,
+            message,
+            ...(lastAttendee && uniqueCodes.length === 1
+              ? { attendee: lastAttendee }
+              : {}),
+            ...(team ? { team } : {}),
+            batchResults,
+            stats: overview.stats,
+            recentScans: overview.recentScans,
+            myActivity,
+          } satisfies CheckinApiResponse,
+          status === "NOT_FOUND" ? 404 : 200
+        );
+      }
+
+      // Branch B: Single QR scan / signed URL / manual code
       let verifiedTarget;
       try {
         verifiedTarget = this.qrService.parseAndVerifyInput(
@@ -255,7 +386,10 @@ export class CheckinGateway {
           source: (parsedBody.data.source ?? "qr_camera") as CheckinSource,
         });
 
-        const overview = await this.repository.getCheckinOverview();
+        const [overview, myActivity] = await Promise.all([
+          this.repository.getCheckinOverview(),
+          this.repository.getOperatorActivity(session.sub),
+        ]);
         return this.jsonWithNoStore(
           {
             ok: false,
@@ -263,8 +397,45 @@ export class CheckinGateway {
             message: invalidErr.message,
             stats: overview.stats,
             recentScans: overview.recentScans,
+            myActivity,
           } satisfies CheckinApiResponse,
           400
+        );
+      }
+
+      // Team Code QR ALWAYS returns the team roster card — never auto-checks in
+      if (verifiedTarget.kind === "team") {
+        const [team, overview, myActivity] = await Promise.all([
+          this.repository.lookupTeamByCode(verifiedTarget.teamCode),
+          this.repository.getCheckinOverview(),
+          this.repository.getOperatorActivity(session.sub),
+        ]);
+
+        if (!team) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              status: "NOT_FOUND",
+              message: `No registered team found for code ${verifiedTarget.teamCode}.`,
+              stats: overview.stats,
+              recentScans: overview.recentScans,
+              myActivity,
+            } satisfies CheckinApiResponse,
+            404
+          );
+        }
+
+        return this.jsonWithNoStore(
+          {
+            ok: true,
+            status: "TEAM_ROSTER",
+            message: `Loaded roster for ${team.teamCode} (${team.teamName}). Select members to confirm check-in.`,
+            team,
+            stats: overview.stats,
+            recentScans: overview.recentScans,
+            myActivity,
+          } satisfies CheckinApiResponse,
+          200
         );
       }
 
@@ -275,7 +446,10 @@ export class CheckinGateway {
         source: verifiedTarget.source,
       });
 
-      const overview = await this.repository.getCheckinOverview();
+      const [overview, myActivity] = await Promise.all([
+        this.repository.getCheckinOverview(),
+        this.repository.getOperatorActivity(session.sub),
+      ]);
 
       if (dbResult.status === "NOT_FOUND") {
         return this.jsonWithNoStore(
@@ -285,6 +459,7 @@ export class CheckinGateway {
             message: `No registered attendee found for pass ${dbResult.memberCode}.`,
             stats: overview.stats,
             recentScans: overview.recentScans,
+            myActivity,
           } satisfies CheckinApiResponse,
           404
         );
@@ -300,6 +475,7 @@ export class CheckinGateway {
         attendee: dbResult.attendee,
         stats: overview.stats,
         recentScans: overview.recentScans,
+        myActivity,
       };
 
       return this.jsonWithNoStore(responseBody, 200);
