@@ -1,3 +1,4 @@
+import { EXISTING_TEAM_DUPLICATE_EMAIL_MESSAGE } from "@/lib/registrationValidation";
 import type { CheckEmailSuccessResponse } from "@/types/registration";
 import { ServiceUnavailableError } from "../errors";
 import type { RegistrationRepository } from "../repositories/RegistrationRepository";
@@ -31,7 +32,7 @@ export class EmailAvailabilityService {
       ok: true,
       available: !exists,
       message: exists
-        ? "This email is already registered as a leader or member in another team."
+        ? EXISTING_TEAM_DUPLICATE_EMAIL_MESSAGE
         : "Email is available.",
     };
   }

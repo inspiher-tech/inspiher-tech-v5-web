@@ -16,6 +16,8 @@ import {
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useKeydown } from "@/hooks/useKeydown";
 import {
+  SAME_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE,
+  SAME_TEAM_DUPLICATE_EMAIL_MESSAGE,
   cleanText,
   getExpectedRoles,
   validateDuplicateMembers,
@@ -461,7 +463,7 @@ export function RegistrationModal() {
           if (conflictingRole) {
             stepSpecificDupErrors[`members.${step}.personalEmail`] =
               dupErrors[`members.${step}.personalEmail`] ??
-              `Duplicate email: already used by ${MEMBER_ROLE_LABELS[conflictingRole]}.`;
+              SAME_TEAM_DUPLICATE_EMAIL_MESSAGE;
           }
         }
         if (stepCampus) {
@@ -473,7 +475,7 @@ export function RegistrationModal() {
           if (conflictingRole) {
             stepSpecificDupErrors[`members.${step}.campusId`] =
               dupErrors[`members.${step}.campusId`] ??
-              `Duplicate Campus ID: already used by ${MEMBER_ROLE_LABELS[conflictingRole]}.`;
+              SAME_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE;
           }
         }
 
@@ -484,7 +486,6 @@ export function RegistrationModal() {
 
         const checkState = emailChecks[step];
         if (
-          !errors[`members.${step}.personalEmail`] &&
           checkState.checkedEmail === stepEmail &&
           checkState.status === "taken"
         ) {

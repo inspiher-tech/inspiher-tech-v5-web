@@ -1,6 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { MEMBER_ROLE_LABELS } from "@/data/registration";
-import type { NormalizedRegistrationData } from "@/lib/registrationValidation";
+import {
+  EXISTING_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE,
+  EXISTING_TEAM_DUPLICATE_EMAIL_MESSAGE,
+  type NormalizedRegistrationData,
+} from "@/lib/registrationValidation";
 import { ServerEnvConfig } from "@/server/config/env";
 import { normalizeCodePrefix } from "@/server/checkin/QrTokenService";
 import type {
@@ -334,7 +338,7 @@ export class RegistrationRepository {
       for (const member of input.members) {
         if (takenEmails.has(member.personalEmail)) {
           fieldErrors[`members.${member.role}.personalEmail`] =
-            `${MEMBER_ROLE_LABELS[member.role]} email is already registered as a leader or member in another team.`;
+            EXISTING_TEAM_DUPLICATE_EMAIL_MESSAGE;
         }
       }
     }
@@ -361,7 +365,7 @@ export class RegistrationRepository {
       for (const member of input.members) {
         if (takenIds.has(member.campusIdNormalized)) {
           fieldErrors[`members.${member.role}.campusId`] =
-            `Campus ID is already registered under ${input.universityName}.`;
+            EXISTING_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE;
         }
       }
     }
@@ -408,6 +412,9 @@ export class RegistrationRepository {
 
     if (error || !data) {
       if (error?.code === "23505") {
+        // Resolve exact conflicting field(s) without leaking existing team/member PII
+        await this.assertNoConflicts(input);
+
         const errText = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
         if (errText.includes("team_name_normalized")) {
           throw new ConflictError(
@@ -419,17 +426,13 @@ export class RegistrationRepository {
           );
         }
         if (errText.includes("personal_email")) {
-          throw new ConflictError(
-            "One of the team member emails was just registered in another team."
-          );
+          throw new ConflictError(EXISTING_TEAM_DUPLICATE_EMAIL_MESSAGE);
         }
         if (
           errText.includes("uq_university_campus_id") ||
           errText.includes("campus_id_normalized")
         ) {
-          throw new ConflictError(
-            "One of the Campus IDs is already registered under this university."
-          );
+          throw new ConflictError(EXISTING_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE);
         }
         if (errText.includes("team_code") || errText.includes("member_code")) {
           throw new ConflictError(
@@ -437,7 +440,7 @@ export class RegistrationRepository {
           );
         }
         throw new ConflictError(
-          "Team name, member email, or Campus ID is already registered."
+          "Some registration details are already registered with another team."
         );
       }
       throw new Error(

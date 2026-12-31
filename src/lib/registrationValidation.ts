@@ -1,10 +1,19 @@
-import { MEMBER_ROLE_LABELS, UNIVERSITY_OPTIONS } from "@/data/registration";
+import { UNIVERSITY_OPTIONS } from "@/data/registration";
 import type {
   RegistrationFieldErrors,
   RegistrationMemberInput,
   RegistrationMemberRole,
   TeamSize,
 } from "@/types/registration";
+
+export const SAME_TEAM_DUPLICATE_EMAIL_MESSAGE =
+  "This email is already used by another member in this team.";
+export const SAME_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE =
+  "This Campus ID is already used by another member in this team.";
+export const EXISTING_TEAM_DUPLICATE_EMAIL_MESSAGE =
+  "This email is already registered with another team. Use a different email address.";
+export const EXISTING_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE =
+  "This Campus ID is already registered with another team. Check your ID or contact support.";
 
 const UNIVERSITY_SET = new Set<string>(UNIVERSITY_OPTIONS);
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -173,7 +182,7 @@ export function validateDuplicateMembers(
       const priorRole = seenEmails.get(email);
       if (priorRole) {
         errors[`members.${role}.personalEmail`] =
-          `Duplicate email: already used by ${MEMBER_ROLE_LABELS[priorRole]}.`;
+          SAME_TEAM_DUPLICATE_EMAIL_MESSAGE;
       } else {
         seenEmails.set(email, role);
       }
@@ -183,7 +192,7 @@ export function validateDuplicateMembers(
       const priorRole = seenCampusIds.get(campusId);
       if (priorRole) {
         errors[`members.${role}.campusId`] =
-          `Duplicate Campus ID: already used by ${MEMBER_ROLE_LABELS[priorRole]}.`;
+          SAME_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE;
       } else {
         seenCampusIds.set(campusId, role);
       }
