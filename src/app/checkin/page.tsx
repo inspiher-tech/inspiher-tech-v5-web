@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CheckinConsoleClient } from "@/components/checkin/CheckinConsoleClient";
+import {
+  getOperatorPermissions,
+  getOperatorRoleLabel,
+  resolveOperatorRole,
+} from "@/server/auth/OperatorRoles";
 import { checkinGateway } from "@/server/checkin/CheckinGateway";
 import { RegistrationRepository } from "@/server/registration/repositories/RegistrationRepository";
+import type { ExportSummary, OperatorActivityItem } from "@/types/checkin";
 
 export const metadata: Metadata = {
   title: "Check-in Desk",
@@ -31,19 +37,57 @@ export default async function CheckinPage({ searchParams }: CheckinPageProps) {
     redirect(`/checkin/login?next=${encodeURIComponent(nextPath)}`);
   }
 
+  const role = resolveOperatorRole(session.sub, session.role);
+  const roleLabel = getOperatorRoleLabel(role);
+  const permissions = getOperatorPermissions(role);
+
   const repository = new RegistrationRepository();
   const dbConfigured = repository.isConfigured();
 
-  let initialMyActivity: Awaited<
-    ReturnType<RegistrationRepository["getOperatorActivity"]>
-  > = [];
+  let initialMyActivity: OperatorActivityItem[] = [];
+  let initialExportSummary: ExportSummary | null = null;
 
   if (dbConfigured) {
-    try {
-      initialMyActivity = await repository.getOperatorActivity(session.sub);
-    } catch {
-      // Render console cleanly with empty activity; interactive actions will report any transient DB failure
+    const tasks: Promise<void>[] = [];
+
+    if (permissions.canViewAllActivity) {
+      tasks.push(
+        repository
+          .getRecentConfirmedActivity(100)
+          .then((items) => {
+            initialMyActivity = items;
+          })
+          .catch(() => {
+            initialMyActivity = [];
+          })
+      );
+    } else if (permissions.canViewOwnActivity) {
+      tasks.push(
+        repository
+          .getOperatorActivity(session.sub, 50)
+          .then((items) => {
+            initialMyActivity = items;
+          })
+          .catch(() => {
+            initialMyActivity = [];
+          })
+      );
     }
+
+    if (permissions.canExportRegistrations) {
+      tasks.push(
+        repository
+          .getRegistrationExportSummary()
+          .then((summary) => {
+            initialExportSummary = summary;
+          })
+          .catch(() => {
+            initialExportSummary = null;
+          })
+      );
+    }
+
+    await Promise.all(tasks);
   }
 
   return (
@@ -51,11 +95,14 @@ export default async function CheckinPage({ searchParams }: CheckinPageProps) {
       operator={{
         username: session.sub,
         displayName: session.name,
+        role,
+        roleLabel,
       }}
-      initialToken={rawToken ?? null}
+      permissions={permissions}
+      initialToken={permissions.canVerifyQr ? (rawToken ?? null) : null}
       initialMyActivity={initialMyActivity}
+      initialExportSummary={initialExportSummary}
       dbConfigured={dbConfigured}
     />
   );
 }
-

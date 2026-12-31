@@ -22,6 +22,7 @@ import {
   validateMemberFields,
   validateTeamStepFields,
 } from "@/lib/registrationValidation";
+import { downloadTeamPassPdf } from "@/lib/teamPassPdf";
 import type {
   CheckEmailApiResponse,
   RegistrationApiResponse,
@@ -190,6 +191,8 @@ export function RegistrationModal() {
   const [confirmation, setConfirmation] =
     useState<RegistrationConfirmationData | null>(null);
   const [copiedTarget, setCopiedTarget] = useState<string | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfFeedback, setPdfFeedback] = useState<string>("");
 
   const isVisible = isRegistrationOpen && entered;
   const isHidden = !isRegistrationOpen && !entered;
@@ -719,6 +722,23 @@ export function RegistrationModal() {
     }
   };
 
+  const handleDownloadTeamPdf = async () => {
+    if (!confirmation || isGeneratingPdf) return;
+    setIsGeneratingPdf(true);
+    setPdfFeedback("");
+    try {
+      const fileName = await downloadTeamPassPdf(confirmation);
+      setPdfFeedback(`Saved ${fileName}`);
+      window.setTimeout(() => {
+        setPdfFeedback((prev) => (prev === `Saved ${fileName}` ? "" : prev));
+      }, 3200);
+    } catch {
+      setPdfFeedback("Could not generate PDF. Try saving individual QRs.");
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
   const handleReset = () => {
     setDraft(createInitialDraft());
     setFieldErrors({});
@@ -736,6 +756,7 @@ export function RegistrationModal() {
     setFormError("");
     setConfirmation(null);
     setCopiedTarget(null);
+    setPdfFeedback("");
     setCurrentStep("team");
     scrollBodyToTop();
   };
@@ -1100,7 +1121,10 @@ export function RegistrationModal() {
         }
       }}
     >
-      <div className={styles.dialogCard}>
+      <div
+        className={styles.dialogCard}
+        data-confirmed={currentStep === "confirmed" ? "true" : undefined}
+      >
         <div className={styles.cardHead}>
           <div className={styles.topbar}>
             <span className={styles.badge}>{REGISTRATION_MODAL_COPY.badge}</span>
@@ -1202,6 +1226,26 @@ export function RegistrationModal() {
                           {confirmation.universityName}
                         </span>
                       </div>
+                      <div className={styles.pdfActionRow}>
+                        <button
+                          type="button"
+                          className={styles.pdfDownloadBtn}
+                          onClick={handleDownloadTeamPdf}
+                          disabled={isGeneratingPdf}
+                        >
+                          {isGeneratingPdf
+                            ? "Preparing Team PDF..."
+                            : "Download Team PDF"}
+                        </button>
+                        {pdfFeedback && (
+                          <span
+                            className={styles.pdfFeedback}
+                            aria-live="polite"
+                          >
+                            {pdfFeedback}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className={styles.qrBox}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1224,9 +1268,9 @@ export function RegistrationModal() {
                     {confirmation.emailStatusMessage}
                   </div>
                   <p className={styles.saveTip}>
-                    Save a screenshot or copy each pass code now—email delivery
-                    can be delayed on mobile data, and you can check in at the
-                    desk using your pass code.
+                    Download your Team PDF pass above so every member QR and
+                    code stays saved offline—email delivery can occasionally be
+                    delayed on mobile data.
                   </p>
 
                   <div className={styles.memberPasses}>
@@ -1315,6 +1359,14 @@ export function RegistrationModal() {
                     Register another team
                   </button>
                   <div className={styles.actionsEnd}>
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={handleDownloadTeamPdf}
+                      disabled={isGeneratingPdf}
+                    >
+                      {isGeneratingPdf ? "Preparing PDF..." : "Download PDF"}
+                    </button>
                     <button
                       type="button"
                       className="btn"

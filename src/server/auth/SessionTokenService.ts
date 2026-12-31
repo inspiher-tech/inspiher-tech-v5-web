@@ -1,12 +1,14 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import { ServerEnvConfig } from "@/server/config/env";
-import type { CheckinOperatorSession } from "@/types/checkin";
+import type { CheckinOperatorSession, OperatorRole } from "@/types/checkin";
 import { ConfigurationError } from "../registration/errors";
+import { OperatorRoleSchema, resolveOperatorRole } from "./OperatorRoles";
 
 const SessionPayloadSchema = z.object({
   sub: z.string().trim().min(2).max(64),
   name: z.string().trim().min(1).max(80),
+  role: OperatorRoleSchema.optional(),
   iat: z.number().int().positive(),
   exp: z.number().int().positive(),
   jti: z.string().uuid(),
@@ -16,6 +18,7 @@ export class SessionTokenService {
   public issueSessionToken(operator: {
     readonly username: string;
     readonly displayName: string;
+    readonly role?: OperatorRole;
   }): {
     readonly token: string;
     readonly cookieName: string;
@@ -33,9 +36,11 @@ export class SessionTokenService {
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
+    const resolvedRole = resolveOperatorRole(operator.username, operator.role);
     const session: CheckinOperatorSession = {
       sub: operator.username,
       name: operator.displayName,
+      role: resolvedRole,
       iat: nowSec,
       exp: nowSec + config.sessionTtlSeconds,
       jti: crypto.randomUUID(),
@@ -117,14 +122,19 @@ export class SessionTokenService {
       return null;
     }
 
-    const isConfiguredOperator = config.operators.some(
+    const matchedOperator = config.operators.find(
       (op) => op.username === parsed.data.sub.toLowerCase()
     );
-    if (!isConfiguredOperator) {
+    if (!matchedOperator) {
       return null;
     }
 
-    return parsed.data;
+    // Always resolve authoritative role server-side (also stays backward-compatible
+    // with existing signed HttpOnly cookies issued before `role` was included).
+    return {
+      ...parsed.data,
+      role: resolveOperatorRole(parsed.data.sub, matchedOperator.role),
+    };
   }
 
   public static sanitizeNextPath(rawNext: unknown): string {

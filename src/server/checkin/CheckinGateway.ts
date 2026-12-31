@@ -2,6 +2,10 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { OperatorAuthService } from "@/server/auth/OperatorAuthService";
+import {
+  getOperatorPermissions,
+  resolveOperatorRole,
+} from "@/server/auth/OperatorRoles";
 import { SessionTokenService } from "@/server/auth/SessionTokenService";
 import { ServerEnvConfig } from "@/server/config/env";
 import {
@@ -167,6 +171,8 @@ export class CheckinGateway {
           operator: {
             username: operator.username,
             displayName: operator.displayName,
+            role: operator.role,
+            permissions: getOperatorPermissions(operator.role),
           },
           redirectTo,
         },
@@ -200,6 +206,23 @@ export class CheckinGateway {
   public async handleCheckinGet(request: NextRequest): Promise<Response> {
     try {
       const session = await this.requireAuthenticatedSession();
+      const role = resolveOperatorRole(session.sub, session.role);
+      const perms = getOperatorPermissions(role);
+      if (
+        !perms.canViewDesk &&
+        !perms.canViewOwnActivity &&
+        !perms.canViewAllActivity
+      ) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            code: "FORBIDDEN",
+            message: "This account does not have access to the check-in desk.",
+          },
+          403
+        );
+      }
+
       this.enforceSessionLookupLimit(session);
 
       if (!this.repository.isConfigured()) {
@@ -210,6 +233,27 @@ export class CheckinGateway {
 
       const rawQuery = request.nextUrl.searchParams.get("q");
       const mode = request.nextUrl.searchParams.get("mode");
+      if (rawQuery !== null && rawQuery.trim() !== "" && !perms.canLookup) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            code: "FORBIDDEN",
+            message: "This account is not permitted to perform attendee lookups.",
+          },
+          403
+        );
+      }
+      if (mode === "suggest" && !perms.canLookup) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            code: "FORBIDDEN",
+            message: "This account is not permitted to perform attendee lookups.",
+          },
+          403
+        );
+      }
+
       let lookupTeam = null;
       let lookupMatches: Awaited<ReturnType<RegistrationRepository["lookupTeamsByQuery"]>> = [];
       if (rawQuery !== null && rawQuery.trim() !== "") {
@@ -242,7 +286,9 @@ export class CheckinGateway {
 
       const [overview, myActivity] = await Promise.all([
         this.repository.getCheckinOverview(),
-        this.repository.getOperatorActivity(session.sub),
+        perms.canViewAllActivity
+          ? this.repository.getRecentConfirmedActivity(100)
+          : this.repository.getOperatorActivity(session.sub, 50),
       ]);
       const body: CheckinOverviewResponse = {
         ok: true,
@@ -261,6 +307,19 @@ export class CheckinGateway {
     try {
       assertTrustedOrigin(request);
       const session = await this.requireAuthenticatedSession();
+      const role = resolveOperatorRole(session.sub, session.role);
+      const perms = getOperatorPermissions(role);
+      if (!perms.canViewDesk || !perms.canVerifyQr) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            status: "INVALID_PASS",
+            message: "This account does not have check-in desk access.",
+          } satisfies CheckinApiResponse,
+          403
+        );
+      }
+
       this.enforceSessionScanLimit(session);
       this.assertJsonRequest(request, MAX_CHECKIN_BODY_BYTES);
 
@@ -283,8 +342,24 @@ export class CheckinGateway {
         );
       }
 
+      const loadActivity = () =>
+        perms.canViewAllActivity
+          ? this.repository.getRecentConfirmedActivity(100)
+          : this.repository.getOperatorActivity(session.sub, 50);
+
       // Branch A: Batch member confirmation from Team Roster Check-In Card
       if ("memberCodes" in parsedBody.data) {
+        if (!perms.canConfirmCheckin) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              status: "INVALID_PASS",
+              message:
+                "Read-only account: check-in confirmation is disabled for this role.",
+            } satisfies CheckinApiResponse,
+            403
+          );
+        }
         const uniqueCodes = Array.from(
           new Set(
             parsedBody.data.memberCodes.map((rawCode) =>
@@ -339,7 +414,7 @@ export class CheckinGateway {
         const [team, overview, myActivity] = await Promise.all([
           teamCode ? this.repository.lookupTeamByCode(teamCode) : Promise.resolve(null),
           this.repository.getCheckinOverview(),
-          this.repository.getOperatorActivity(session.sub),
+          loadActivity(),
         ]);
 
         const checkedNames = batchResults
@@ -399,16 +474,19 @@ export class CheckinGateway {
           throw err;
         }
 
-        await this.repository.logInvalidCheckinAttempt({
-          memberCode: invalidErr.attemptedCode,
-          operatorUsername: session.sub,
-          operatorDisplayName: session.name,
-          source: (parsedBody.data.source ?? "qr_camera") as CheckinSource,
-        });
+        // Guarantee zero DB mutation for read-only super-viewer accounts
+        if (perms.canConfirmCheckin) {
+          await this.repository.logInvalidCheckinAttempt({
+            memberCode: invalidErr.attemptedCode,
+            operatorUsername: session.sub,
+            operatorDisplayName: session.name,
+            source: (parsedBody.data.source ?? "qr_camera") as CheckinSource,
+          });
+        }
 
         const [overview, myActivity] = await Promise.all([
           this.repository.getCheckinOverview(),
-          this.repository.getOperatorActivity(session.sub),
+          loadActivity(),
         ]);
         return this.jsonWithNoStore(
           {
@@ -428,7 +506,7 @@ export class CheckinGateway {
         const [team, overview, myActivity] = await Promise.all([
           this.repository.lookupTeamByCode(verifiedTarget.teamCode),
           this.repository.getCheckinOverview(),
-          this.repository.getOperatorActivity(session.sub),
+          loadActivity(),
         ]);
 
         if (!team) {
@@ -498,6 +576,18 @@ export class CheckinGateway {
         );
       }
 
+      if (!perms.canConfirmCheckin) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            status: "INVALID_PASS",
+            message:
+              "Read-only account: check-in confirmation is disabled for this role.",
+          } satisfies CheckinApiResponse,
+          403
+        );
+      }
+
       const dbResult = await this.repository.performMemberCheckin({
         memberCode: verifiedTarget.memberCode,
         operatorUsername: session.sub,
@@ -507,7 +597,7 @@ export class CheckinGateway {
 
       const [overview, myActivity] = await Promise.all([
         this.repository.getCheckinOverview(),
-        this.repository.getOperatorActivity(session.sub),
+        loadActivity(),
       ]);
 
       if (dbResult.status === "NOT_FOUND") {

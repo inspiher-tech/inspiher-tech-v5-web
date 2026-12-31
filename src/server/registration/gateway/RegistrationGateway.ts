@@ -4,6 +4,10 @@ import {
   REGISTRATION_LOCKED_MESSAGE,
   getRegistrationWindowStateAt,
 } from "@/data/site";
+import {
+  getOperatorPermissions,
+  resolveOperatorRole,
+} from "@/server/auth/OperatorRoles";
 import { checkinGateway } from "@/server/checkin/CheckinGateway";
 import { ServerEnvConfig } from "@/server/config/env";
 import {
@@ -305,6 +309,15 @@ export class RegistrationGateway {
         throw new RegistrationHttpError({
           message: "Operator authentication required.",
           statusCode: 401,
+          code: "INVALID_REQUEST",
+        });
+      }
+
+      const role = resolveOperatorRole(session.sub, session.role);
+      if (!getOperatorPermissions(role).canResendPass) {
+        throw new RegistrationHttpError({
+          message: "This account is not permitted to resend registration passes.",
+          statusCode: 403,
           code: "INVALID_REQUEST",
         });
       }

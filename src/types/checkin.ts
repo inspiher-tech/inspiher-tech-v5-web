@@ -15,9 +15,42 @@ export type CheckinOutcomeStatus =
   | "INVALID_PASS"
   | "NOT_FOUND";
 
+export type OperatorRole =
+  | "super_viewer"
+  | "desk_operator"
+  | "export_admin"
+  | "restricted";
+
+export interface OperatorPermissions {
+  readonly canViewDesk: boolean;
+  readonly canVerifyQr: boolean;
+  readonly canLookup: boolean;
+  readonly canConfirmCheckin: boolean;
+  readonly canViewAllActivity: boolean;
+  readonly canViewOwnActivity: boolean;
+  readonly canExportRegistrations: boolean;
+  readonly canResendPass: boolean;
+}
+
+export interface ExportUniversitySummaryItem {
+  readonly universityName: string;
+  readonly teamCount: number;
+  readonly memberCount: number;
+}
+
+export interface ExportSummary {
+  readonly totalTeams: number;
+  readonly totalMembers: number;
+  readonly universityCount: number;
+  readonly totalCheckedIn: number;
+  readonly generatedAtIso: string;
+  readonly universities: readonly ExportUniversitySummaryItem[];
+}
+
 export interface CheckinOperatorSession {
   readonly sub: string;
   readonly name: string;
+  readonly role?: OperatorRole;
   readonly iat: number;
   readonly exp: number;
   readonly jti: string;
@@ -83,6 +116,7 @@ export interface OperatorActivityItem {
   readonly teamName: string;
   readonly source: CheckinSource;
   readonly scannedAtIso: string;
+  readonly operatorDisplayName?: string;
 }
 
 export interface BatchCheckinMemberResult {

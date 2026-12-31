@@ -2,14 +2,25 @@
 
 import jsQR from "jsqr";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   CheckedInAttendeeDetails,
   CheckinApiResponse,
+  CheckinLookupMember,
   CheckinLookupTeam,
   CheckinOverviewResponse,
   CheckinSource,
+  ExportSummary,
   OperatorActivityItem,
+  OperatorPermissions,
+  OperatorRole,
 } from "@/types/checkin";
 import styles from "./CheckinViews.module.css";
 
@@ -17,17 +28,29 @@ interface CheckinConsoleClientProps {
   readonly operator: {
     readonly username: string;
     readonly displayName: string;
+    readonly role: OperatorRole;
+    readonly roleLabel: string;
   };
+  readonly permissions: OperatorPermissions;
   readonly initialToken: string | null;
   readonly initialMyActivity: readonly OperatorActivityItem[];
+  readonly initialExportSummary: ExportSummary | null;
   readonly dbConfigured: boolean;
 }
 
 type DeskTab = "checkin" | "activity";
+type ScanStatus = "idle" | "live" | "locked" | "paused";
 
 interface PersistedDeskState {
   readonly activeTab: DeskTab;
   readonly manualQuery: string;
+}
+
+interface RankedSuggestion {
+  readonly team: CheckinLookupTeam;
+  readonly matchedMember: CheckinLookupMember | null;
+  readonly matchedLabel: string | null;
+  readonly score: number;
 }
 
 type PopupSheetState =
@@ -41,6 +64,7 @@ type PopupSheetState =
       readonly kind: "team";
       readonly team: CheckinLookupTeam;
       readonly selectedCodes: ReadonlySet<string>;
+      readonly highlightMemberCode: string | null;
     }
   | {
       readonly kind: "confirmed";
@@ -54,10 +78,11 @@ type PopupSheetState =
       readonly message: string;
     };
 
-const SCAN_INTERVAL_MS = 180;
+const SCAN_INTERVAL_MS = 160;
 const SCAN_CANVAS_MAX_WIDTH = 540;
-const SUGGEST_DEBOUNCE_MS = 180;
-const SUCCESS_AUTO_CLOSE_MS = 1200;
+const SUGGEST_DEBOUNCE_MS = 160;
+const SUCCESS_AUTO_CLOSE_MS = 950;
+const EXPORT_ENDPOINT = "/api/v1/exports/registrations";
 
 function formatLocalTime(iso: string): string {
   try {
@@ -118,14 +143,134 @@ function detectExactMemberCode(rawQuery: string): string | null {
   return `INSPT-${num}#${match[2]}`;
 }
 
+function normalizeQueryForMatch(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+/**
+ * Safely highlights matched substrings using pure React nodes (zero innerHTML).
+ */
+function renderHighlightedText(text: string, rawQuery: string): ReactNode {
+  const needle = rawQuery.trim();
+  if (needle.length < 2) return text;
+  const lowerText = text.toLowerCase();
+  const lowerNeedle = needle.toLowerCase();
+  const idx = lowerText.indexOf(lowerNeedle);
+  if (idx === -1) return text;
+
+  const before = text.slice(0, idx);
+  const match = text.slice(idx, idx + needle.length);
+  const after = text.slice(idx + needle.length);
+  return (
+    <>
+      {before}
+      <mark className={styles.matchMark}>{match}</mark>
+      {after}
+    </>
+  );
+}
+
+/**
+ * Ranks suggestions and surfaces the exact matched member (non-truncated)
+ * so searching "Methum" vs "Kasuni" in the same team immediately shows
+ * who matched and their role order (#1 Team Leader / #2 Member 01).
+ */
+function rankAndAnnotateSuggestions(
+  teams: readonly CheckinLookupTeam[],
+  rawQuery: string
+): RankedSuggestion[] {
+  const q = normalizeQueryForMatch(rawQuery);
+  const exactMemberCode = detectExactMemberCode(rawQuery);
+  const normalizedCode = q.replace(/^inpt-/, "inspt-");
+
+  return teams
+    .map((team) => {
+      const teamCodeLower = team.teamCode.toLowerCase();
+      const teamNameLower = team.teamName.toLowerCase();
+
+      let matchedMember: CheckinLookupMember | null = null;
+      let matchedLabel: string | null = null;
+      let score = 0;
+
+      if (exactMemberCode) {
+        const hit = team.members.find((m) => m.memberCode === exactMemberCode);
+        if (hit) {
+          matchedMember = hit;
+          matchedLabel = "Pass Match";
+          score = 100;
+        }
+      }
+
+      if (!matchedMember && q.length >= 2) {
+        // Prioritize member name match (startsWith > includes)
+        let bestMemberScore = 0;
+        for (const m of team.members) {
+          const nameLower = m.preferredName.toLowerCase();
+          const campusLower = m.campusId.toLowerCase();
+          if (nameLower === q) {
+            if (95 > bestMemberScore) {
+              bestMemberScore = 95;
+              matchedMember = m;
+              matchedLabel = "Matched";
+            }
+          } else if (nameLower.startsWith(q)) {
+            if (85 > bestMemberScore) {
+              bestMemberScore = 85;
+              matchedMember = m;
+              matchedLabel = "Matched";
+            }
+          } else if (nameLower.includes(q)) {
+            if (75 > bestMemberScore) {
+              bestMemberScore = 75;
+              matchedMember = m;
+              matchedLabel = "Matched";
+            }
+          } else if (campusLower.includes(q)) {
+            if (70 > bestMemberScore) {
+              bestMemberScore = 70;
+              matchedMember = m;
+              matchedLabel = "ID Match";
+            }
+          }
+        }
+        score = Math.max(score, bestMemberScore);
+      }
+
+      if (teamCodeLower === normalizedCode || teamCodeLower.endsWith(q)) {
+        score = Math.max(score, /^\d+$/.test(q) ? 90 : 98);
+      } else if (teamNameLower === q) {
+        score = Math.max(score, 88);
+      } else if (teamNameLower.includes(q)) {
+        score = Math.max(score, 60);
+      } else if (teamCodeLower.includes(normalizedCode)) {
+        score = Math.max(score, 50);
+      }
+
+      return { team, matchedMember, matchedLabel, score };
+    })
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.team.teamCode.localeCompare(b.team.teamCode);
+    });
+}
+
 export function CheckinConsoleClient({
   operator,
+  permissions,
   initialToken,
   initialMyActivity,
+  initialExportSummary,
   dbConfigured,
 }: CheckinConsoleClientProps) {
   const router = useRouter();
   const storageKey = `ihv5_checkin_state:${operator.username}`;
+
+  const isReadOnly =
+    permissions.canViewDesk && !permissions.canConfirmCheckin;
+  const isExportOnly =
+    !permissions.canViewDesk && permissions.canExportRegistrations;
+  const isRestricted =
+    !permissions.canViewDesk && !permissions.canExportRegistrations;
 
   const [activeTab, setActiveTab] = useState<DeskTab>("checkin");
   const [profileOpen, setProfileOpen] = useState(false);
@@ -142,6 +287,7 @@ export function CheckinConsoleClient({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [cameraActive, setCameraActive] = useState(false);
+  const [scanStatus, setScanStatus] = useState<ScanStatus>("idle");
   const [cameraError, setCameraError] = useState("");
   const [isDecodingImage, setIsDecodingImage] = useState(false);
 
@@ -153,11 +299,17 @@ export function CheckinConsoleClient({
   const scanTimerRef = useRef<number>(0);
   const autoCloseTimerRef = useRef<number>(0);
   const suggestAbortRef = useRef<AbortController | null>(null);
+  const verifyAbortRef = useRef<AbortController | null>(null);
   const lastScanRef = useRef<{ value: string; ts: number }>({ value: "", ts: 0 });
   const scanPausedRef = useRef(false);
   const isSubmittingRef = useRef(false);
   const restoredStateRef = useRef(false);
   const initialHandledRef = useRef(false);
+
+  const rankedSuggestions = useMemo(
+    () => rankAndAnnotateSuggestions(suggestions, query),
+    [suggestions, query]
+  );
 
   const persistState = useCallback(
     (next: PersistedDeskState) => {
@@ -179,8 +331,10 @@ export function CheckinConsoleClient({
 
   const closePopup = useCallback(() => {
     clearAutoClose();
+    verifyAbortRef.current?.abort();
     setPopup(null);
     scanPausedRef.current = false;
+    setScanStatus((prev) => (prev === "idle" ? "idle" : "live"));
   }, [clearAutoClose]);
 
   const scheduleAutoClose = useCallback(() => {
@@ -189,6 +343,7 @@ export function CheckinConsoleClient({
       autoCloseTimerRef.current = 0;
       setPopup(null);
       scanPausedRef.current = false;
+      setScanStatus((prev) => (prev === "idle" ? "idle" : "live"));
     }, SUCCESS_AUTO_CLOSE_MS);
   }, [clearAutoClose]);
 
@@ -196,6 +351,7 @@ export function CheckinConsoleClient({
     return () => {
       clearAutoClose();
       suggestAbortRef.current?.abort();
+      verifyAbortRef.current?.abort();
     };
   }, [clearAutoClose]);
 
@@ -227,7 +383,7 @@ export function CheckinConsoleClient({
     };
   }, [closePopup, popup, profileOpen]);
 
-  // Pause scanner automatically whenever a popup sheet is open
+  // Sync paused state cleanly when popup opens/closes
   useEffect(() => {
     scanPausedRef.current = popup !== null || isSubmitting;
   }, [isSubmitting, popup]);
@@ -248,6 +404,9 @@ export function CheckinConsoleClient({
   }, []);
 
   const refreshMyActivity = useCallback(async () => {
+    if (!permissions.canViewOwnActivity && !permissions.canViewAllActivity) {
+      return;
+    }
     setIsRefreshingActivity(true);
     try {
       const response = await fetch("/api/v1/checkin", { cache: "no-store" });
@@ -265,13 +424,19 @@ export function CheckinConsoleClient({
     } finally {
       setIsRefreshingActivity(false);
     }
-  }, [router]);
+  }, [permissions.canViewAllActivity, permissions.canViewOwnActivity, router]);
 
-  // Verify QR scan (NO silent auto-attend — always opens popup sheet)
+  // Verify QR scan (NO silent auto-attend — instant visual lock feedback + AbortController)
   const verifyScannedQr = useCallback(
     async (rawInput: string, source: CheckinSource) => {
-      if (isSubmittingRef.current) return;
+      if (!permissions.canVerifyQr || isSubmittingRef.current) return;
+
+      verifyAbortRef.current?.abort();
+      const controller = new AbortController();
+      verifyAbortRef.current = controller;
+
       scanPausedRef.current = true;
+      setScanStatus("locked");
       isSubmittingRef.current = true;
       setIsSubmitting(true);
       clearAutoClose();
@@ -281,7 +446,10 @@ export function CheckinConsoleClient({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ input: rawInput, source, mode: "verify" }),
+          signal: controller.signal,
         });
+
+        if (controller.signal.aborted) return;
 
         if (response.status === 401) {
           router.replace("/checkin/login?next=%2Fcheckin");
@@ -290,19 +458,23 @@ export function CheckinConsoleClient({
         }
 
         const body = (await response.json()) as CheckinApiResponse;
+        if (controller.signal.aborted) return;
         if (body.myActivity) setMyActivity(body.myActivity);
 
         if (body.status === "TEAM_ROSTER" && body.team) {
           updateCachedTeam(body.team);
+          setScanStatus("paused");
           setPopup({
             kind: "team",
             team: body.team,
             selectedCodes: new Set(),
+            highlightMemberCode: null,
           });
           return;
         }
 
         if (body.status === "VERIFIED_MEMBER" && body.attendee) {
+          setScanStatus("paused");
           setPopup({
             kind: "member",
             attendee: body.attendee,
@@ -313,6 +485,7 @@ export function CheckinConsoleClient({
         }
 
         if (body.status === "ALREADY_CHECKED_IN" && body.attendee) {
+          setScanStatus("paused");
           setPopup({
             kind: "member",
             attendee: body.attendee,
@@ -323,30 +496,49 @@ export function CheckinConsoleClient({
         }
 
         triggerErrorHaptic();
+        setScanStatus("paused");
         setPopup({
           kind: "error",
           title: body.status === "NOT_FOUND" ? "Not Found" : "Invalid QR Pass",
           message: body.message || "This QR code could not be verified.",
         });
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
         triggerErrorHaptic();
+        setScanStatus("paused");
         setPopup({
           kind: "error",
           title: "Connection Error",
           message: "Unable to verify QR code right now. Please retry.",
         });
       } finally {
-        isSubmittingRef.current = false;
-        setIsSubmitting(false);
+        if (!controller.signal.aborted) {
+          isSubmittingRef.current = false;
+          setIsSubmitting(false);
+        }
       }
     },
-    [clearAutoClose, router, triggerErrorHaptic, updateCachedTeam]
+    [
+      clearAutoClose,
+      permissions.canVerifyQr,
+      router,
+      triggerErrorHaptic,
+      updateCachedTeam,
+    ]
   );
 
-  // Confirm check-in (from either Individual or Team Roster popup)
+  // Confirm check-in (strictly blocked for read-only accounts both client & server)
   const confirmMembers = useCallback(
     async (memberCodes: readonly string[], source: CheckinSource) => {
-      if (memberCodes.length === 0 || isSubmittingRef.current) return;
+      if (
+        !permissions.canConfirmCheckin ||
+        memberCodes.length === 0 ||
+        isSubmittingRef.current
+      ) {
+        return;
+      }
       isSubmittingRef.current = true;
       setIsSubmitting(true);
 
@@ -410,11 +602,18 @@ export function CheckinConsoleClient({
         setIsSubmitting(false);
       }
     },
-    [router, scheduleAutoClose, triggerErrorHaptic, updateCachedTeam]
+    [
+      permissions.canConfirmCheckin,
+      router,
+      scheduleAutoClose,
+      triggerErrorHaptic,
+      updateCachedTeam,
+    ]
   );
 
   // Instant debounced auto-suggest with AbortController
   useEffect(() => {
+    if (!permissions.canLookup) return;
     const clean = query.trim();
     const isValidQuery = /^\d{1,6}$/.test(clean) || clean.length >= 2;
 
@@ -458,7 +657,9 @@ export function CheckinConsoleClient({
 
         if (!res.ok || !body.ok) {
           setSuggestions([]);
-          setLookupError(body.ok ? "Lookup failed." : body.message || "Lookup failed.");
+          setLookupError(
+            body.ok ? "Lookup failed." : body.message || "Lookup failed."
+          );
           return;
         }
 
@@ -485,11 +686,13 @@ export function CheckinConsoleClient({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, router]);
+  }, [permissions.canLookup, query, router]);
 
   // Restore activeTab / query from sessionStorage (StrictMode-safe)
   useEffect(() => {
-    if (restoredStateRef.current || initialToken) return;
+    if (!permissions.canViewDesk || restoredStateRef.current || initialToken) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       if (restoredStateRef.current) return;
       restoredStateRef.current = true;
@@ -509,11 +712,13 @@ export function CheckinConsoleClient({
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialToken, refreshMyActivity, storageKey]);
+  }, [initialToken, permissions.canViewDesk, refreshMyActivity, storageKey]);
 
   // Auto-verify token opened via native phone camera (/checkin?t=...)
   useEffect(() => {
-    if (!initialToken || initialHandledRef.current) return;
+    if (!permissions.canVerifyQr || !initialToken || initialHandledRef.current) {
+      return;
+    }
     const tokenUrl = `/checkin?t=${encodeURIComponent(initialToken)}`;
     const timer = window.setTimeout(() => {
       if (initialHandledRef.current) return;
@@ -523,9 +728,9 @@ export function CheckinConsoleClient({
       void verifyScannedQr(tokenUrl, "qr_url");
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialToken, verifyScannedQr]);
+  }, [initialToken, permissions.canVerifyQr, verifyScannedQr]);
 
-  // Rear-camera-only lifecycle + throttled jsQR decoder (~5.5 fps)
+  // Rear-camera-only lifecycle + throttled jsQR decoder (~6 fps)
   const stopCamera = useCallback(() => {
     if (scanTimerRef.current) {
       window.clearTimeout(scanTimerRef.current);
@@ -539,6 +744,7 @@ export function CheckinConsoleClient({
       videoRef.current.srcObject = null;
     }
     setCameraActive(false);
+    setScanStatus("idle");
   }, []);
 
   useEffect(() => {
@@ -596,6 +802,7 @@ export function CheckinConsoleClient({
               if (!isRepeat) {
                 lastScanRef.current = { value: decoded.data, ts: now };
                 scanPausedRef.current = true;
+                setScanStatus("locked");
                 void verifyScannedQrRef.current(decoded.data, "qr_camera");
               }
             }
@@ -659,6 +866,7 @@ export function CheckinConsoleClient({
       streamRef.current = stream;
       scanPausedRef.current = false;
       setCameraActive(true);
+      setScanStatus("live");
     } catch (err) {
       stopCamera();
       setCameraError(describeCameraError(err));
@@ -719,10 +927,13 @@ export function CheckinConsoleClient({
     }
   };
 
-  const openTeamRosterPopup = (team: CheckinLookupTeam) => {
+  const openTeamRosterPopup = (
+    team: CheckinLookupTeam,
+    highlightMemberCode: string | null = null
+  ) => {
     const exactMemberCode = detectExactMemberCode(query);
     const initialSelected = new Set<string>();
-    if (exactMemberCode) {
+    if (permissions.canConfirmCheckin && exactMemberCode) {
       const match = team.members.find(
         (m) => m.memberCode === exactMemberCode && !m.checkedIn
       );
@@ -732,10 +943,12 @@ export function CheckinConsoleClient({
       kind: "team",
       team,
       selectedCodes: initialSelected,
+      highlightMemberCode,
     });
   };
 
   const togglePopupMember = (memberCode: string) => {
+    if (!permissions.canConfirmCheckin) return;
     setPopup((prev) => {
       if (!prev || prev.kind !== "team") return prev;
       const next = new Set(prev.selectedCodes);
@@ -746,6 +959,7 @@ export function CheckinConsoleClient({
   };
 
   const toggleSelectAllPopup = () => {
+    if (!permissions.canConfirmCheckin) return;
     setPopup((prev) => {
       if (!prev || prev.kind !== "team") return prev;
       const unchecked = prev.team.members
@@ -807,14 +1021,237 @@ export function CheckinConsoleClient({
     teamPopupUnchecked.length > 0 &&
     teamPopupSelectedList.length === teamPopupUnchecked.length;
 
+  const scanLabel =
+    scanStatus === "locked"
+      ? "QR Locked · Verifying…"
+      : scanStatus === "paused"
+        ? "Paused"
+        : "Live";
+
+  // Dedicated restricted view (fail-closed unrecognized accounts)
+  if (isRestricted) {
+    return (
+      <main className={`${styles.deskPage} ${styles.gridBg}`}>
+        <div className={styles.deskShell}>
+          <header className={styles.slimBar}>
+            <div className={styles.deskBrand}>
+              <span className={styles.brandFull}>InspiHER Portal</span>
+              <span className={styles.brandShort}>IH Portal</span>
+            </div>
+            <div />
+            <div className={styles.profileWrap} ref={profileMenuRef}>
+              <button
+                type="button"
+                className={styles.avatarBtn}
+                aria-label="Account menu"
+                aria-expanded={profileOpen}
+                onClick={() => setProfileOpen((prev) => !prev)}
+                data-profile-btn
+              >
+                {getInitials(operator.displayName)}
+              </button>
+              {profileOpen && (
+                <div className={styles.profilePopover} role="menu">
+                  <div className={styles.profileName}>{operator.displayName}</div>
+                  <div className={styles.profileUser}>
+                    @{operator.username} · {operator.roleLabel}
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.popoverSignOut}
+                    onClick={() => void handleLogout()}
+                    data-logout-btn
+                  >
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          </header>
+
+          <section className={styles.exportCenter}>
+            <div className={styles.exportCard}>
+              <span className={styles.eyebrow}>ACCESS RESTRICTED</span>
+              <h1 className={styles.exportTitle}>No Desk Permissions</h1>
+              <p className={styles.subtitle}>
+                Your account (@{operator.username}) is not assigned a check-in
+                or export role. Contact the system owner if you need access.
+              </p>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void handleLogout()}
+              >
+                Sign out
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  // Dedicated single-screen Direct Export Console for `export_admin`
+  if (isExportOnly) {
+    return (
+      <main className={`${styles.deskPage} ${styles.gridBg}`}>
+        <div className={styles.deskShell}>
+          <header className={styles.slimBar}>
+            <div className={styles.deskBrand} aria-label="InspiHER Export Portal">
+              <span className={styles.brandFull}>InspiHER Export</span>
+              <span className={styles.brandShort}>IH Export</span>
+            </div>
+            <span className={styles.roleChip} data-role="export_admin">
+              EXPORT ONLY
+            </span>
+            <div className={styles.profileWrap} ref={profileMenuRef}>
+              <button
+                type="button"
+                className={styles.avatarBtn}
+                aria-label="Account menu"
+                aria-expanded={profileOpen}
+                onClick={() => setProfileOpen((prev) => !prev)}
+                data-profile-btn
+              >
+                {getInitials(operator.displayName)}
+              </button>
+              {profileOpen && (
+                <div className={styles.profilePopover} role="menu">
+                  <div className={styles.profileName}>{operator.displayName}</div>
+                  <div className={styles.profileUser}>
+                    @{operator.username} · {operator.roleLabel}
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.popoverSignOut}
+                    onClick={() => void handleLogout()}
+                    data-logout-btn
+                  >
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          </header>
+
+          {!dbConfigured && (
+            <div className={styles.alertWarn}>
+              Database is not configured on this server.
+            </div>
+          )}
+
+          <section className={styles.exportCenter} data-export-portal>
+            <div className={styles.exportCard}>
+              <div className={styles.exportCardHead}>
+                <div>
+                  <span className={styles.eyebrow}>
+                    INSPIHER&#123;TECH&#125; V5.0 · REGISTRATIONS
+                  </span>
+                  <h1 className={styles.exportTitle}>
+                    Direct Excel Summary Export
+                  </h1>
+                  <p className={styles.subtitle}>
+                    Downloads the 4-sheet workbook (University Wise, Teams,
+                    University Tables, University Member Details) with live
+                    Excel formulas and formatted text IDs.
+                  </p>
+                </div>
+                <a
+                  href={EXPORT_ENDPOINT}
+                  download="InspiHER_V5_Registration_Summary.xlsx"
+                  className={`btn ${styles.exportDownloadBtn}`}
+                  data-export-xlsx-btn
+                >
+                  Download .xlsx Workbook
+                </a>
+              </div>
+
+              {initialExportSummary && (
+                <>
+                  <div className={styles.exportStatsGrid}>
+                    <div className={styles.exportStatTile}>
+                      <span className={styles.exportStatLabel}>Teams</span>
+                      <strong className={styles.exportStatVal}>
+                        {initialExportSummary.totalTeams}
+                      </strong>
+                    </div>
+                    <div className={styles.exportStatTile}>
+                      <span className={styles.exportStatLabel}>Members</span>
+                      <strong className={styles.exportStatVal}>
+                        {initialExportSummary.totalMembers}
+                      </strong>
+                    </div>
+                    <div className={styles.exportStatTile}>
+                      <span className={styles.exportStatLabel}>Universities</span>
+                      <strong className={styles.exportStatVal}>
+                        {initialExportSummary.universityCount}
+                      </strong>
+                    </div>
+                    <div className={styles.exportStatTile}>
+                      <span className={styles.exportStatLabel}>Checked In</span>
+                      <strong className={styles.exportStatVal}>
+                        {initialExportSummary.totalCheckedIn}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className={styles.exportTableWrap}>
+                    <table className={styles.exportTable}>
+                      <thead>
+                        <tr>
+                          <th>University</th>
+                          <th>Teams</th>
+                          <th>Members</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {initialExportSummary.universities.length === 0 ? (
+                          <tr>
+                            <td colSpan={3} className={styles.exportEmpty}>
+                              No team registrations recorded yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          initialExportSummary.universities.map((u) => (
+                            <tr key={u.universityName}>
+                              <td>{u.universityName}</td>
+                              <td className={styles.exportNum}>{u.teamCount}</td>
+                              <td className={styles.exportNum}>
+                                {u.memberCount}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className={`${styles.deskPage} ${styles.gridBg}`}>
       <div className={styles.deskShell}>
         {/* Slim Single-Row Header */}
         <header className={styles.slimBar}>
-          <div className={styles.deskBrand} aria-label="InspiHER Check-In Desk">
-            <span className={styles.brandFull}>InspiHER Desk</span>
-            <span className={styles.brandShort}>IH Desk</span>
+          <div className={styles.brandGroup}>
+            <div
+              className={styles.deskBrand}
+              aria-label="InspiHER Check-In Desk"
+            >
+              <span className={styles.brandFull}>InspiHER Desk</span>
+              <span className={styles.brandShort}>IH Desk</span>
+            </div>
+            {isReadOnly && (
+              <span className={styles.roleChip} data-role="super_viewer">
+                READ-ONLY
+              </span>
+            )}
           </div>
 
           <nav className={styles.inlineTabs} aria-label="Check-in desk views">
@@ -834,36 +1271,61 @@ export function CheckinConsoleClient({
               onClick={() => handleTabChange("activity")}
               data-tab="activity"
             >
-              My Activity
+              {permissions.canViewAllActivity ? "Activity" : "My Activity"}
               <span className={styles.tabBadge}>{myActivity.length}</span>
             </button>
           </nav>
 
-          <div className={styles.profileWrap} ref={profileMenuRef}>
-            <button
-              type="button"
-              className={styles.avatarBtn}
-              aria-label="Operator menu"
-              aria-expanded={profileOpen}
-              onClick={() => setProfileOpen((prev) => !prev)}
-              data-profile-btn
-            >
-              {getInitials(operator.displayName)}
-            </button>
-            {profileOpen && (
-              <div className={styles.profilePopover} role="menu">
-                <div className={styles.profileName}>{operator.displayName}</div>
-                <div className={styles.profileUser}>@{operator.username}</div>
-                <button
-                  type="button"
-                  className={styles.popoverSignOut}
-                  onClick={() => void handleLogout()}
-                  data-logout-btn
-                >
-                  Sign out
-                </button>
-              </div>
+          <div className={styles.headerActions}>
+            {permissions.canExportRegistrations && (
+              <a
+                href={EXPORT_ENDPOINT}
+                download="InspiHER_V5_Registration_Summary.xlsx"
+                className={styles.headerExportBtn}
+                data-export-xlsx-btn
+              >
+                Export .xlsx
+              </a>
             )}
+            <div className={styles.profileWrap} ref={profileMenuRef}>
+              <button
+                type="button"
+                className={styles.avatarBtn}
+                aria-label="Operator menu"
+                aria-expanded={profileOpen}
+                onClick={() => setProfileOpen((prev) => !prev)}
+                data-profile-btn
+              >
+                {getInitials(operator.displayName)}
+              </button>
+              {profileOpen && (
+                <div className={styles.profilePopover} role="menu">
+                  <div className={styles.profileName}>
+                    {operator.displayName}
+                  </div>
+                  <div className={styles.profileUser}>
+                    @{operator.username} · {operator.roleLabel}
+                  </div>
+                  {permissions.canExportRegistrations && (
+                    <a
+                      href={EXPORT_ENDPOINT}
+                      download="InspiHER_V5_Registration_Summary.xlsx"
+                      className={styles.popoverExportLink}
+                    >
+                      Download Excel (.xlsx)
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className={styles.popoverSignOut}
+                    onClick={() => void handleLogout()}
+                    data-logout-btn
+                  >
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -878,11 +1340,16 @@ export function CheckinConsoleClient({
             {/* Left Column: Back-Camera Scanner */}
             <section className={styles.deskCard} aria-label="QR Scanner">
               <div className={styles.cardTopRow}>
-                <span className={styles.eyebrow}>QR SCANNER</span>
+                <span className={styles.eyebrow}>
+                  QR SCANNER{isReadOnly ? " · VERIFY ONLY" : ""}
+                </span>
                 {cameraActive && (
-                  <span className={styles.liveDot}>
+                  <span
+                    className={styles.liveDot}
+                    data-status={scanStatus}
+                  >
                     <i aria-hidden="true" />
-                    {popup ? "Paused" : "Live"}
+                    {scanLabel}
                   </span>
                 )}
               </div>
@@ -923,6 +1390,7 @@ export function CheckinConsoleClient({
               <div
                 className={styles.scannerFrame}
                 data-active={cameraActive}
+                data-status={scanStatus}
               >
                 {cameraActive ? (
                   <>
@@ -935,9 +1403,14 @@ export function CheckinConsoleClient({
                     />
                     <div
                       className={styles.scannerReticle}
-                      data-paused={popup !== null}
+                      data-status={scanStatus}
                       aria-hidden="true"
                     />
+                    {scanStatus === "locked" && (
+                      <div className={styles.scanLockPill} aria-live="polite">
+                        QR Locked · Verifying…
+                      </div>
+                    )}
                   </>
                 ) : (
                   <button
@@ -1023,28 +1496,37 @@ export function CheckinConsoleClient({
                 {!trimmedQuery ? (
                   <p className={styles.suggestHint}>
                     Start typing to see instant team matches — tap any result to
-                    open check-in.
+                    {isReadOnly ? " inspect roster." : " open check-in."}
                   </p>
                 ) : !hasMinQuery ? (
                   <p className={styles.suggestHint}>
                     Type a team number (e.g. 0006) or at least 2 characters.
                   </p>
-                ) : !isSearching && suggestions.length === 0 && !lookupError ? (
+                ) : !isSearching &&
+                  rankedSuggestions.length === 0 &&
+                  !lookupError ? (
                   <p className={styles.suggestHint}>
                     No teams matching “{trimmedQuery}”.
                   </p>
                 ) : (
-                  suggestions.map((team) => {
+                  rankedSuggestions.map(({ team, matchedMember, matchedLabel }) => {
                     const checked = team.members.filter((m) => m.checkedIn).length;
-                    const memberPreview = team.members
-                      .map((m) => m.preferredName)
-                      .join(" · ");
+                    const otherMembers = matchedMember
+                      ? team.members.filter(
+                          (m) => m.memberCode !== matchedMember.memberCode
+                        )
+                      : team.members;
                     return (
                       <button
                         key={team.teamCode}
                         type="button"
                         className={styles.suggestItem}
-                        onClick={() => openTeamRosterPopup(team)}
+                        onClick={() =>
+                          openTeamRosterPopup(
+                            team,
+                            matchedMember?.memberCode ?? null
+                          )
+                        }
                         data-suggest-team={team.teamCode}
                       >
                         <div className={styles.suggestMain}>
@@ -1053,12 +1535,32 @@ export function CheckinConsoleClient({
                               {team.teamCode}
                             </span>
                             <span className={styles.suggestTeamName}>
-                              {team.teamName}
+                              {renderHighlightedText(team.teamName, query)}
                             </span>
                           </div>
-                          <span className={styles.suggestMembers}>
-                            {memberPreview}
-                          </span>
+                          {matchedMember ? (
+                            <span className={styles.matchedMemberLine}>
+                              <span className={styles.matchedTag}>
+                                {matchedLabel ?? "Matched"}:
+                              </span>{" "}
+                              <strong className={styles.matchedName}>
+                                {renderHighlightedText(
+                                  matchedMember.preferredName,
+                                  query
+                                )}
+                              </strong>{" "}
+                              · #{matchedMember.memberOrder}{" "}
+                              {matchedMember.roleLabel}
+                            </span>
+                          ) : null}
+                          {otherMembers.length > 0 && (
+                            <span className={styles.suggestMembers}>
+                              {matchedMember ? "Also: " : ""}
+                              {otherMembers
+                                .map((m) => m.preferredName)
+                                .join(" · ")}
+                            </span>
+                          )}
                         </div>
                         <span
                           className={styles.suggestCount}
@@ -1074,9 +1576,13 @@ export function CheckinConsoleClient({
             </section>
           </div>
         ) : (
-          <section className={styles.deskCard} data-activity-panel>
+          <section className={`${styles.deskCard} ${styles.activityCard}`} data-activity-panel>
             <div className={styles.cardTopRow}>
-              <span className={styles.eyebrow}>MY ACTIVITY</span>
+              <span className={styles.eyebrow}>
+                {permissions.canViewAllActivity
+                  ? "ALL CHECK-IN ACTIVITY (LAST 100)"
+                  : "MY ACTIVITY"}
+              </span>
               <button
                 type="button"
                 className={styles.secondaryBtn}
@@ -1090,7 +1596,9 @@ export function CheckinConsoleClient({
 
             {myActivity.length === 0 ? (
               <p className={styles.suggestHint}>
-                No check-ins confirmed under your account yet.
+                {permissions.canViewAllActivity
+                  ? "No confirmed check-ins recorded yet."
+                  : "No check-ins confirmed under your account yet."}
               </p>
             ) : (
               <div className={styles.activityList} data-my-activity-list>
@@ -1106,6 +1614,10 @@ export function CheckinConsoleClient({
                           {item.memberCode}
                         </strong>{" "}
                         · {item.teamCode}
+                        {permissions.canViewAllActivity &&
+                          item.operatorDisplayName && (
+                            <> · by {item.operatorDisplayName}</>
+                          )}
                       </span>
                     </div>
                     <span className={styles.activityTime}>
@@ -1139,8 +1651,18 @@ export function CheckinConsoleClient({
               <>
                 <div className={styles.sheetHeader}>
                   <div>
-                    <div className={styles.suggestCode}>
-                      {popup.team.teamCode}
+                    <div className={styles.sheetBadgeRow}>
+                      <span className={styles.suggestCode}>
+                        {popup.team.teamCode}
+                      </span>
+                      {isReadOnly && (
+                        <span
+                          className={styles.roleChip}
+                          data-role="super_viewer"
+                        >
+                          READ-ONLY VIEW
+                        </span>
+                      )}
                     </div>
                     <h2 className={styles.sheetTitle}>{popup.team.teamName}</h2>
                     <p className={styles.sheetSub}>
@@ -1164,6 +1686,8 @@ export function CheckinConsoleClient({
                     const isChecked =
                       member.checkedIn ||
                       popup.selectedCodes.has(member.memberCode);
+                    const isMatchHighlight =
+                      popup.highlightMemberCode === member.memberCode;
                     return (
                       <label
                         key={member.memberCode}
@@ -1173,24 +1697,32 @@ export function CheckinConsoleClient({
                           !member.checkedIn &&
                           popup.selectedCodes.has(member.memberCode)
                         }
+                        data-matched={isMatchHighlight ? "true" : undefined}
+                        data-readonly={isReadOnly ? "true" : undefined}
                         data-lookup-member={member.memberCode}
                       >
                         <input
                           type="checkbox"
                           className={styles.memberCheckbox}
                           checked={isChecked}
-                          disabled={member.checkedIn || isSubmitting}
+                          disabled={
+                            isReadOnly || member.checkedIn || isSubmitting
+                          }
                           onChange={() => togglePopupMember(member.memberCode)}
                         />
                         <div className={styles.memberRowInfo}>
                           <span className={styles.memberRowName}>
                             {member.preferredName}
+                            {isMatchHighlight && (
+                              <span className={styles.matchRowPill}>Match</span>
+                            )}
                           </span>
                           <span className={styles.memberRowSub}>
                             <strong className={styles.inlineCode}>
                               {member.memberCode}
                             </strong>{" "}
-                            · {member.roleLabel} · {member.campusId}
+                            · #{member.memberOrder} {member.roleLabel} ·{" "}
+                            {member.campusId}
                           </span>
                         </div>
                         {member.checkedIn && (
@@ -1207,7 +1739,15 @@ export function CheckinConsoleClient({
                 </div>
 
                 <div className={styles.sheetFooter}>
-                  {teamPopupUnchecked.length > 0 ? (
+                  {isReadOnly ? (
+                    <button
+                      type="button"
+                      className={`btn ghost ${styles.confirmBtn}`}
+                      onClick={closePopup}
+                    >
+                      Close (Read-Only Account)
+                    </button>
+                  ) : teamPopupUnchecked.length > 0 ? (
                     <>
                       {teamPopupUnchecked.length > 1 && (
                         <button
@@ -1259,19 +1799,30 @@ export function CheckinConsoleClient({
               <>
                 <div className={styles.sheetHeader}>
                   <div>
-                    <span
-                      className={styles.statusPill}
-                      data-tone={popup.alreadyCheckedIn ? "warning" : "success"}
-                    >
-                      {popup.alreadyCheckedIn
-                        ? "Already Checked In"
-                        : "Verified"}
-                    </span>
+                    <div className={styles.sheetBadgeRow}>
+                      <span
+                        className={styles.statusPill}
+                        data-tone={popup.alreadyCheckedIn ? "warning" : "success"}
+                      >
+                        {popup.alreadyCheckedIn
+                          ? "Already Checked In"
+                          : "Verified"}
+                      </span>
+                      {isReadOnly && (
+                        <span
+                          className={styles.roleChip}
+                          data-role="super_viewer"
+                        >
+                          READ-ONLY
+                        </span>
+                      )}
+                    </div>
                     <h2 className={styles.sheetTitle}>
                       {popup.attendee.preferredName}
                     </h2>
                     <p className={styles.sheetSub}>
-                      {popup.attendee.roleLabel} · {popup.attendee.teamName}
+                      #{popup.attendee.memberOrder} {popup.attendee.roleLabel} ·{" "}
+                      {popup.attendee.teamName}
                     </p>
                   </div>
                   <button
@@ -1307,7 +1858,15 @@ export function CheckinConsoleClient({
                 </dl>
 
                 <div className={styles.sheetFooter}>
-                  {popup.alreadyCheckedIn ? (
+                  {isReadOnly ? (
+                    <button
+                      type="button"
+                      className={`btn ghost ${styles.confirmBtn}`}
+                      disabled
+                    >
+                      Confirm Disabled (Read-Only)
+                    </button>
+                  ) : popup.alreadyCheckedIn ? (
                     <button
                       type="button"
                       className={`btn ghost ${styles.confirmBtn}`}

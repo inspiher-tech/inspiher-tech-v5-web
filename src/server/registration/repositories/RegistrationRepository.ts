@@ -9,6 +9,7 @@ import type {
   CheckinLookupTeam,
   CheckinSource,
   CheckinStats,
+  ExportSummary,
   OperatorActivityItem,
   RecentScanItem,
 } from "@/types/checkin";
@@ -141,6 +142,47 @@ interface LookupMemberRow {
   readonly campus_id: string;
   readonly checked_in: boolean;
   readonly checked_in_at: string | null;
+}
+
+export interface ExportMemberRow {
+  readonly memberCode: string;
+  readonly memberOrder: 1 | 2 | 3;
+  readonly role: RegistrationMemberRole;
+  readonly preferredName: string;
+  readonly personalEmail: string;
+  readonly whatsappNumber: string;
+  readonly campusId: string;
+  readonly checkedIn: boolean;
+}
+
+export interface ExportTeamRecord {
+  readonly teamCode: string;
+  readonly teamName: string;
+  readonly universityName: string;
+  readonly teamSize: number;
+  readonly createdAtIso: string;
+  readonly members: readonly ExportMemberRow[];
+}
+
+interface ExportTeamDbRow {
+  readonly id: string;
+  readonly team_code: string;
+  readonly team_name: string;
+  readonly university_name: string;
+  readonly team_size: number;
+  readonly created_at: string;
+}
+
+interface ExportMemberDbRow {
+  readonly team_id: string;
+  readonly member_code: string;
+  readonly member_order: 1 | 2 | 3;
+  readonly role: RegistrationMemberRole;
+  readonly preferred_name: string;
+  readonly personal_email: string;
+  readonly whatsapp_number: string;
+  readonly campus_id: string;
+  readonly checked_in: boolean;
 }
 
 interface AtomicTxResponse {
@@ -806,6 +848,188 @@ export class RegistrationRepository {
         scannedAtIso: log.scanned_at,
       };
     });
+  }
+
+  public async getRecentConfirmedActivity(
+    limit = 100
+  ): Promise<OperatorActivityItem[]> {
+    const supabase = this.getClient();
+    const { data: logData, error: logError } = await supabase
+      .from("checkin_audit_logs")
+      .select(
+        "id, member_code, team_code, operator_display_name, source, scanned_at"
+      )
+      .eq("status", "CHECKED_IN_NOW")
+      .order("scanned_at", { ascending: false })
+      .limit(limit);
+
+    if (logError) {
+      throw new Error(
+        `Supabase global activity query failed: ${logError.code ?? "unknown"}`
+      );
+    }
+
+    const logs = (logData ?? []) as Array<{
+      readonly id: string;
+      readonly member_code: string;
+      readonly team_code: string;
+      readonly operator_display_name: string;
+      readonly source: CheckinSource;
+      readonly scanned_at: string;
+    }>;
+
+    if (logs.length === 0) {
+      return [];
+    }
+
+    const memberCodes = Array.from(new Set(logs.map((l) => l.member_code)));
+    const teamCodes = Array.from(new Set(logs.map((l) => l.team_code)));
+
+    const [membersRes, teamsRes] = await Promise.all([
+      supabase
+        .from("team_members")
+        .select("member_code, preferred_name, role")
+        .in("member_code", memberCodes),
+      supabase
+        .from("teams")
+        .select("team_code, team_name")
+        .in("team_code", teamCodes),
+    ]);
+
+    if (membersRes.error || teamsRes.error) {
+      throw new Error("Supabase global activity hydration query failed.");
+    }
+
+    const memberMap = new Map<
+      string,
+      { readonly preferredName: string; readonly roleLabel: string }
+    >();
+    for (const row of (membersRes.data ?? []) as Array<{
+      readonly member_code: string;
+      readonly preferred_name: string;
+      readonly role: RegistrationMemberRole;
+    }>) {
+      memberMap.set(row.member_code, {
+        preferredName: row.preferred_name,
+        roleLabel: MEMBER_ROLE_LABELS[row.role] ?? row.role,
+      });
+    }
+
+    const teamMap = new Map<string, string>();
+    for (const row of (teamsRes.data ?? []) as Array<{
+      readonly team_code: string;
+      readonly team_name: string;
+    }>) {
+      teamMap.set(row.team_code, row.team_name);
+    }
+
+    return logs.map((log) => {
+      const memberInfo = memberMap.get(log.member_code);
+      return {
+        id: log.id,
+        memberCode: log.member_code,
+        memberName: memberInfo?.preferredName ?? log.member_code,
+        roleLabel: memberInfo?.roleLabel ?? "Participant",
+        teamCode: log.team_code,
+        teamName: teamMap.get(log.team_code) ?? log.team_code,
+        source: log.source,
+        scannedAtIso: log.scanned_at,
+        operatorDisplayName: log.operator_display_name,
+      };
+    });
+  }
+
+  public async getAllRegistrationsForExport(): Promise<ExportTeamRecord[]> {
+    const supabase = this.getClient();
+    const [teamsRes, membersRes] = await Promise.all([
+      supabase
+        .from("teams")
+        .select(
+          "id, team_code, team_name, university_name, team_size, created_at"
+        )
+        .order("team_code", { ascending: true }),
+      supabase
+        .from("team_members")
+        .select(
+          "team_id, member_code, member_order, role, preferred_name, personal_email, whatsapp_number, campus_id, checked_in"
+        )
+        .order("member_order", { ascending: true }),
+    ]);
+
+    if (teamsRes.error || membersRes.error) {
+      throw new Error("Supabase registration export query failed.");
+    }
+
+    const membersByTeam = new Map<string, ExportMemberRow[]>();
+    for (const m of (membersRes.data ?? []) as ExportMemberDbRow[]) {
+      const list = membersByTeam.get(m.team_id) ?? [];
+      list.push({
+        memberCode: m.member_code,
+        memberOrder: m.member_order,
+        role: m.role,
+        preferredName: m.preferred_name,
+        personalEmail: m.personal_email,
+        whatsappNumber: m.whatsapp_number,
+        campusId: m.campus_id,
+        checkedIn: Boolean(m.checked_in),
+      });
+      membersByTeam.set(m.team_id, list);
+    }
+
+    return ((teamsRes.data ?? []) as ExportTeamDbRow[]).map((t) => {
+      const members = (membersByTeam.get(t.id) ?? []).sort(
+        (a, b) => a.memberOrder - b.memberOrder
+      );
+      return {
+        teamCode: t.team_code,
+        teamName: t.team_name,
+        universityName: t.university_name,
+        teamSize: members.length > 0 ? members.length : t.team_size,
+        createdAtIso: t.created_at,
+        members,
+      };
+    });
+  }
+
+  public async getRegistrationExportSummary(): Promise<ExportSummary> {
+    const teams = await this.getAllRegistrationsForExport();
+    const uniMap = new Map<string, { teams: number; members: number }>();
+    let totalMembers = 0;
+    let totalCheckedIn = 0;
+
+    for (const team of teams) {
+      const uniKey = team.universityName.trim() || "Unspecified University";
+      const existing = uniMap.get(uniKey) ?? { teams: 0, members: 0 };
+      existing.teams += 1;
+      existing.members += team.members.length;
+      uniMap.set(uniKey, existing);
+      totalMembers += team.members.length;
+      for (const m of team.members) {
+        if (m.checkedIn) totalCheckedIn += 1;
+      }
+    }
+
+    const universities = Array.from(uniMap.entries())
+      .map(([universityName, counts]) => ({
+        universityName,
+        teamCount: counts.teams,
+        memberCount: counts.members,
+      }))
+      .sort((a, b) => {
+        if (b.teamCount !== a.teamCount) return b.teamCount - a.teamCount;
+        if (b.memberCount !== a.memberCount)
+          return b.memberCount - a.memberCount;
+        return a.universityName.localeCompare(b.universityName);
+      });
+
+    return {
+      totalTeams: teams.length,
+      totalMembers,
+      universityCount: universities.length,
+      totalCheckedIn,
+      generatedAtIso: new Date().toISOString(),
+      universities,
+    };
   }
 
   public async lookupMemberByCode(

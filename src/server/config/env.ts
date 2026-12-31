@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { OperatorRoleSchema } from "@/server/auth/OperatorRoles";
+import type { OperatorRole } from "@/types/checkin";
 
 export interface SupabaseServerConfig {
   readonly url: string;
@@ -16,6 +18,7 @@ export interface CheckinOperatorConfig {
   readonly username: string;
   readonly displayName: string;
   readonly passwordHash: string;
+  readonly role?: OperatorRole;
 }
 
 export interface CheckinAuthServerConfig {
@@ -39,6 +42,7 @@ const OperatorSchema = z.object({
       message: "username must use 2-64 characters from a-z, 0-9, ., _, -",
     }),
   displayName: z.string().trim().min(1).max(80),
+  role: OperatorRoleSchema.optional(),
   passwordHash: z
     .string()
     .trim()

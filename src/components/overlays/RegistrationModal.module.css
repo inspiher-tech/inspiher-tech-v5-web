@@ -60,6 +60,54 @@
   transform: translate3d(0, 0, 0) scale(1);
 }
 
+.dialogCard[data-confirmed="true"] {
+  width: min(100%, 820px);
+  max-height: min(100dvh - 32px, 840px);
+}
+
+.dialogCard[data-confirmed="true"] .cardHead {
+  padding: 16px 28px 0;
+}
+
+.dialogCard[data-confirmed="true"] .head {
+  margin: 4px 0 12px;
+}
+
+.dialogCard[data-confirmed="true"] .cardBody {
+  padding: 4px 28px 16px;
+}
+
+.dialogCard[data-confirmed="true"] .passWrap {
+  gap: 14px;
+}
+
+.dialogCard[data-confirmed="true"] .passCard {
+  padding: 18px 22px;
+}
+
+.dialogCard[data-confirmed="true"] .qrImg {
+  width: 128px;
+  height: 128px;
+}
+
+.dialogCard[data-confirmed="true"] .passCard::after {
+  inset: 16px auto 16px calc(100% - 174px);
+}
+
+.dialogCard[data-confirmed="true"] .memberPassCard {
+  padding: 12px 14px;
+  gap: 8px;
+}
+
+.dialogCard[data-confirmed="true"] .memberQrImg {
+  width: 104px;
+  height: 104px;
+}
+
+.dialogCard[data-confirmed="true"] .cardFoot {
+  padding: 12px 28px;
+}
+
 .cardHead {
   flex: none;
   padding: 22px 32px 0;
@@ -709,6 +757,52 @@
   font-weight: 400;
 }
 
+.pdfActionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 14px;
+}
+
+.pdfDownloadBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(95deg, #7226ff, #b66dff 55%, #f042ff);
+  color: #fff;
+  font: 600 0.8125rem / 1 var(--body, "Space Grotesk", system-ui, sans-serif);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 10px 26px -14px rgba(240, 66, 255, 0.7);
+  transition: opacity 0.2s ease, box-shadow 0.25s ease;
+}
+
+.pdfDownloadBtn:hover:not(:disabled) {
+  opacity: 0.94;
+  box-shadow: 0 12px 30px -12px rgba(240, 66, 255, 0.88);
+}
+
+.pdfDownloadBtn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.pdfDownloadBtn:focus-visible {
+  outline: 2px solid var(--rg-accent-2);
+  outline-offset: 3px;
+}
+
+.pdfFeedback {
+  font: 400 0.75rem / 1.3 var(--mono, "Space Mono", monospace);
+  color: var(--rg-ok);
+}
+
 .qrBox {
   padding: 10px;
   border-radius: 14px;
@@ -916,13 +1010,26 @@
     background: var(--rg-bg);
   }
 
-  .dialogCard {
+  .dialogCard,
+  .dialogCard[data-confirmed="true"] {
     width: 100%;
     max-height: 100dvh;
     height: 100dvh;
     border-radius: 0;
     box-shadow: none;
     transform: translate3d(0, 18px, 0);
+  }
+
+  .dialogCard[data-confirmed="true"] .cardHead {
+    padding: calc(12px + env(safe-area-inset-top)) 20px 0;
+  }
+
+  .dialogCard[data-confirmed="true"] .cardBody {
+    padding: 8px 20px 24px;
+  }
+
+  .dialogCard[data-confirmed="true"] .cardFoot {
+    padding: 14px 20px calc(16px + env(safe-area-inset-bottom));
   }
 
   .cardHead {
