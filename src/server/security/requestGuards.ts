@@ -97,10 +97,11 @@ export function assertTrustedOrigin(request: NextRequest): void {
     return;
   }
 
-  if (
-    process.env.VERCEL_ENV === "production" &&
-    process.env.ALLOW_PREVIEW_REGISTRATION !== "true"
-  ) {
+  if (ServerEnvConfig.isPreviewRegistrationBypassEnabled()) {
+    return;
+  }
+
+  if (process.env.VERCEL_ENV === "production") {
     throw new RegistrationHttpError({
       message: "Missing trusted request origin.",
       statusCode: 403,

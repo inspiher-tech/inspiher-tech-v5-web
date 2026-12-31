@@ -1,3 +1,5 @@
+import { ServerEnvConfig } from "@/server/config/env";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -10,8 +12,13 @@ const NO_STORE_HEADERS: Record<string, string> = {
 };
 
 export async function GET(): Promise<Response> {
+  const previewRegistrationOpen =
+    ServerEnvConfig.isPreviewRegistrationBypassEnabled();
   return Response.json(
-    { serverNow: Date.now() },
+    {
+      serverNow: Date.now(),
+      ...(previewRegistrationOpen ? { previewRegistrationOpen: true } : {}),
+    },
     {
       status: 200,
       headers: NO_STORE_HEADERS,

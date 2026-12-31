@@ -419,10 +419,7 @@ export class RegistrationGateway {
   }
 
   private assertRegistrationsOpen(): void {
-    const previewBypass =
-      process.env.NODE_ENV !== "production" &&
-      process.env.ALLOW_PREVIEW_REGISTRATION === "true";
-    if (previewBypass) return;
+    if (ServerEnvConfig.isPreviewRegistrationBypassEnabled()) return;
 
     const windowState = getRegistrationWindowStateAt(Date.now());
     if (windowState === "closed") {

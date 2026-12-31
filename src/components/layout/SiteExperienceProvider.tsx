@@ -173,8 +173,8 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
 
   const isRegistrationLive =
     serverClock.isReady &&
-    REGISTRATION_OPEN &&
-    registrationWindowState === "open";
+    (serverClock.previewRegistrationOpen ||
+      (REGISTRATION_OPEN && registrationWindowState === "open"));
 
   const getAudioElement = useCallback(() => audioRef.current, []);
 

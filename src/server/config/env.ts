@@ -335,6 +335,19 @@ export class ServerEnvConfig {
     return parsed.success ? parsed.data : null;
   }
 
+  public static isPreviewRegistrationBypassEnabled(): boolean {
+    if (process.env.ALLOW_PREVIEW_REGISTRATION !== "true") {
+      return false;
+    }
+    if (process.env.VERCEL_ENV === "production") {
+      return false;
+    }
+    return (
+      process.env.VERCEL_ENV === "preview" ||
+      process.env.NODE_ENV !== "production"
+    );
+  }
+
   public static resolveAppBaseUrl(headers: Headers): string | null {
     const override = (process.env.APP_BASE_URL ?? "").trim();
     if (override) {
