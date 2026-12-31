@@ -9,16 +9,22 @@ import {
   REGISTRATION_MODAL_COPY,
   UNIVERSITY_OPTIONS,
 } from "@/data/registration";
-import { REGISTRATION_LOCKED_MESSAGE } from "@/data/site";
+import {
+  REGISTRATION_CLOSED_MESSAGE,
+  REGISTRATION_LOCKED_MESSAGE,
+} from "@/data/site";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useKeydown } from "@/hooks/useKeydown";
 import {
+  SAME_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE,
+  SAME_TEAM_DUPLICATE_EMAIL_MESSAGE,
   cleanText,
   getExpectedRoles,
   validateDuplicateMembers,
   validateMemberFields,
   validateTeamStepFields,
 } from "@/lib/registrationValidation";
+import { downloadTeamPassPdf } from "@/lib/teamPassPdf";
 import type {
   CheckEmailApiResponse,
   RegistrationApiResponse,
@@ -132,6 +138,13 @@ function findStepForFieldErrors(
   if (teamSize === 3 && keys.some((k) => k.startsWith("members.member_02"))) {
     return "member_02";
   }
+  if (
+    keys.some(
+      (k) => k === "confirmStemEligibility" || k === "confirmPrivacyPolicy"
+    )
+  ) {
+    return "review";
+  }
   return "team";
 }
 
@@ -146,6 +159,7 @@ export function RegistrationModal() {
   const {
     isRegistrationOpen,
     isRegistrationLive,
+    registrationWindowState,
     closeRegistration,
     activeLegalTab,
     isReducedMotion,
@@ -172,11 +186,15 @@ export function RegistrationModal() {
   const [confirmStemEligibility, setConfirmStemEligibility] = useState(false);
   const [confirmPrivacyPolicy, setConfirmPrivacyPolicy] = useState(false);
   const [reviewCheckError, setReviewCheckError] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  const honeypotRef = useRef("");
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmation, setConfirmation] =
     useState<RegistrationConfirmationData | null>(null);
   const [copiedTarget, setCopiedTarget] = useState<string | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfFeedback, setPdfFeedback] = useState<string>("");
 
   const isVisible = isRegistrationOpen && entered;
   const isHidden = !isRegistrationOpen && !entered;
@@ -264,7 +282,10 @@ export function RegistrationModal() {
         const res = await fetch("/api/v1/registrations/check-email", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: targetEmail }),
+          body: JSON.stringify({
+            email: targetEmail,
+            website: honeypotRef.current,
+          }),
           signal: controller.signal,
         });
         const body = (await res.json()) as CheckEmailApiResponse;
@@ -442,7 +463,7 @@ export function RegistrationModal() {
           if (conflictingRole) {
             stepSpecificDupErrors[`members.${step}.personalEmail`] =
               dupErrors[`members.${step}.personalEmail`] ??
-              `Duplicate email: already used by ${MEMBER_ROLE_LABELS[conflictingRole]}.`;
+              SAME_TEAM_DUPLICATE_EMAIL_MESSAGE;
           }
         }
         if (stepCampus) {
@@ -454,7 +475,7 @@ export function RegistrationModal() {
           if (conflictingRole) {
             stepSpecificDupErrors[`members.${step}.campusId`] =
               dupErrors[`members.${step}.campusId`] ??
-              `Duplicate Campus ID: already used by ${MEMBER_ROLE_LABELS[conflictingRole]}.`;
+              SAME_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE;
           }
         }
 
@@ -465,7 +486,6 @@ export function RegistrationModal() {
 
         const checkState = emailChecks[step];
         if (
-          !errors[`members.${step}.personalEmail`] &&
           checkState.checkedEmail === stepEmail &&
           checkState.status === "taken"
         ) {
@@ -566,7 +586,11 @@ export function RegistrationModal() {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!isRegistrationLive) {
-      setFormError(REGISTRATION_LOCKED_MESSAGE);
+      setFormError(
+        registrationWindowState === "closed"
+          ? REGISTRATION_CLOSED_MESSAGE
+          : REGISTRATION_LOCKED_MESSAGE
+      );
       return;
     }
     if (isSubmitting) return;
@@ -635,6 +659,9 @@ export function RegistrationModal() {
           ? { customUniversityName: cleanText(draft.customUniversityName) }
           : {}),
         sameUniversityConfirmed: draft.sameUniversityConfirmed,
+        confirmStemEligibility,
+        confirmPrivacyPolicy,
+        website: honeypotRef.current,
         members: roles.map((role) => ({
           role,
           preferredName: cleanText(draft[role].preferredName),
@@ -696,6 +723,23 @@ export function RegistrationModal() {
     }
   };
 
+  const handleDownloadTeamPdf = async () => {
+    if (!confirmation || isGeneratingPdf) return;
+    setIsGeneratingPdf(true);
+    setPdfFeedback("");
+    try {
+      const fileName = await downloadTeamPassPdf(confirmation);
+      setPdfFeedback(`Saved ${fileName}`);
+      window.setTimeout(() => {
+        setPdfFeedback((prev) => (prev === `Saved ${fileName}` ? "" : prev));
+      }, 3200);
+    } catch {
+      setPdfFeedback("Could not generate PDF. Try saving individual QRs.");
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
   const handleReset = () => {
     setDraft(createInitialDraft());
     setFieldErrors({});
@@ -707,10 +751,13 @@ export function RegistrationModal() {
     setConfirmStemEligibility(false);
     setConfirmPrivacyPolicy(false);
     setReviewCheckError(false);
+    honeypotRef.current = "";
+    setHoneypot("");
     setReturnToReview(false);
     setFormError("");
     setConfirmation(null);
     setCopiedTarget(null);
+    setPdfFeedback("");
     setCurrentStep("team");
     scrollBodyToTop();
   };
@@ -1017,14 +1064,18 @@ export function RegistrationModal() {
               I have read the{" "}
               <a href="#privacy" className={styles.inlineLink}>
                 privacy policy
-              </a>
-              , and understand that winning teams are published after the event
+              </a>{" "}
+              and understand that winning teams are published after the event
               and that registration is final.
             </span>
           </label>
-          {reviewCheckError && (
+          {(reviewCheckError ||
+            fieldErrors.confirmStemEligibility ||
+            fieldErrors.confirmPrivacyPolicy) && (
             <span className={styles.errorText} role="alert">
-              Please tick both boxes to submit your registration.
+              {fieldErrors.confirmStemEligibility ||
+                fieldErrors.confirmPrivacyPolicy ||
+                "Please tick both boxes to submit your registration."}
             </span>
           )}
         </div>
@@ -1071,7 +1122,10 @@ export function RegistrationModal() {
         }
       }}
     >
-      <div className={styles.dialogCard}>
+      <div
+        className={styles.dialogCard}
+        data-confirmed={currentStep === "confirmed" ? "true" : undefined}
+      >
         <div className={styles.cardHead}>
           <div className={styles.topbar}>
             <span className={styles.badge}>{REGISTRATION_MODAL_COPY.badge}</span>
@@ -1173,6 +1227,26 @@ export function RegistrationModal() {
                           {confirmation.universityName}
                         </span>
                       </div>
+                      <div className={styles.pdfActionRow}>
+                        <button
+                          type="button"
+                          className={styles.pdfDownloadBtn}
+                          onClick={handleDownloadTeamPdf}
+                          disabled={isGeneratingPdf}
+                        >
+                          {isGeneratingPdf
+                            ? "Preparing Team PDF..."
+                            : "Download Team PDF"}
+                        </button>
+                        {pdfFeedback && (
+                          <span
+                            className={styles.pdfFeedback}
+                            aria-live="polite"
+                          >
+                            {pdfFeedback}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className={styles.qrBox}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1195,9 +1269,9 @@ export function RegistrationModal() {
                     {confirmation.emailStatusMessage}
                   </div>
                   <p className={styles.saveTip}>
-                    Save a screenshot or copy each pass code now—email delivery
-                    can be delayed on mobile data, and you can check in at the
-                    desk using your pass code.
+                    Download your Team PDF pass above so every member QR and
+                    code stays saved offline. Email delivery can occasionally be
+                    delayed on mobile data.
                   </p>
 
                   <div className={styles.memberPasses}>
@@ -1243,8 +1317,8 @@ export function RegistrationModal() {
                                 {member.emailStatus === "sent"
                                   ? "QR pass emailed"
                                   : member.emailStatus === "failed"
-                                    ? "Email failed — save pass"
-                                    : "Email pending — save pass"}
+                                    ? "Email failed · save pass"
+                                    : "Email pending · save pass"}
                               </span>
                               <div className={styles.memberPassActions}>
                                 <a
@@ -1288,6 +1362,14 @@ export function RegistrationModal() {
                   <div className={styles.actionsEnd}>
                     <button
                       type="button"
+                      className="btn ghost"
+                      onClick={handleDownloadTeamPdf}
+                      disabled={isGeneratingPdf}
+                    >
+                      {isGeneratingPdf ? "Preparing PDF..." : "Download PDF"}
+                    </button>
+                    <button
+                      type="button"
                       className="btn"
                       onClick={closeRegistration}
                     >
@@ -1299,6 +1381,21 @@ export function RegistrationModal() {
             </div>
           ) : (
             <form className={styles.form} onSubmit={handleSubmit} noValidate>
+              <div className={styles.hpTrap} aria-hidden="true">
+                <label htmlFor="reg-website">Website</label>
+                <input
+                  id="reg-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={(e) => {
+                    honeypotRef.current = e.target.value;
+                    setHoneypot(e.target.value);
+                  }}
+                />
+              </div>
               <div
                 ref={cardBodyRef}
                 className={styles.cardBody}

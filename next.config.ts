@@ -5,7 +5,7 @@ const isVercel = process.env.VERCEL === "1";
 
 const cspDirectives = [
   "default-src 'self'",
-  "base-uri 'self'",
+  "base-uri 'none'",
   "form-action 'self'",
   "frame-ancestors 'none'",
   "object-src 'none'",

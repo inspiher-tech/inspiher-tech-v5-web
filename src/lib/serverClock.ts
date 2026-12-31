@@ -3,6 +3,7 @@ export interface ServerClockSnapshot {
   readonly isSynced: boolean;
   readonly clockOffsetMs: number;
   readonly syncGeneration: number;
+  readonly previewRegistrationOpen: boolean;
 }
 
 const SERVER_SNAPSHOT: ServerClockSnapshot = {
@@ -10,6 +11,7 @@ const SERVER_SNAPSHOT: ServerClockSnapshot = {
   isSynced: false,
   clockOffsetMs: 0,
   syncGeneration: 0,
+  previewRegistrationOpen: false,
 };
 
 let snapshot: ServerClockSnapshot = SERVER_SNAPSHOT;
@@ -76,7 +78,10 @@ export function syncServerClock(force = false): Promise<void> {
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      const data = (await res.json()) as { serverNow?: unknown };
+      const data = (await res.json()) as {
+        serverNow?: unknown;
+        previewRegistrationOpen?: unknown;
+      };
       const serverNow = data?.serverNow;
       if (typeof serverNow !== "number" || !Number.isFinite(serverNow)) {
         throw new Error("Invalid serverNow payload");
@@ -94,6 +99,7 @@ export function syncServerClock(force = false): Promise<void> {
         isSynced: true,
         clockOffsetMs: serverNow - localMid,
         syncGeneration: snapshot.syncGeneration + 1,
+        previewRegistrationOpen: data?.previewRegistrationOpen === true,
       };
       emit();
     })

@@ -26,10 +26,6 @@ export class TeamCodeGenerator {
     return `${teamCode}#${memberOrder}`;
   }
 
-  public async allocateUniqueTeamCode(): Promise<string> {
-    return this.repository.allocateNextTeamCode();
-  }
-
   public async buildTeamQrDataUrl(qrPayload: string): Promise<string> {
     return QRCode.toDataURL(qrPayload, {
       width: 320,
@@ -40,6 +36,18 @@ export class TeamCodeGenerator {
         light: "#f5ecff",
       },
     });
+  }
+
+  public async buildTeamQrTicket(options: {
+    readonly appBaseUrl: string;
+    readonly teamCode: string;
+  }): Promise<{ readonly qrPayload: string; readonly qrCodeDataUrl: string }> {
+    const qrPayload = this.qrTokenService.buildSignedTeamCheckinUrl({
+      baseUrl: options.appBaseUrl,
+      teamCode: options.teamCode,
+    });
+    const qrCodeDataUrl = await this.buildTeamQrDataUrl(qrPayload);
+    return { qrPayload, qrCodeDataUrl };
   }
 
   public async buildMemberTicket(options: {

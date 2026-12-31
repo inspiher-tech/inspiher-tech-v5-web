@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import QRCode from "qrcode";
 import { Resend } from "resend";
 import type { NormalizedRegistrationData } from "@/lib/registrationValidation";
@@ -9,6 +10,10 @@ import type {
   MemberEmailDeliveryStatus,
   RegistrationMemberRole,
 } from "@/types/registration";
+import {
+  buildMemberPassHtmlEmail,
+  buildMemberPassPlainText,
+} from "./PassEmailTemplate";
 
 export interface MemberTicketEmailPayload {
   readonly role: RegistrationMemberRole;
@@ -28,8 +33,20 @@ export interface EmailDispatchResult {
   readonly memberStatuses: Readonly<
     Partial<Record<RegistrationMemberRole, MemberEmailDeliveryStatus>>
   >;
+  readonly memberSentAt: Readonly<
+    Partial<Record<RegistrationMemberRole, string>>
+  >;
   readonly status: "sent" | "partial" | "failed";
   readonly message: string;
+}
+
+export interface SinglePassDispatchResult {
+  readonly ok: boolean;
+  readonly status: "sent" | "failed";
+  readonly sentAtIso: string | null;
+  readonly attemptId: string;
+  readonly message: string;
+  readonly code?: string;
 }
 
 type SendOutcome =
@@ -43,12 +60,14 @@ type SendOutcome =
     };
 
 const QR_CID_PREFIX = "inspiher-ticket-qr";
+const SUPPORT_REPLY_TO_EMAIL = "inspihertech.wie.sltc@gmail.com";
 const MAX_SEND_ATTEMPTS = 3;
-const RETRY_DELAYS_MS = [400, 1200] as const;
-const TOTAL_DISPATCH_BUDGET_MS = 22_000;
-const PER_REQUEST_TIMEOUT_MS = 10_000;
+const RETRY_DELAYS_MS = [350, 1000] as const;
+const TOTAL_DISPATCH_BUDGET_MS = 32_000;
+const SINGLE_RESEND_BUDGET_MS = 18_000;
+const PER_REQUEST_TIMEOUT_MS = 8_000;
 // Resend free tier allows a few requests per second; keep a small gap between members.
-const INTER_MEMBER_GAP_MS = 250;
+const INTER_MEMBER_GAP_MS = 220;
 
 // Errors that will fail for every member, so there is no point trying the rest.
 const FATAL_ERROR_CODES = new Set([
@@ -82,15 +101,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 // Strip ASCII control characters so user-supplied names can never inject mail headers.
 function toHeaderSafe(value: string): string {
   return value.replace(/[\u0000-\u001F\u007F]+/g, " ").trim().slice(0, 180);
@@ -99,6 +109,12 @@ function toHeaderSafe(value: string): string {
 function toIdempotencyKey(teamCode: string, memberCode: string): string {
   return `inspiher-pass/${teamCode}/${memberCode}`
     .replace(/[^A-Za-z0-9/_#-]/g, "-")
+    .slice(0, 200);
+}
+
+function toResendIdempotencyKey(memberCode: string, attemptId: string): string {
+  return `resend-${memberCode.replace("#", "-")}-${attemptId}`
+    .replace(/[^A-Za-z0-9_-]/g, "-")
     .slice(0, 200);
 }
 
@@ -123,6 +139,7 @@ export class EmailNotifier {
     const memberStatuses: Partial<
       Record<RegistrationMemberRole, MemberEmailDeliveryStatus>
     > = {};
+    const memberSentAt: Partial<Record<RegistrationMemberRole, string>> = {};
 
     const teamCode = options.teamCode.trim();
     if (!teamCode || options.memberTickets.length === 0) {
@@ -135,6 +152,7 @@ export class EmailNotifier {
         deliveredCount: 0,
         deliveredRoles,
         memberStatuses,
+        memberSentAt,
         status: "failed",
         message:
           "Team saved, but pass email dispatch could not start due to invalid ticket data.",
@@ -163,6 +181,7 @@ export class EmailNotifier {
         deliveredCount: 0,
         deliveredRoles,
         memberStatuses,
+        memberSentAt,
         status: "failed",
         message:
           "Team saved atomically in database. Email dispatch skipped because the email service is not configured yet.",
@@ -210,12 +229,12 @@ export class EmailNotifier {
       try {
         qrPngBuffer = await QRCode.toBuffer(ticket.qrPayload, {
           type: "png",
-          width: 340,
-          margin: 2,
+          width: 360,
+          margin: 4,
           errorCorrectionLevel: "M",
           color: {
-            dark: "#0f051c",
-            light: "#f5ecff",
+            dark: "#000000",
+            light: "#FFFFFF",
           },
         });
       } catch {
@@ -229,24 +248,29 @@ export class EmailNotifier {
       }
 
       const cid = `${QR_CID_PREFIX}-${ticket.memberOrder}`;
-      const html = this.buildMemberHtmlEmail({
+      const html = buildMemberPassHtmlEmail({
         teamCode,
         registration: options.registration,
         ticket,
         cid,
+        supportEmail: SUPPORT_REPLY_TO_EMAIL,
       });
-      const text = this.buildMemberPlainText({
+      const text = buildMemberPassPlainText({
         teamCode,
         registration: options.registration,
         ticket,
+        cid,
+        supportEmail: SUPPORT_REPLY_TO_EMAIL,
       });
 
       const outcome = await this.sendWithRetry({
         client,
         dispatchStartedAt,
+        budgetMs: TOTAL_DISPATCH_BUDGET_MS,
         idempotencyKey: toIdempotencyKey(teamCode, ticket.memberCode),
         payload: {
           from: config.from,
+          replyTo: SUPPORT_REPLY_TO_EMAIL,
           to: [recipient],
           subject: toHeaderSafe(
             `InspiHER{Tech} V5.0 Pass · ${ticket.memberCode} (${options.registration.teamName})`
@@ -270,6 +294,7 @@ export class EmailNotifier {
       if (outcome.ok) {
         deliveredRoles.add(ticket.role);
         memberStatuses[ticket.role] = "sent";
+        memberSentAt[ticket.role] = new Date().toISOString();
         continue;
       }
 
@@ -295,6 +320,7 @@ export class EmailNotifier {
         deliveredCount,
         deliveredRoles,
         memberStatuses,
+        memberSentAt,
         status: "sent",
         message: `Individual QR attendance passes emailed to all ${totalCount} team members.`,
       };
@@ -306,6 +332,7 @@ export class EmailNotifier {
         deliveredCount,
         deliveredRoles,
         memberStatuses,
+        memberSentAt,
         status: "partial",
         message: `Team saved. ${deliveredCount} of ${totalCount} member emails delivered; remaining members can save their pass codes below.`,
       };
@@ -316,18 +343,159 @@ export class EmailNotifier {
       deliveredCount: 0,
       deliveredRoles,
       memberStatuses,
+      memberSentAt,
       status: "failed",
       message:
         "Registration confirmed in database, but email delivery failed transiently. Please save your Team & Member QR Passes below.",
     };
   }
 
+  public async sendSingleMemberPass(options: {
+    readonly teamCode: string;
+    readonly registration: NormalizedRegistrationData;
+    readonly ticket: MemberTicketEmailPayload;
+  }): Promise<SinglePassDispatchResult> {
+    const attemptId = crypto.randomUUID();
+    const teamCode = options.teamCode.trim();
+    const recipient = options.ticket.personalEmail.trim().toLowerCase();
+
+    const config = ServerEnvConfig.getEmailConfig();
+    if (!config) {
+      console.warn(
+        "[registration] Pass resend skipped: missing or invalid Resend configuration",
+        {
+          teamCode,
+          memberCode: options.ticket.memberCode,
+          issues: ServerEnvConfig.getEmailDiagnosticIssues(),
+        }
+      );
+      return {
+        ok: false,
+        status: "failed",
+        sentAtIso: null,
+        attemptId,
+        code: "email_not_configured",
+        message: "Email service is not configured on this server.",
+      };
+    }
+
+    if (!teamCode || !EMAIL_SHAPE_REGEX.test(recipient)) {
+      return {
+        ok: false,
+        status: "failed",
+        sentAtIso: null,
+        attemptId,
+        code: "invalid_recipient",
+        message: "Stored member email address is invalid.",
+      };
+    }
+
+    let qrPngBuffer: Buffer;
+    try {
+      qrPngBuffer = await QRCode.toBuffer(options.ticket.qrPayload, {
+        type: "png",
+        width: 360,
+        margin: 4,
+        errorCorrectionLevel: "M",
+        color: {
+          dark: "#000000",
+          light: "#FFFFFF",
+        },
+      });
+    } catch {
+      return {
+        ok: false,
+        status: "failed",
+        sentAtIso: null,
+        attemptId,
+        code: "qr_generation_failed",
+        message: "Failed to generate QR PNG attachment for pass resend.",
+      };
+    }
+
+    const cid = `${QR_CID_PREFIX}-${options.ticket.memberOrder}`;
+    const html = buildMemberPassHtmlEmail({
+      teamCode,
+      registration: options.registration,
+      ticket: options.ticket,
+      cid,
+      supportEmail: SUPPORT_REPLY_TO_EMAIL,
+    });
+    const text = buildMemberPassPlainText({
+      teamCode,
+      registration: options.registration,
+      ticket: options.ticket,
+      cid,
+      supportEmail: SUPPORT_REPLY_TO_EMAIL,
+    });
+
+    const client = this.getClient(config);
+    const dispatchStartedAt = Date.now();
+    // Fresh attempt-scoped idempotency key ensures Resend dispatches a new email on resend.
+    const outcome = await this.sendWithRetry({
+      client,
+      dispatchStartedAt,
+      budgetMs: SINGLE_RESEND_BUDGET_MS,
+      idempotencyKey: toResendIdempotencyKey(options.ticket.memberCode, attemptId),
+      payload: {
+        from: config.from,
+        replyTo: SUPPORT_REPLY_TO_EMAIL,
+        to: [recipient],
+        subject: toHeaderSafe(
+          `InspiHER{Tech} V5.0 Pass · ${options.ticket.memberCode} (${options.registration.teamName})`
+        ),
+        text,
+        html,
+        headers: {
+          "X-Entity-Ref-ID": options.ticket.memberCode,
+        },
+        attachments: [
+          {
+            filename: `${options.ticket.memberCode.replace("#", "-")}.png`,
+            content: qrPngBuffer,
+            contentType: "image/png",
+            contentId: cid,
+          },
+        ],
+      },
+    });
+
+    if (outcome.ok) {
+      return {
+        ok: true,
+        status: "sent",
+        sentAtIso: new Date().toISOString(),
+        attemptId,
+        message: `Pass ${options.ticket.memberCode} resent successfully.`,
+      };
+    }
+
+    console.error("[registration] Member pass resend failed", {
+      teamCode,
+      memberCode: options.ticket.memberCode,
+      recipientDomain: getEmailDomain(recipient),
+      code: outcome.code,
+      statusCode: outcome.statusCode,
+      attemptId,
+    });
+    return {
+      ok: false,
+      status: "failed",
+      sentAtIso: null,
+      attemptId,
+      code: outcome.code,
+      message: `Failed to resend pass ${options.ticket.memberCode} (${outcome.code}).`,
+    };
+  }
+
   private async sendWithRetry(options: {
     readonly client: Resend;
     readonly dispatchStartedAt: number;
+    readonly budgetMs?: number;
     readonly idempotencyKey: string;
     readonly payload: Parameters<Resend["emails"]["send"]>[0];
   }): Promise<SendOutcome> {
+    const budgetMs = options.budgetMs ?? TOTAL_DISPATCH_BUDGET_MS;
     let last: SendOutcome = {
       ok: false,
       code: "not_attempted",
@@ -337,10 +505,7 @@ export class EmailNotifier {
     };
 
     for (let attempt = 1; attempt <= MAX_SEND_ATTEMPTS; attempt += 1) {
-      if (
-        attempt > 1 &&
-        Date.now() - options.dispatchStartedAt >= TOTAL_DISPATCH_BUDGET_MS
-      ) {
+      if (attempt > 1 && Date.now() - options.dispatchStartedAt >= budgetMs) {
         break;
       }
 
@@ -402,123 +567,6 @@ export class EmailNotifier {
     } finally {
       clearTimeout(timer);
     }
-  }
-
-  private buildMemberHtmlEmail(options: {
-    readonly teamCode: string;
-    readonly registration: NormalizedRegistrationData;
-    readonly ticket: MemberTicketEmailPayload;
-    readonly cid: string;
-  }): string {
-    const { teamCode, registration, ticket, cid } = options;
-
-    const squadRows = registration.members
-      .map((member) => {
-        const code = `${teamCode}#${member.memberOrder}`;
-        const isRecipient = member.role === ticket.role;
-        return `
-          <tr style="background:${isRecipient ? "rgba(114,38,255,0.16)" : "transparent"};">
-            <td style="padding:10px 12px;border-bottom:1px solid #2e154e;color:#f042ff;font-family:monospace;font-size:12px;font-weight:700;">
-              ${escapeHtml(code)}
-            </td>
-            <td style="padding:10px 12px;border-bottom:1px solid #2e154e;color:#d8b4fe;font-size:12px;text-transform:uppercase;">
-              ${escapeHtml(member.roleLabel)}
-            </td>
-            <td style="padding:10px 12px;border-bottom:1px solid #2e154e;color:#f5ecff;font-size:14px;font-weight:600;">
-              ${escapeHtml(member.preferredName)}
-            </td>
-            <td style="padding:10px 12px;border-bottom:1px solid #2e154e;color:#bfaed6;font-size:13px;">
-              ${escapeHtml(member.campusId)}
-            </td>
-          </tr>`;
-      })
-      .join("");
-
-    return `<!doctype html>
-<html lang="en">
-<body style="margin:0;padding:24px;background:#0f051c;font-family:'Space Grotesk',Arial,sans-serif;color:#f5ecff;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background:#1b0a2e;border:1px solid rgba(216,180,254,0.22);border-radius:16px;overflow:hidden;">
-    <tr>
-      <td style="padding:28px 28px 20px;background:linear-gradient(135deg,#2a0f4d 0%,#1b0a2e 65%);border-bottom:1px solid rgba(216,180,254,0.16);">
-        <div style="font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#f042ff;margin-bottom:8px;">
-          IEEE WIE SLTC Â· FINAL DAY ATTENDANCE &amp; CERTIFICATE PASS
-        </div>
-        <h1 style="margin:0;font-size:24px;line-height:1.2;color:#f5ecff;">
-          Hello ${escapeHtml(ticket.preferredName)}, you&rsquo;re registered!
-        </h1>
-        <p style="margin:10px 0 0;color:#bfaed6;font-size:14px;line-height:1.6;">
-          You are confirmed as <strong style="color:#f5ecff;">${escapeHtml(ticket.roleLabel)}</strong> for squad <strong style="color:#f5ecff;">${escapeHtml(registration.teamName)}</strong> at InspiHER{Tech} V5.0.
-        </p>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:24px 28px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0f051c;border:1px solid rgba(240,66,255,0.28);border-radius:12px;">
-          <tr>
-            <td style="padding:20px;vertical-align:middle;">
-              <div style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#bfaed6;">
-                YOUR MEMBER TICKET CODE
-              </div>
-              <div style="font-size:28px;font-weight:700;letter-spacing:0.06em;color:#f042ff;font-family:monospace;margin:6px 0 10px;">
-                ${escapeHtml(ticket.memberCode)}
-              </div>
-              <div style="font-size:13px;color:#d8b4fe;line-height:1.6;">
-                <strong>Team Code:</strong> ${escapeHtml(teamCode)}<br/>
-                <strong>Certificate Name:</strong> ${escapeHtml(ticket.preferredName)}<br/>
-                <strong>University:</strong> ${escapeHtml(registration.universityName)}
-              </div>
-            </td>
-            <td style="padding:20px;text-align:right;vertical-align:middle;width:144px;">
-              <img src="cid:${cid}" width="132" height="132" alt="Member QR Pass" style="display:block;border-radius:10px;border:4px solid #f5ecff;" />
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:0 28px 24px;">
-        <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:#b66dff;margin-bottom:10px;">
-          YOUR TEAM ROSTER (${registration.teamSize} MEMBERS)
-        </div>
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:#140724;border-radius:10px;overflow:hidden;">
-          <thead>
-            <tr>
-              <th align="left" style="padding:10px 12px;border-bottom:1px solid #3c1c66;font-size:11px;letter-spacing:0.12em;color:#bfaed6;text-transform:uppercase;">Pass</th>
-              <th align="left" style="padding:10px 12px;border-bottom:1px solid #3c1c66;font-size:11px;letter-spacing:0.12em;color:#bfaed6;text-transform:uppercase;">Role</th>
-              <th align="left" style="padding:10px 12px;border-bottom:1px solid #3c1c66;font-size:11px;letter-spacing:0.12em;color:#bfaed6;text-transform:uppercase;">Certificate Name</th>
-              <th align="left" style="padding:10px 12px;border-bottom:1px solid #3c1c66;font-size:11px;letter-spacing:0.12em;color:#bfaed6;text-transform:uppercase;">Campus ID</th>
-            </tr>
-          </thead>
-          <tbody>${squadRows}</tbody>
-        </table>
-        <p style="margin:14px 0 0;font-size:12px;color:#bfaed6;line-height:1.5;">
-          Present this individual QR code on final competition day for attendance verification. Official certificates will be issued under <strong style="color:#f5ecff;">${escapeHtml(ticket.preferredName)}</strong>.
-        </p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-  }
-
-  private buildMemberPlainText(options: {
-    readonly teamCode: string;
-    readonly registration: NormalizedRegistrationData;
-    readonly ticket: MemberTicketEmailPayload;
-  }): string {
-    const { teamCode, registration, ticket } = options;
-    return [
-      `InspiHER{Tech} V5.0 â€” Individual Attendance Pass`,
-      `Hello ${ticket.preferredName},`,
-      `Member Ticket Code: ${ticket.memberCode}`,
-      `Shared Team Code: ${teamCode}`,
-      `Team Name: ${registration.teamName}`,
-      `Role: ${ticket.roleLabel}`,
-      `Certificate Name: ${ticket.preferredName}`,
-      `University: ${registration.universityName}`,
-      "",
-      "Present the attached QR code at the venue on final competition day.",
-    ].join("\n");
   }
 }
 

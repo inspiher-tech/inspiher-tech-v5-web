@@ -2,6 +2,10 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { OperatorAuthService } from "@/server/auth/OperatorAuthService";
+import {
+  getOperatorPermissions,
+  resolveOperatorRole,
+} from "@/server/auth/OperatorRoles";
 import { SessionTokenService } from "@/server/auth/SessionTokenService";
 import { ServerEnvConfig } from "@/server/config/env";
 import {
@@ -13,13 +17,19 @@ import {
 } from "@/server/registration/errors";
 import { RateLimiter } from "@/server/registration/RateLimiter";
 import { RegistrationRepository } from "@/server/registration/repositories/RegistrationRepository";
+import { assertTrustedOrigin } from "@/server/security/requestGuards";
 import type {
+  BatchCheckinMemberResult,
   CheckinApiResponse,
   CheckinOperatorSession,
   CheckinOverviewResponse,
   CheckinSource,
 } from "@/types/checkin";
-import { InvalidQrTokenError, QrTokenService } from "./QrTokenService";
+import {
+  InvalidQrTokenError,
+  QrTokenService,
+  normalizeCodePrefix,
+} from "./QrTokenService";
 
 const MAX_AUTH_BODY_BYTES = 4 * 1024;
 const MAX_CHECKIN_BODY_BYTES = 8 * 1024;
@@ -30,18 +40,37 @@ const NO_STORE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
 };
 
-const CheckinPostSchema = z.object({
-  input: z.string().trim().min(1, "Pass token or code is required.").max(1024),
-  source: z
-    .enum(["qr_url", "qr_camera", "qr_legacy", "manual_code", "manual_button"])
-    .optional(),
-});
+const CheckinSourceEnum = z.enum([
+  "qr_url",
+  "qr_camera",
+  "qr_legacy",
+  "manual_code",
+  "manual_button",
+]);
+
+const CheckinPostSchema = z.union([
+  z.object({
+    input: z.string().trim().min(1, "Pass token or code is required.").max(1024),
+    source: CheckinSourceEnum.optional(),
+    mode: z.enum(["verify", "commit"]).optional(),
+  }),
+  z.object({
+    memberCodes: z
+      .array(z.string().trim().min(1).max(32))
+      .min(1, "Select at least one member to check in.")
+      .max(3, "You can check in at most 3 members per team at once."),
+    source: CheckinSourceEnum.optional(),
+  }),
+]);
 
 const LookupQuerySchema = z
   .string()
   .trim()
-  .min(2, "Enter at least 2 characters (pass code, team code, name, or email).")
-  .max(120, "Search query is too long.");
+  .min(1, "Enter a team number, pass code, name, or email.")
+  .max(80, "Search query is too long.")
+  .refine((val) => /^\d{1,6}$/.test(val) || val.length >= 2, {
+    message: "Enter a team number (e.g. 0006) or at least 2 characters.",
+  });
 
 export class CheckinGateway {
   private readonly authService: OperatorAuthService;
@@ -51,6 +80,7 @@ export class CheckinGateway {
   private readonly loginIpLimiter: RateLimiter;
   private readonly loginUserLimiter: RateLimiter;
   private readonly checkinSessionLimiter: RateLimiter;
+  private readonly lookupSessionLimiter: RateLimiter;
 
   public constructor() {
     this.authService = new OperatorAuthService();
@@ -69,10 +99,15 @@ export class CheckinGateway {
       maxRequests: 60,
       windowMs: 60 * 1000,
     });
+    this.lookupSessionLimiter = new RateLimiter({
+      maxRequests: 180,
+      windowMs: 60 * 1000,
+    });
   }
 
   public async handleLoginPost(request: NextRequest): Promise<Response> {
     try {
+      assertTrustedOrigin(request);
       this.assertJsonRequest(request, MAX_AUTH_BODY_BYTES);
       const clientIp = this.extractClientIp(request);
 
@@ -121,6 +156,7 @@ export class CheckinGateway {
         secure: this.isHttpsRequest(request),
         path: "/",
         maxAge: issued.ttlSeconds,
+        expires: new Date(Date.now() + issued.ttlSeconds * 1000),
       });
 
       const rawNext =
@@ -135,6 +171,8 @@ export class CheckinGateway {
           operator: {
             username: operator.username,
             displayName: operator.displayName,
+            role: operator.role,
+            permissions: getOperatorPermissions(operator.role),
           },
           redirectTo,
         },
@@ -147,6 +185,7 @@ export class CheckinGateway {
 
   public async handleLogoutPost(request: NextRequest): Promise<Response> {
     try {
+      assertTrustedOrigin(request);
       const cookieName = ServerEnvConfig.getSessionCookieName();
       if (cookieName) {
         const cookieStore = await cookies();
@@ -166,8 +205,76 @@ export class CheckinGateway {
 
   public async handleCheckinGet(request: NextRequest): Promise<Response> {
     try {
+      const secFetchSite = request.headers
+        .get("sec-fetch-site")
+        ?.trim()
+        .toLowerCase();
+      if (secFetchSite === "cross-site") {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            code: "FORBIDDEN",
+            message: "Cross-site requests are not permitted.",
+          },
+          403
+        );
+      }
+
       const session = await this.requireAuthenticatedSession();
-      this.enforceSessionScanLimit(session);
+      const role = resolveOperatorRole(session.sub, session.role);
+      const perms = getOperatorPermissions(role);
+      const rawQuery = request.nextUrl.searchParams.get("q");
+      const mode = request.nextUrl.searchParams.get("mode");
+
+      if (mode === "reports") {
+        if (!perms.canViewReports) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              code: "FORBIDDEN",
+              message: "This account does not have access to reports.",
+            },
+            403
+          );
+        }
+        this.enforceSessionLookupLimit(session);
+        if (!this.repository.isConfigured()) {
+          throw new ConfigurationError(
+            "Database storage is not configured on the server."
+          );
+        }
+        const [exportSummary, attendanceSummary] = await Promise.all([
+          perms.canExportRegistrations
+            ? this.repository.getRegistrationExportSummary()
+            : Promise.resolve(undefined),
+          perms.canExportAttendance
+            ? this.repository.getAttendanceReportSummary()
+            : Promise.resolve(undefined),
+        ]);
+        const reportBody: CheckinOverviewResponse = {
+          ok: true,
+          ...(exportSummary ? { exportSummary } : {}),
+          ...(attendanceSummary ? { attendanceSummary } : {}),
+        };
+        return this.jsonWithNoStore(reportBody, 200);
+      }
+
+      if (
+        !perms.canViewDesk &&
+        !perms.canViewOwnActivity &&
+        !perms.canViewAllActivity
+      ) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            code: "FORBIDDEN",
+            message: "This account does not have access to the check-in desk.",
+          },
+          403
+        );
+      }
+
+      this.enforceSessionLookupLimit(session);
 
       if (!this.repository.isConfigured()) {
         throw new ConfigurationError(
@@ -175,7 +282,48 @@ export class CheckinGateway {
         );
       }
 
-      const rawQuery = request.nextUrl.searchParams.get("q");
+      if (mode === "directory") {
+        if (!perms.canLookup) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              code: "FORBIDDEN",
+              message:
+                "This account is not permitted to perform attendee lookups.",
+            },
+            403
+          );
+        }
+        const dir = await this.repository.getLookupDirectory(500);
+        const dirBody: CheckinOverviewResponse = {
+          ok: true,
+          lookupMatches: dir.teams,
+          directoryTruncated: dir.truncated,
+        };
+        return this.jsonWithNoStore(dirBody, 200);
+      }
+
+      if (rawQuery !== null && rawQuery.trim() !== "" && !perms.canLookup) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            code: "FORBIDDEN",
+            message: "This account is not permitted to perform attendee lookups.",
+          },
+          403
+        );
+      }
+      if (mode === "suggest" && !perms.canLookup) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            code: "FORBIDDEN",
+            message: "This account is not permitted to perform attendee lookups.",
+          },
+          403
+        );
+      }
+
       let lookupTeam = null;
       let lookupMatches: Awaited<ReturnType<RegistrationRepository["lookupTeamsByQuery"]>> = [];
       if (rawQuery !== null && rawQuery.trim() !== "") {
@@ -186,7 +334,7 @@ export class CheckinGateway {
               ok: false,
               code: "VALIDATION_ERROR",
               message:
-                "Enter a pass code (INSPT-0001#1), team code (INSPT-0001), name, or email.",
+                "Enter a team number (0006), pass code, name, or email.",
             },
             400
           );
@@ -197,11 +345,26 @@ export class CheckinGateway {
         lookupTeam = lookupMatches[0] ?? null;
       }
 
-      const overview = await this.repository.getCheckinOverview();
+      if (mode === "suggest") {
+        const suggestBody: CheckinOverviewResponse = {
+          ok: true,
+          lookupTeam,
+          lookupMatches,
+        };
+        return this.jsonWithNoStore(suggestBody, 200);
+      }
+
+      const [overview, myActivity] = await Promise.all([
+        this.repository.getCheckinOverview(),
+        perms.canViewAllActivity
+          ? this.repository.getRecentConfirmedActivity(100)
+          : this.repository.getOperatorActivity(session.sub, 50),
+      ]);
       const body: CheckinOverviewResponse = {
         ok: true,
         stats: overview.stats,
         recentScans: overview.recentScans,
+        myActivity,
         ...(rawQuery !== null ? { lookupTeam, lookupMatches } : {}),
       };
       return this.jsonWithNoStore(body, 200);
@@ -212,7 +375,21 @@ export class CheckinGateway {
 
   public async handleCheckinPost(request: NextRequest): Promise<Response> {
     try {
+      assertTrustedOrigin(request);
       const session = await this.requireAuthenticatedSession();
+      const role = resolveOperatorRole(session.sub, session.role);
+      const perms = getOperatorPermissions(role);
+      if (!perms.canViewDesk || !perms.canVerifyQr) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            status: "INVALID_PASS",
+            message: "This account does not have check-in desk access.",
+          } satisfies CheckinApiResponse,
+          403
+        );
+      }
+
       this.enforceSessionScanLimit(session);
       this.assertJsonRequest(request, MAX_CHECKIN_BODY_BYTES);
 
@@ -235,6 +412,125 @@ export class CheckinGateway {
         );
       }
 
+      const loadActivity = () =>
+        perms.canViewAllActivity
+          ? this.repository.getRecentConfirmedActivity(100)
+          : this.repository.getOperatorActivity(session.sub, 50);
+
+      // Branch A: Batch member confirmation from Team Roster Check-In Card
+      if ("memberCodes" in parsedBody.data) {
+        if (!perms.canConfirmCheckin) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              status: "INVALID_PASS",
+              message:
+                "Read-only account: check-in confirmation is disabled for this role.",
+            } satisfies CheckinApiResponse,
+            403
+          );
+        }
+        const uniqueCodes = Array.from(
+          new Set(
+            parsedBody.data.memberCodes.map((rawCode) =>
+              normalizeCodePrefix(rawCode)
+            )
+          )
+        );
+        const invalidCode = uniqueCodes.find(
+          (code) => !/^INSPT-\d{4,}#[1-3]$/.test(code)
+        );
+        if (invalidCode) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              status: "INVALID_PASS",
+              message: `Invalid member pass code: ${invalidCode}`,
+            } satisfies CheckinApiResponse,
+            400
+          );
+        }
+
+        const source: CheckinSource = parsedBody.data.source ?? "manual_button";
+        const batchResults: BatchCheckinMemberResult[] = [];
+        let checkedInNowCount = 0;
+        let lastAttendee: CheckinApiResponse["attendee"];
+
+        for (const memberCode of uniqueCodes) {
+          const dbResult = await this.repository.performMemberCheckin({
+            memberCode,
+            operatorUsername: session.sub,
+            operatorDisplayName: session.name,
+            source,
+          });
+          if (dbResult.status === "NOT_FOUND") {
+            batchResults.push({ memberCode, status: "NOT_FOUND" });
+          } else {
+            if (dbResult.status === "CHECKED_IN_NOW") {
+              checkedInNowCount += 1;
+            }
+            lastAttendee = dbResult.attendee;
+            batchResults.push({
+              memberCode: dbResult.attendee.memberCode,
+              status: dbResult.status,
+              preferredName: dbResult.attendee.preferredName,
+              roleLabel: dbResult.attendee.roleLabel,
+              checkedInAtIso: dbResult.attendee.checkedInAtIso,
+            });
+          }
+        }
+
+        const teamCode = uniqueCodes[0]?.split("#")[0] ?? "";
+        const [team, overview, myActivity] = await Promise.all([
+          teamCode ? this.repository.lookupTeamByCode(teamCode) : Promise.resolve(null),
+          this.repository.getCheckinOverview(),
+          loadActivity(),
+        ]);
+
+        const checkedNames = batchResults
+          .filter((r) => r.status === "CHECKED_IN_NOW")
+          .map((r) => `${r.preferredName ?? r.memberCode} (${r.memberCode})`);
+        const alreadyNames = batchResults
+          .filter((r) => r.status === "ALREADY_CHECKED_IN")
+          .map((r) => `${r.preferredName ?? r.memberCode} (${r.memberCode})`);
+
+        let message = "";
+        if (checkedNames.length > 0 && alreadyNames.length > 0) {
+          message = `Checked in: ${checkedNames.join(", ")}. Already checked in: ${alreadyNames.join(", ")}.`;
+        } else if (checkedNames.length > 0) {
+          message = `Verified & checked in: ${checkedNames.join(", ")}.`;
+        } else if (alreadyNames.length > 0) {
+          message = `Already checked in: ${alreadyNames.join(", ")}.`;
+        } else {
+          message = "No matching members were found for check-in.";
+        }
+
+        const status =
+          checkedInNowCount > 0
+            ? "CHECKED_IN_NOW"
+            : alreadyNames.length > 0
+              ? "ALREADY_CHECKED_IN"
+              : "NOT_FOUND";
+
+        return this.jsonWithNoStore(
+          {
+            ok: status !== "NOT_FOUND",
+            status,
+            message,
+            ...(lastAttendee && uniqueCodes.length === 1
+              ? { attendee: lastAttendee }
+              : {}),
+            ...(team ? { team } : {}),
+            batchResults,
+            stats: overview.stats,
+            recentScans: overview.recentScans,
+            myActivity,
+          } satisfies CheckinApiResponse,
+          status === "NOT_FOUND" ? 404 : 200
+        );
+      }
+
+      // Branch B: Single QR scan / signed URL / manual code
       let verifiedTarget;
       try {
         verifiedTarget = this.qrService.parseAndVerifyInput(
@@ -248,14 +544,20 @@ export class CheckinGateway {
           throw err;
         }
 
-        await this.repository.logInvalidCheckinAttempt({
-          memberCode: invalidErr.attemptedCode,
-          operatorUsername: session.sub,
-          operatorDisplayName: session.name,
-          source: (parsedBody.data.source ?? "qr_camera") as CheckinSource,
-        });
+        // Guarantee zero DB mutation for read-only super-viewer accounts
+        if (perms.canConfirmCheckin) {
+          await this.repository.logInvalidCheckinAttempt({
+            memberCode: invalidErr.attemptedCode,
+            operatorUsername: session.sub,
+            operatorDisplayName: session.name,
+            source: (parsedBody.data.source ?? "qr_camera") as CheckinSource,
+          });
+        }
 
-        const overview = await this.repository.getCheckinOverview();
+        const [overview, myActivity] = await Promise.all([
+          this.repository.getCheckinOverview(),
+          loadActivity(),
+        ]);
         return this.jsonWithNoStore(
           {
             ok: false,
@@ -263,8 +565,96 @@ export class CheckinGateway {
             message: invalidErr.message,
             stats: overview.stats,
             recentScans: overview.recentScans,
+            myActivity,
           } satisfies CheckinApiResponse,
           400
+        );
+      }
+
+      // Team Code QR ALWAYS returns the team roster card — never auto-checks in
+      if (verifiedTarget.kind === "team") {
+        const [team, overview, myActivity] = await Promise.all([
+          this.repository.lookupTeamByCode(verifiedTarget.teamCode),
+          this.repository.getCheckinOverview(),
+          loadActivity(),
+        ]);
+
+        if (!team) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              status: "NOT_FOUND",
+              message: `No registered team found for code ${verifiedTarget.teamCode}.`,
+              stats: overview.stats,
+              recentScans: overview.recentScans,
+              myActivity,
+            } satisfies CheckinApiResponse,
+            404
+          );
+        }
+
+        return this.jsonWithNoStore(
+          {
+            ok: true,
+            status: "TEAM_ROSTER",
+            message: `Loaded roster for ${team.teamCode} (${team.teamName}). Select members to confirm check-in.`,
+            team,
+            stats: overview.stats,
+            recentScans: overview.recentScans,
+            myActivity,
+          } satisfies CheckinApiResponse,
+          200
+        );
+      }
+
+      // Verify-before-commit mode for individual QR scans (no silent auto-attend)
+      if (parsedBody.data.mode === "verify") {
+        const verifiedMember = await this.repository.lookupMemberByCode(
+          verifiedTarget.memberCode
+        );
+        if (!verifiedMember) {
+          return this.jsonWithNoStore(
+            {
+              ok: false,
+              status: "NOT_FOUND",
+              message: `No registered attendee found for pass ${verifiedTarget.memberCode}.`,
+            } satisfies CheckinApiResponse,
+            404
+          );
+        }
+
+        if (verifiedMember.checkedIn) {
+          return this.jsonWithNoStore(
+            {
+              ok: true,
+              status: "ALREADY_CHECKED_IN",
+              message: `${verifiedMember.attendee.preferredName} (${verifiedMember.attendee.memberCode}) is already checked in.`,
+              attendee: verifiedMember.attendee,
+            } satisfies CheckinApiResponse,
+            200
+          );
+        }
+
+        return this.jsonWithNoStore(
+          {
+            ok: true,
+            status: "VERIFIED_MEMBER",
+            message: `Verified ${verifiedMember.attendee.preferredName}. Tap Confirm Check-In to mark attendance.`,
+            attendee: verifiedMember.attendee,
+          } satisfies CheckinApiResponse,
+          200
+        );
+      }
+
+      if (!perms.canConfirmCheckin) {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            status: "INVALID_PASS",
+            message:
+              "Read-only account: check-in confirmation is disabled for this role.",
+          } satisfies CheckinApiResponse,
+          403
         );
       }
 
@@ -275,7 +665,10 @@ export class CheckinGateway {
         source: verifiedTarget.source,
       });
 
-      const overview = await this.repository.getCheckinOverview();
+      const [overview, myActivity] = await Promise.all([
+        this.repository.getCheckinOverview(),
+        loadActivity(),
+      ]);
 
       if (dbResult.status === "NOT_FOUND") {
         return this.jsonWithNoStore(
@@ -285,6 +678,7 @@ export class CheckinGateway {
             message: `No registered attendee found for pass ${dbResult.memberCode}.`,
             stats: overview.stats,
             recentScans: overview.recentScans,
+            myActivity,
           } satisfies CheckinApiResponse,
           404
         );
@@ -300,6 +694,7 @@ export class CheckinGateway {
         attendee: dbResult.attendee,
         stats: overview.stats,
         recentScans: overview.recentScans,
+        myActivity,
       };
 
       return this.jsonWithNoStore(responseBody, 200);
@@ -331,6 +726,15 @@ export class CheckinGateway {
   private enforceSessionScanLimit(session: CheckinOperatorSession): void {
     const check = this.checkinSessionLimiter.checkAndRecord(
       `scan-session:${session.jti}`
+    );
+    if (!check.allowed) {
+      throw new RateLimitError(check.retryAfterSeconds);
+    }
+  }
+
+  private enforceSessionLookupLimit(session: CheckinOperatorSession): void {
+    const check = this.lookupSessionLimiter.checkAndRecord(
+      `lookup-session:${session.jti}`
     );
     if (!check.allowed) {
       throw new RateLimitError(check.retryAfterSeconds);

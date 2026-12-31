@@ -74,6 +74,7 @@ export function CheckinLoginClient({ nextPath }: CheckinLoginClientProps) {
       }
 
       router.replace(body.redirectTo || nextPath || "/checkin");
+      router.refresh();
     } catch {
       setErrorMsg(
         "Network error reaching the authentication server. Please retry."

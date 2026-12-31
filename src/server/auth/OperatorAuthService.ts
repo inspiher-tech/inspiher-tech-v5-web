@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import { ServerEnvConfig, type CheckinOperatorConfig } from "@/server/config/env";
+import type { OperatorRole } from "@/types/checkin";
 import { ConfigurationError } from "../registration/errors";
+import { resolveOperatorRole } from "./OperatorRoles";
 
 const LoginInputSchema = z.object({
   username: z
@@ -16,6 +18,7 @@ const LoginInputSchema = z.object({
 export interface AuthenticatedOperator {
   readonly username: string;
   readonly displayName: string;
+  readonly role: OperatorRole;
 }
 
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 } as const;
@@ -79,6 +82,7 @@ export class OperatorAuthService {
     return {
       username: matched.username,
       displayName: matched.displayName,
+      role: resolveOperatorRole(matched.username, matched.role),
     };
   }
 

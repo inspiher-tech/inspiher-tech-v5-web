@@ -1,4 +1,4 @@
-import { MEMBER_ROLE_LABELS, UNIVERSITY_OPTIONS } from "@/data/registration";
+import { UNIVERSITY_OPTIONS } from "@/data/registration";
 import type {
   RegistrationFieldErrors,
   RegistrationMemberInput,
@@ -6,10 +6,21 @@ import type {
   TeamSize,
 } from "@/types/registration";
 
+export const SAME_TEAM_DUPLICATE_EMAIL_MESSAGE =
+  "This email is already used by another member in this team.";
+export const SAME_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE =
+  "This Campus ID is already used by another member in this team.";
+export const EXISTING_TEAM_DUPLICATE_EMAIL_MESSAGE =
+  "This email is already registered with another team. Use a different email address.";
+export const EXISTING_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE =
+  "This Campus ID is already registered with another team. Check your ID or contact support.";
+
 const UNIVERSITY_SET = new Set<string>(UNIVERSITY_OPTIONS);
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CAMPUS_ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9/_ -]{1,38}[A-Za-z0-9]$/;
-const WHATSAPP_DIGITS_REGEX = /^\+?[1-9]\d{8,14}$/;
+const SL_LOCAL_MOBILE_REGEX = /^07[01245678]\d{7}$/;
+const SL_INTL_MOBILE_REGEX = /^\+947[01245678]\d{7}$/;
+const INTL_E164_REGEX = /^\+[1-9]\d{7,14}$/;
 
 export interface NormalizedMemberInput {
   readonly role: RegistrationMemberRole;
@@ -45,21 +56,24 @@ export function normalizeWhatsappNumber(value: unknown): string {
   const cleaned = cleanText(value);
   if (!cleaned) return "";
   const stripped = cleaned.replace(/[\s()-]/g, "");
-  // Convert Sri Lankan local 07XXXXXXXX format to E.164 +947XXXXXXXX
-  if (/^0\d{9}$/.test(stripped)) {
+  // Convert Sri Lankan local mobile 07XXXXXXXX format to E.164 +947XXXXXXXX
+  if (SL_LOCAL_MOBILE_REGEX.test(stripped)) {
     return `+94${stripped.slice(1)}`;
   }
-  return stripped.startsWith("+") ? stripped : `+${stripped}`;
+  return stripped;
 }
 
 export function isValidWhatsappNumber(raw: unknown): boolean {
   const cleaned = cleanText(raw);
   if (!cleaned) return false;
   const compact = cleaned.replace(/[\s()-]/g, "");
-  if (/^0\d{9}$/.test(compact)) {
+  if (SL_LOCAL_MOBILE_REGEX.test(compact)) {
     return true;
   }
-  return WHATSAPP_DIGITS_REGEX.test(compact);
+  if (compact.startsWith("+94")) {
+    return SL_INTL_MOBILE_REGEX.test(compact);
+  }
+  return INTL_E164_REGEX.test(compact);
 }
 
 export function getExpectedRoles(teamSize: TeamSize): readonly RegistrationMemberRole[] {
@@ -137,7 +151,7 @@ export function validateMemberFields(
     errors[`${prefix}.whatsappNumber`] = "WhatsApp number is required.";
   } else if (!isValidWhatsappNumber(whatsappRaw)) {
     errors[`${prefix}.whatsappNumber`] =
-      "Enter a valid WhatsApp number (e.g. +94 77 123 4567 or 0771234567).";
+      "Enter a valid Sri Lankan mobile number (e.g. 0771234567 or +94 77 123 4567) or an international number starting with +.";
   }
 
   const campusId = cleanText(member?.campusId);
@@ -168,7 +182,7 @@ export function validateDuplicateMembers(
       const priorRole = seenEmails.get(email);
       if (priorRole) {
         errors[`members.${role}.personalEmail`] =
-          `Duplicate email: already used by ${MEMBER_ROLE_LABELS[priorRole]}.`;
+          SAME_TEAM_DUPLICATE_EMAIL_MESSAGE;
       } else {
         seenEmails.set(email, role);
       }
@@ -178,7 +192,7 @@ export function validateDuplicateMembers(
       const priorRole = seenCampusIds.get(campusId);
       if (priorRole) {
         errors[`members.${role}.campusId`] =
-          `Duplicate Campus ID: already used by ${MEMBER_ROLE_LABELS[priorRole]}.`;
+          SAME_TEAM_DUPLICATE_CAMPUS_ID_MESSAGE;
       } else {
         seenCampusIds.set(campusId, role);
       }

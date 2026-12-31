@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { OperatorRoleSchema } from "@/server/auth/OperatorRoles";
+import type { OperatorRole } from "@/types/checkin";
 
 export interface SupabaseServerConfig {
   readonly url: string;
@@ -16,6 +18,7 @@ export interface CheckinOperatorConfig {
   readonly username: string;
   readonly displayName: string;
   readonly passwordHash: string;
+  readonly role?: OperatorRole;
 }
 
 export interface CheckinAuthServerConfig {
@@ -39,6 +42,7 @@ const OperatorSchema = z.object({
       message: "username must use 2-64 characters from a-z, 0-9, ., _, -",
     }),
   displayName: z.string().trim().min(1).max(80),
+  role: OperatorRoleSchema.optional(),
   passwordHash: z
     .string()
     .trim()
@@ -333,6 +337,19 @@ export class ServerEnvConfig {
       process.env.CHECKIN_SESSION_COOKIE_NAME ?? ""
     );
     return parsed.success ? parsed.data : null;
+  }
+
+  public static isPreviewRegistrationBypassEnabled(): boolean {
+    if (process.env.ALLOW_PREVIEW_REGISTRATION !== "true") {
+      return false;
+    }
+    if (process.env.VERCEL_ENV === "production") {
+      return false;
+    }
+    return (
+      process.env.VERCEL_ENV === "preview" ||
+      process.env.NODE_ENV !== "production"
+    );
   }
 
   public static resolveAppBaseUrl(headers: Headers): string | null {
