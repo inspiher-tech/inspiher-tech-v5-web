@@ -205,6 +205,21 @@ export class CheckinGateway {
 
   public async handleCheckinGet(request: NextRequest): Promise<Response> {
     try {
+      const secFetchSite = request.headers
+        .get("sec-fetch-site")
+        ?.trim()
+        .toLowerCase();
+      if (secFetchSite === "cross-site") {
+        return this.jsonWithNoStore(
+          {
+            ok: false,
+            code: "FORBIDDEN",
+            message: "Cross-site requests are not permitted.",
+          },
+          403
+        );
+      }
+
       const session = await this.requireAuthenticatedSession();
       const role = resolveOperatorRole(session.sub, session.role);
       const perms = getOperatorPermissions(role);

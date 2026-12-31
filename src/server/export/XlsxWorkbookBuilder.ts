@@ -122,19 +122,29 @@ function escapeXml(raw: string): string {
  * international phone numbers (e.g. "+94771234567") readable in text cells.
  */
 function sanitizeSpreadsheetText(raw: string, allowPhonePlus = false): string {
-  const cleaned = raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
+  const rawStartsControlTrigger =
+    raw.length > 0 &&
+    (raw[0] === "\u0000" ||
+      raw[0] === "\t" ||
+      raw[0] === "\r" ||
+      raw[0] === "\n");
+  const cleaned = raw
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .trim();
   if (!cleaned) return "";
-  if (allowPhonePlus && /^\+\d{7,15}$/.test(cleaned)) {
+  if (!rawStartsControlTrigger && allowPhonePlus && /^\+\d{7,15}$/.test(cleaned)) {
     return cleaned;
   }
   const firstChar = cleaned[0]!;
   if (
+    rawStartsControlTrigger ||
     firstChar === "=" ||
     firstChar === "+" ||
     firstChar === "-" ||
     firstChar === "@" ||
     firstChar === "\t" ||
-    firstChar === "\r"
+    firstChar === "\r" ||
+    firstChar === "\n"
   ) {
     return `'${cleaned}`;
   }

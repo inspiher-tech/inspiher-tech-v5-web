@@ -1,3 +1,4 @@
+import type { NextRequest } from "next/server";
 import {
   getOperatorPermissions,
   resolveOperatorRole,
@@ -21,8 +22,23 @@ const NO_STORE_JSON_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
 };
 
-export async function GET(): Promise<Response> {
+export async function GET(request: NextRequest): Promise<Response> {
   try {
+    const secFetchSite = request.headers
+      .get("sec-fetch-site")
+      ?.trim()
+      .toLowerCase();
+    if (secFetchSite === "cross-site") {
+      return Response.json(
+        {
+          ok: false,
+          code: "FORBIDDEN",
+          message: "Cross-site export requests are not permitted.",
+        },
+        { status: 403, headers: NO_STORE_JSON_HEADERS }
+      );
+    }
+
     const session = await checkinGateway.getAuthenticatedSessionFromCookies();
     if (!session) {
       return Response.json(
@@ -91,11 +107,12 @@ export async function GET(): Promise<Response> {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition":
-          'attachment; filename="InspiHER_V5_Registration_Summary.xlsx"',
+          'attachment; filename="InspiHER_V5_Registration_Summary.xlsx"; filename*=UTF-8\'\'InspiHER_V5_Registration_Summary.xlsx',
         "Content-Length": String(workbook.length),
         "Cache-Control": "no-store, no-cache, must-revalidate, private",
         Pragma: "no-cache",
         "X-Content-Type-Options": "nosniff",
+        Vary: "Cookie",
       },
     });
   } catch (error) {
