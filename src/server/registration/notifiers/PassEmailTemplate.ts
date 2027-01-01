@@ -7,6 +7,7 @@ export interface PassEmailTemplateInput {
   readonly ticket: MemberTicketEmailPayload;
   readonly cid: string;
   readonly supportEmail: string;
+  readonly secondarySupportEmail?: string;
 }
 
 const FONT_SANS =
@@ -48,6 +49,13 @@ export function buildMemberPassHtmlEmail(
   const safeCid = sanitizeCid(input.cid);
   const safeSupportEmail = escapeEmailHtml(input.supportEmail);
   const safeSupportHref = sanitizeMailtoEmail(input.supportEmail);
+  const rawSecondary = input.secondarySupportEmail?.trim() ?? "";
+  const showSecondary =
+    rawSecondary.length > 0 &&
+    rawSecondary.toLowerCase() !== input.supportEmail.trim().toLowerCase();
+  const secondaryLinkHtml = showSecondary
+    ? ` or <a href="mailto:${sanitizeMailtoEmail(rawSecondary)}" style="color:#6D28D9;text-decoration:underline;font-weight:600;">${escapeEmailHtml(rawSecondary)}</a>`
+    : "";
 
   const safeMemberCode = escapeEmailHtml(ticket.memberCode);
   const safeTeamCode = escapeEmailHtml(teamCode);
@@ -256,7 +264,7 @@ export function buildMemberPassHtmlEmail(
           <tr>
             <td class="section-pad" style="padding:16px 28px 22px;background-color:#FAF9FC;border-top:1px solid #EAE5F3;">
               <p style="margin:0;font-family:${FONT_SANS};font-size:12px;line-height:1.55;color:#5A4E70;">
-                Need delegate support? Reply to this email or write to <a href="mailto:${safeSupportHref}" style="color:#6D28D9;text-decoration:underline;font-weight:600;">${safeSupportEmail}</a>.
+                Need delegate support? Reply to this email or write to <a href="mailto:${safeSupportHref}" style="color:#6D28D9;text-decoration:underline;font-weight:600;">${safeSupportEmail}</a>${secondaryLinkHtml}.
               </p>
               <p style="margin:6px 0 0;font-family:${FONT_MONO};font-size:10px;line-height:1.45;color:#7D7194;">
                 InspiHER{Tech} V5.0 &middot; IEEE WIE Student Branch Affinity Group of SLTC
@@ -277,7 +285,14 @@ export function buildMemberPassHtmlEmail(
 export function buildMemberPassPlainText(
   input: PassEmailTemplateInput
 ): string {
-  const { teamCode, registration, ticket, supportEmail } = input;
+  const { teamCode, registration, ticket, supportEmail, secondarySupportEmail } =
+    input;
+  const trimmedSecondary = secondarySupportEmail?.trim() ?? "";
+  const secondaryPlainSuffix =
+    trimmedSecondary.length > 0 &&
+    trimmedSecondary.toLowerCase() !== supportEmail.trim().toLowerCase()
+      ? ` or ${trimmedSecondary}`
+      : "";
   const rosterLines = registration.members.map((member) => {
     const code = `${teamCode}#${member.memberOrder}`;
     const youTag = member.role === ticket.role ? " [YOU]" : "";
@@ -306,7 +321,7 @@ export function buildMemberPassPlainText(
     "- Keep your screen brightness high when scanning and save this email offline.",
     `- Official certificates will be issued under: ${ticket.preferredName}`,
     "",
-    `Need delegate support? Reply to this email or contact ${supportEmail}.`,
+    `Need delegate support? Reply to this email or contact ${supportEmail}${secondaryPlainSuffix}.`,
     "IEEE WIE Student Branch Affinity Group of SLTC",
   ].join("\n");
 }

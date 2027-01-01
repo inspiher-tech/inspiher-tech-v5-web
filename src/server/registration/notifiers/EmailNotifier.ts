@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { Resend } from "resend";
 import type { NormalizedRegistrationData } from "@/lib/registrationValidation";
 import {
+  SECONDARY_SUPPORT_EMAIL,
   ServerEnvConfig,
   type EmailServerConfig,
 } from "@/server/config/env";
@@ -60,7 +61,6 @@ type SendOutcome =
     };
 
 const QR_CID_PREFIX = "inspiher-ticket-qr";
-const SUPPORT_REPLY_TO_EMAIL = "inspihertech.wie.sltc@gmail.com";
 const MAX_SEND_ATTEMPTS = 3;
 const RETRY_DELAYS_MS = [350, 1000] as const;
 const TOTAL_DISPATCH_BUDGET_MS = 32_000;
@@ -253,14 +253,16 @@ export class EmailNotifier {
         registration: options.registration,
         ticket,
         cid,
-        supportEmail: SUPPORT_REPLY_TO_EMAIL,
+        supportEmail: config.replyTo,
+        secondarySupportEmail: SECONDARY_SUPPORT_EMAIL,
       });
       const text = buildMemberPassPlainText({
         teamCode,
         registration: options.registration,
         ticket,
         cid,
-        supportEmail: SUPPORT_REPLY_TO_EMAIL,
+        supportEmail: config.replyTo,
+        secondarySupportEmail: SECONDARY_SUPPORT_EMAIL,
       });
 
       const outcome = await this.sendWithRetry({
@@ -270,7 +272,7 @@ export class EmailNotifier {
         idempotencyKey: toIdempotencyKey(teamCode, ticket.memberCode),
         payload: {
           from: config.from,
-          replyTo: SUPPORT_REPLY_TO_EMAIL,
+          replyTo: config.replyTo,
           to: [recipient],
           subject: toHeaderSafe(
             `InspiHER{Tech} V5.0 Pass · ${ticket.memberCode} (${options.registration.teamName})`
@@ -419,14 +421,16 @@ export class EmailNotifier {
       registration: options.registration,
       ticket: options.ticket,
       cid,
-      supportEmail: SUPPORT_REPLY_TO_EMAIL,
+      supportEmail: config.replyTo,
+      secondarySupportEmail: SECONDARY_SUPPORT_EMAIL,
     });
     const text = buildMemberPassPlainText({
       teamCode,
       registration: options.registration,
       ticket: options.ticket,
       cid,
-      supportEmail: SUPPORT_REPLY_TO_EMAIL,
+      supportEmail: config.replyTo,
+      secondarySupportEmail: SECONDARY_SUPPORT_EMAIL,
     });
 
     const client = this.getClient(config);
@@ -439,7 +443,7 @@ export class EmailNotifier {
       idempotencyKey: toResendIdempotencyKey(options.ticket.memberCode, attemptId),
       payload: {
         from: config.from,
-        replyTo: SUPPORT_REPLY_TO_EMAIL,
+        replyTo: config.replyTo,
         to: [recipient],
         subject: toHeaderSafe(
           `InspiHER{Tech} V5.0 Pass · ${options.ticket.memberCode} (${options.registration.teamName})`

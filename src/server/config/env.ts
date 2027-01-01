@@ -10,9 +10,12 @@ export interface SupabaseServerConfig {
 export interface EmailServerConfig {
   readonly apiKey: string;
   readonly from: string;
+  readonly replyTo: string;
 }
 
 export const DEFAULT_EMAIL_FROM = "InspiHER{Tech} <noreply@inspiher.tech>";
+export const DEFAULT_SUPPORT_EMAIL = "sltcieeewie@gmail.com";
+export const SECONDARY_SUPPORT_EMAIL = "ieeestudentbranch@sltc.ac.lk";
 
 export interface CheckinOperatorConfig {
   readonly username: string;
@@ -122,6 +125,18 @@ const EmailFromSchema = z
     { message: "EMAIL_FROM must be 'Name <user@domain>' or 'user@domain'" }
   );
 
+// Bare email validator for Reply-To / delegate support addresses, rejecting ASCII control chars.
+const SupportEmailSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((val) => !/[\u0000-\u001F\u007F]/.test(val), {
+    message: "Reply-To email must not contain control characters",
+  })
+  .refine((val) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(val), {
+    message: "Reply-To email must be a valid email address",
+  });
+
 const CookieNameSchema = z
   .string()
   .trim()
@@ -153,6 +168,9 @@ export class ServerEnvConfig {
     const issues: string[] = [];
     const rawKey = this.unwrapOuterQuotes(process.env.RESEND_API_KEY ?? "");
     const rawFrom = this.unwrapOuterQuotes(process.env.EMAIL_FROM ?? "");
+    const rawReplyTo = this.unwrapOuterQuotes(
+      process.env.RESEND_REPLY_TO ?? process.env.SUPPORT_EMAIL ?? ""
+    );
 
     if (!rawKey) {
       issues.push("missing_resend_api_key");
@@ -161,6 +179,9 @@ export class ServerEnvConfig {
     }
     if (rawFrom && !EmailFromSchema.safeParse(rawFrom).success) {
       issues.push("invalid_email_from");
+    }
+    if (rawReplyTo && !SupportEmailSchema.safeParse(rawReplyTo).success) {
+      issues.push("invalid_resend_reply_to");
     }
     return issues;
   }
@@ -183,7 +204,18 @@ export class ServerEnvConfig {
       from = fromResult.data;
     }
 
-    return { apiKey: keyResult.data, from };
+    const rawReplyTo = this.unwrapOuterQuotes(
+      process.env.RESEND_REPLY_TO ?? process.env.SUPPORT_EMAIL ?? ""
+    );
+    let replyTo = DEFAULT_SUPPORT_EMAIL;
+    if (rawReplyTo) {
+      const replyToResult = SupportEmailSchema.safeParse(rawReplyTo);
+      if (replyToResult.success) {
+        replyTo = replyToResult.data;
+      }
+    }
+
+    return { apiKey: keyResult.data, from, replyTo };
   }
 
   public static getQrSigningSecret(): string | null {
