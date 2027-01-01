@@ -1,0 +1,40 @@
+name: Supabase Keepalive
+
+on:
+  schedule:
+    - cron: "0 4 */4 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Keepalive Ping
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase or fallback endpoint
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FALLBACK_URL: https://www.inspiher.tech/api/v1/time
+        run: |
+          set -euo pipefail
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            target="${SUPABASE_URL%/}/rest/v1/teams?select=id&limit=1"
+            status="$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 \
+              -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+              "$target")"
+            echo "Supabase keepalive (public.teams) returned HTTP ${status}"
+            test "$status" -eq 200
+          else
+            echo "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set; skipping direct REST ping and using public time endpoint fallback."
+            status="$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "$FALLBACK_URL")"
+            echo "Fallback keepalive (/api/v1/time) returned HTTP ${status}"
+            test "$status" -eq 200
+          fi
