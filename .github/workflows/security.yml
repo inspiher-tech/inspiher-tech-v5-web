@@ -1,0 +1,71 @@
+name: Security
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+      - dev
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.24.2"
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download and run gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          curl -fsSL "$url" -o "$archive"
+          tar -xzf "$archive" gitleaks
+          chmod +x gitleaks
+          ./gitleaks detect --source . --redact --verbose --no-banner
+
+  dependency-audit:
+    name: Dependency Audit (npm)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Run production dependency audit
+        id: audit
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          npm audit --omit=dev --audit-level=high
+          status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "npm audit (prod, high+) passed with no blocking advisories." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "npm audit (prod, high+) reported findings (non-blocking). Review job logs for details." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
